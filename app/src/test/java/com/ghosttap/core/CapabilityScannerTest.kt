@@ -100,6 +100,6 @@ class CapabilityScannerTest {
         val report = CapabilityScanner.scan(listOf(OverloadedOwner()), CapabilityRegistry)
 
         assertTrue(report.candidates.any { it == "OverloadedOwner.inspect()" })
-        assertTrue(report.candidates.any { it == "OverloadedOwner.inspect(Int)" })
+        assertTrue(report.candidates.any { it == "OverloadedOwner.inspect(int)" })
     }
 }
