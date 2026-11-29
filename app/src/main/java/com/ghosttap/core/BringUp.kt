@@ -89,7 +89,14 @@ data class BleControlCounts(
     val services: Int,
     val read: Int,
     val write: Int,
-    val notify: Int
+    val notify: Int,
+    val indicate: Int = 0,
+    val descriptors: Int = 0,
+    val mappedServices: Int = 0,
+    val unmappedServices: Int = 0,
+    val securedAttributes: Int = 0,
+    val primaryServices: Int = 0,
+    val secondaryServices: Int = 0
 )
 
 /**
@@ -190,10 +197,19 @@ object BringUpPipeline {
         }
         val lines = mutableListOf(
             "Connected to ${target.title}.",
-            "You can: read ${counts.read} values · send to ${counts.write} · get live updates from ${counts.notify}."
+            "Discovered ${counts.services} GATT services (${counts.mappedServices} mapped in the local SIG catalog, ${counts.unmappedServices} unmapped), with ${counts.descriptors} descriptors.",
+            "Channels: read ${counts.read} · write ${counts.write} · notify ${counts.notify} · indicate ${counts.indicate}."
         )
+        if (counts.unmappedServices > 0) {
+            lines.add("Unmapped services are retained as evidence; their protocol must be learned before sending guessed payloads.")
+        }
+        if (counts.securedAttributes > 0) {
+            lines.add("${counts.securedAttributes} attributes report encrypted or MITM-protected access.")
+        }
         if (counts.services == 0) {
-            lines.add("It has nothing readable or writable — nothing to control here.")
+            lines.add("The peripheral returned no GATT services; this interface has not revealed a controllable channel.")
+        } else if (counts.read + counts.write + counts.notify + counts.indicate == 0) {
+            lines.add("The discovered GATT tree exposes no readable, writable, or subscription channels.")
         }
         // Final honesty check: still connected RIGHT NOW, not just during the
         // poll above. A link that dropped mid-bring-up must FAIL, never READY.
