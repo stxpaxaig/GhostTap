@@ -22,7 +22,9 @@ data class EmvOfflineAuthAssessment(
     val capabilities: EmvAipCapabilities?,
     val caPublicKeyIndex: String?,
     val issuerCertificateMaterialPresent: Boolean,
+    val issuerCertificateRemainderPresent: Boolean,
     val iccCertificateMaterialPresent: Boolean,
+    val iccCertificateRemainderPresent: Boolean,
     val staticAuthenticationDataPresent: Boolean,
     val signedDynamicDataPresent: Boolean,
     val cvmListPresent: Boolean,
@@ -135,7 +137,9 @@ object EmvDiagnostics {
             capabilities = capabilities,
             caPublicKeyIndex = caIndex,
             issuerCertificateMaterialPresent = issuerMaterial,
+            issuerCertificateRemainderPresent = issuerRemainder,
             iccCertificateMaterialPresent = iccMaterial,
+            iccCertificateRemainderPresent = iccRemainder,
             staticAuthenticationDataPresent = staticData,
             signedDynamicDataPresent = signedDynamic,
             cvmListPresent = recordTags.containsKey("8E"),
@@ -183,8 +187,10 @@ object EmvDiagnostics {
             }
             add(
                 "Offline-authentication objects: CA index ${assessment.caPublicKeyIndex ?: "missing"}, " +
-                    "issuer certificate ${yesNo(assessment.issuerCertificateMaterialPresent)}, " +
-                    "ICC certificate ${yesNo(assessment.iccCertificateMaterialPresent)}, " +
+                    "issuer certificate/exponent ${yesNo(assessment.issuerCertificateMaterialPresent)}, " +
+                    "issuer remainder ${yesNo(assessment.issuerCertificateRemainderPresent)}, " +
+                    "ICC certificate/exponent ${yesNo(assessment.iccCertificateMaterialPresent)}, " +
+                    "ICC remainder ${yesNo(assessment.iccCertificateRemainderPresent)}, " +
                     "static data ${yesNo(assessment.staticAuthenticationDataPresent)}, " +
                     "signed dynamic data ${yesNo(assessment.signedDynamicDataPresent)}."
             )
