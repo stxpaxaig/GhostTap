@@ -361,6 +361,36 @@ object TermuxRegistry {
             title = "Phone tools",
             detail = "Extra Termux tools that can read phone details.",
             probeTools = listOf("termux-battery-status", "termux-info", "termux-clipboard-get")
+        ),
+        TermuxCapability(
+            id = "firmware-analysis", category = "Firmware intelligence",
+            title = "Firmware inspection and extraction",
+            detail = "Detects tools for identifying firmware contents, unpacking supported formats, and inspecting binary data. Successful extraction depends on format support and available storage.",
+            probeTools = listOf("binwalk", "unblob", "file", "strings", "xxd", "hexdump")
+        ),
+        TermuxCapability(
+            id = "embedded-debug", category = "Embedded development",
+            title = "Microcontroller and debug tools",
+            detail = "Detects ESP flashing, embedded build, debugger, and hardware-probe tools. Physical flashing or debugging still requires a compatible adapter, target, permissions, and explicit action.",
+            probeTools = listOf("esptool.py", "esptool", "idf.py", "platformio", "openocd", "gdb")
+        ),
+        TermuxCapability(
+            id = "iot-protocols", category = "Connected-device protocols",
+            title = "MQTT, CoAP, packet and service tools",
+            detail = "Detects clients and analyzers for common IoT messaging and service discovery. Network access and protocol credentials may still be required.",
+            probeTools = listOf("mosquitto_sub", "mosquitto_pub", "coap-client", "avahi-browse", "tshark", "tcpdump", "socat", "nc")
+        ),
+        TermuxCapability(
+            id = "bluetooth-analysis", category = "Bluetooth analysis",
+            title = "Bluetooth controller and traffic tools",
+            detail = "Detects Bluetooth controller and GATT inspection utilities. Android may restrict direct HCI access; tool presence does not prove adapter or driver compatibility.",
+            probeTools = listOf("btmon", "bluetoothctl", "btmgmt", "gatttool", "hcitool")
+        ),
+        TermuxCapability(
+            id = "matter-thread", category = "Matter and Thread",
+            title = "Matter and Thread diagnostics",
+            detail = "Detects Matter controller and Thread diagnostic tools where available. Commissioning and network changes remain explicit, authorized actions.",
+            probeTools = listOf("chip-tool", "ot-ctl", "otbr-agent")
         )
     )
 
