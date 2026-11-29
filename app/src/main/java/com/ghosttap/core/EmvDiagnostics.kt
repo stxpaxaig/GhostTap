@@ -72,6 +72,14 @@ object EmvDiagnostics {
         "9F4B" to "Signed Dynamic Application Data"
     )
 
+    fun describeTagList(label: String, entries: List<Pair<String, Int>>?): String {
+        if (entries.isNullOrEmpty()) return "$label: none requested."
+        val description = entries.joinToString("; ") { (tag, length) ->
+            "$tag ${tagNames[tag] ?: "unmapped EMV data object"} ($length byte(s))"
+        }
+        return "$label: $description."
+    }
+
     fun decodeAip(aip: ByteArray?): EmvAipCapabilities? {
         if (aip == null || aip.isEmpty()) return null
         val flags = aip[0].toInt() and 0xFF
