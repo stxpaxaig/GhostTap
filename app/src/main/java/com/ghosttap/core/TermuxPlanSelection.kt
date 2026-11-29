@@ -210,6 +210,26 @@ object TermuxPlanSelection {
         TermuxJob(
             "termux-api", "termux.run-command",
             needs = "a phone detail to read — not in a target on its own"
+        ),
+        TermuxJob(
+            "firmware-analysis", "termux.run-command",
+            needs = "an exact firmware file path and an explicit request to inspect or extract it"
+        ),
+        TermuxJob(
+            "embedded-debug", "termux.run-command",
+            needs = "an identified board, compatible adapter, and an explicit flashing or debugging request"
+        ),
+        TermuxJob(
+            "iot-protocols", "termux.run-command",
+            needs = "an identified authorized endpoint and a protocol-specific discovery or diagnostic request"
+        ),
+        TermuxJob(
+            "bluetooth-analysis", "termux.run-command",
+            needs = "a compatible Bluetooth controller interface and an explicit local diagnostic request"
+        ),
+        TermuxJob(
+            "matter-thread", "termux.run-command",
+            needs = "an identified Matter or Thread fabric and an explicit diagnostic or commissioning request"
         )
     )
 
@@ -433,23 +453,35 @@ object TermuxPlanSelection {
      * it starts with. Null when the command names no tool this map
      * knows — then only the Termux-ready check applies.
      */
-    fun capabilityForCommand(command: String): String? {
-        val first = command.trim().substringBefore(" ").lowercase()
-        return when (first) {
-            "ping" -> "network"
-            "curl", "wget" -> "http"
-            "nslookup", "dig", "host" -> "dns"
-            "nmap", "arp-scan" -> "discovery"
-            "aircrack-ng", "airmon-ng", "airodump-ng", "aireplay-ng", "iw", "rfkill" -> "wireless-audit"
-            "python3", "python", "pip" -> "python"
-            "jq" -> "json"
-            "git", "ssh", "scp" -> "dev"
-            "grep", "sed", "awk", "tail", "sort", "less" -> "files"
-            "sqlite3" -> "data"
-            "gcc", "clang", "make", "cargo", "go" -> "build"
-            else -> null
-        }
+    private val commandCapabilityTokens: Map<String, String> = buildMap {
+        listOf("ping").forEach { put(it, "network") }
+        listOf("curl", "wget").forEach { put(it, "http") }
+        listOf("nslookup", "dig", "host").forEach { put(it, "dns") }
+        listOf("nmap", "arp-scan").forEach { put(it, "discovery") }
+        listOf("aircrack-ng", "airmon-ng", "airodump-ng", "aireplay-ng", "iw", "rfkill").forEach { put(it, "wireless-audit") }
+        listOf("python3", "python", "pip").forEach { put(it, "python") }
+        listOf("jq").forEach { put(it, "json") }
+        listOf("git", "ssh", "scp").forEach { put(it, "dev") }
+        listOf("grep", "sed", "awk", "tail", "sort", "less").forEach { put(it, "files") }
+        listOf("sqlite3").forEach { put(it, "data") }
+        listOf("gcc", "clang", "make", "cargo", "go").forEach { put(it, "build") }
+        listOf("binwalk", "unblob", "file", "strings", "xxd", "hexdump").forEach { put(it, "firmware-analysis") }
+        listOf("esptool.py", "esptool", "idf.py", "platformio", "openocd", "gdb").forEach { put(it, "embedded-debug") }
+        listOf("mosquitto_sub", "mosquitto_pub", "coap-client", "avahi-browse", "tshark", "tcpdump", "socat", "nc").forEach { put(it, "iot-protocols") }
+        listOf("btmon", "bluetoothctl", "btmgmt", "gatttool", "hcitool").forEach { put(it, "bluetooth-analysis") }
+        listOf("chip-tool", "ot-ctl", "otbr-agent").forEach { put(it, "matter-thread") }
     }
+
+    /** All probed tool families referenced anywhere in a composed shell command. */
+    fun capabilitiesForCommand(command: String): Set<String> =
+        commandCapabilityTokens.entries.filter { (tool, _) ->
+            Regex("(?<![A-Za-z0-9_.-])" + Regex.escape(tool) + "(?![A-Za-z0-9_.-])")
+                .containsMatchIn(command)
+        }.map { it.value }.toSet()
+
+    /** First matched family, retained for callers that need a single category. */
+    fun capabilityForCommand(command: String): String? =
+        capabilitiesForCommand(command).firstOrNull()
 
     /** Which probed capability a built-in script needs. Null when none. */
     fun capabilityForScriptTitle(scriptTitle: String): String? = when (scriptTitle) {
@@ -488,8 +520,8 @@ object TermuxPlanSelection {
                         "termux.run-command" -> {
                             val command = step.args[ARG_COMMAND].orEmpty()
                             if (command.isBlank()) return@filter false
-                            val needed = capabilityForCommand(command)
-                            needed == null || gate.canOffer(needed)
+                            val needed = capabilitiesForCommand(command)
+                            needed.isEmpty() || needed.all { gate.canOffer(it) }
                         }
                         "termux.run-approved-script" -> {
                             val title = step.args[ARG_SCRIPT_TITLE].orEmpty()
