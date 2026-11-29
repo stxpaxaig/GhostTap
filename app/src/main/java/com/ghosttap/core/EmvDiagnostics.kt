@@ -34,6 +34,44 @@ data class EmvOfflineAuthAssessment(
 
 object EmvDiagnostics {
 
+    private val tagNames = mapOf(
+        "4F" to "Application Identifier",
+        "50" to "Application Label",
+        "57" to "Track 2 Equivalent Data",
+        "5A" to "Application PAN",
+        "5F20" to "Cardholder Name",
+        "5F24" to "Application Expiration Date",
+        "5F2A" to "Transaction Currency Code",
+        "82" to "Application Interchange Profile",
+        "8C" to "CDOL1",
+        "8D" to "CDOL2",
+        "8E" to "Cardholder Verification Method List",
+        "8F" to "CA Public Key Index",
+        "90" to "Issuer Public Key Certificate",
+        "92" to "Issuer Public Key Remainder",
+        "93" to "Signed Static Application Data",
+        "94" to "Application File Locator",
+        "95" to "Terminal Verification Results",
+        "9A" to "Transaction Date",
+        "9C" to "Transaction Type",
+        "9F02" to "Amount Authorised",
+        "9F03" to "Amount Other",
+        "9F10" to "Issuer Application Data",
+        "9F1A" to "Terminal Country Code",
+        "9F26" to "Application Cryptogram",
+        "9F27" to "Cryptogram Information Data",
+        "9F32" to "Issuer Public Key Exponent",
+        "9F34" to "CVM Results",
+        "9F36" to "Application Transaction Counter",
+        "9F37" to "Unpredictable Number",
+        "9F46" to "ICC Public Key Certificate",
+        "9F47" to "ICC Public Key Exponent",
+        "9F48" to "ICC Public Key Remainder",
+        "9F49" to "Dynamic Data Authentication Data Object List",
+        "9F4A" to "Static Data Authentication Tag List",
+        "9F4B" to "Signed Dynamic Application Data"
+    )
+
     fun decodeAip(aip: ByteArray?): EmvAipCapabilities? {
         if (aip == null || aip.isEmpty()) return null
         val flags = aip[0].toInt() and 0xFF
@@ -118,6 +156,12 @@ object EmvDiagnostics {
                         "terminal risk management ${yesNo(caps.terminalRiskManagement)}, " +
                         "issuer authentication ${yesNo(caps.issuerAuthentication)}."
                 )
+            }
+            if (recordTags.isNotEmpty()) {
+                val observed = recordTags.keys.sorted().take(32).joinToString("; ") { tag ->
+                    "$tag ${tagNames[tag] ?: "unmapped EMV data object"}"
+                }
+                add("Observed EMV data objects (names only): $observed.")
             }
             if (afl.isNotEmpty()) {
                 add(
