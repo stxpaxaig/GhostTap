@@ -316,6 +316,18 @@ object TermuxPlanSelection {
             " " + target.barcodes.joinToString(" "))
         val ip = ipv4Regex.find(text)?.value?.takeIf { isValidIpv4(it) }
         val requestsWirelessAudit = Regex("(?i)\\b(aircrack|wireless|wi-?fi|802\\.11)\\b").containsMatchIn(text)
+        val requestsMdnsDiscovery = Regex("(?i)\\b(mdns|bonjour|avahi|discover services|service discovery)\\b").containsMatchIn(text)
+        if (requestsMdnsDiscovery && canOffer("iot-protocols")) {
+            val command = "if command -v avahi-browse >/dev/null 2>&1; then avahi-browse -art; else echo 'avahi-browse is not installed in Termux'; exit 127; fi"
+            out.add(
+                PlanStep(
+                    "termux.run-command",
+                    mapOf(ARG_COMMAND to command),
+                    why = "Run a read-only mDNS browse for services visible on the authorized local network.",
+                    auto = false
+                )
+            )
+        }
         if (requestsWirelessAudit && canOffer("wireless-audit")) {
             val command = jobFor("wireless-audit")?.commandTemplate
             if (command != null) {
