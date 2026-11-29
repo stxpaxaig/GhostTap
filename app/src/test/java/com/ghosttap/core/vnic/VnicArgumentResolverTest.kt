@@ -61,6 +61,47 @@ class VnicArgumentResolverTest {
     }
 
     @Test
+    fun extractsExplicitProtocolProbeFromNaturalLanguage() {
+        val capability = VnicCapabilityInfo(
+            id = "vesp32.send_uart",
+            title = "Send UART to VirtualESP32 guest",
+            description = "Sends an explicit protocol probe.",
+            riskLevel = "WRITE",
+            verified = false,
+            inputs = listOf("text")
+        )
+        val result = VnicArgumentResolver.resolve(
+            capability,
+            VnicObservation(
+                "VirtualESP32",
+                "Connect to VirtualESP32 using its existing app bridge, not Bluetooth pairing. Check bridge availability, send a PING and verify the PONG response."
+            ),
+            emptyList()
+        )
+        assertEquals("PING", result.args["text"])
+        assertTrue(result.unresolvedInputs.isEmpty())
+    }
+
+    @Test
+    fun doesNotTreatExpectedReplyAsOutboundPayload() {
+        val capability = VnicCapabilityInfo(
+            id = "vesp32.send_uart",
+            title = "Send UART to VirtualESP32 guest",
+            description = "Sends an explicit protocol probe.",
+            riskLevel = "WRITE",
+            verified = false,
+            inputs = listOf("text")
+        )
+        val result = VnicArgumentResolver.resolve(
+            capability,
+            VnicObservation("VirtualESP32", "Verify the PONG response."),
+            emptyList()
+        )
+        assertTrue(result.args["text"].isNullOrBlank())
+        assertEquals(listOf("text"), result.unresolvedInputs)
+    }
+
+    @Test
     fun doesNotInventOutboundPayloadFromControlInstruction() {
         val capability = VnicCapabilityInfo(
             id = "vesp32.send-message",
