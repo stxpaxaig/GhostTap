@@ -523,8 +523,8 @@ object EmvEngine {
                         0x00, 0xB2.toByte(), record.toByte(),
                         ((ref.sfi shl 3) or 0x04).toByte(), 0x00
                     )
-                    val recordData = responseData(sendApdu(transport, readCommand)) ?: continue
                     recordsRead++
+                    val recordData = responseData(sendApdu(transport, readCommand)) ?: continue
                     val tags = flattenTlv(recordData)
                     tags.forEach { (tag, value) -> recordTags.putIfAbsent(tag, value) }
                     tags["5A"]?.let { pan = it.toCompactHex().trimEnd('F') }
