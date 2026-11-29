@@ -75,6 +75,23 @@ class EmvOfflineAuthTest {
     }
 
     @Test
+    fun `diagnostic names observed EMV tags without exposing their values`() {
+        val lines = EmvDiagnostics.describe(
+            aip = byteArrayOf(0x40, 0x00),
+            afl = listOf(EmvRecordRef(2, 1, 1, 1)),
+            recordTags = mapOf(
+                "82" to byteArrayOf(0x40, 0x00),
+                "5A" to byteArrayOf(0x12, 0x34, 0x56),
+                "8F" to byteArrayOf(0x01)
+            )
+        )
+        val inventory = lines.first { it.startsWith("Observed EMV data objects") }
+        assertTrue(inventory.contains("82 Application Interchange Profile"))
+        assertTrue(inventory.contains("5A Application PAN"))
+        assertFalse(inventory.contains("123456"))
+    }
+
+    @Test
     fun `diagnostic states that no active authentication APDUs were sent`() {
         val lines = EmvDiagnostics.describe(
             aip = byteArrayOf(0x40, 0x00),
