@@ -322,8 +322,13 @@ object DeviceClassifier {
         } else {
             val named = allServices.mapNotNull { uuid ->
                 val n = uuid16(uuid)
-                if (n != null) serviceNames[n] ?: ("service 0x" + n.toString(16).uppercase())
-                else "custom service ${uuid.take(8)}…"
+                if (n != null) {
+                    serviceNames[n]
+                        ?: SigUuids.serviceName(
+                            "0000" + n.toString(16).padStart(4, '0') + "-0000-1000-8000-00805f9b34fb"
+                        )
+                        ?: ("service 0x" + n.toString(16).uppercase())
+                } else "unmapped service ${uuid.take(8)}…"
             }
             out += "It offers: ${named.take(6).joinToString(", ")}${if (named.size > 6) " and ${named.size - 6} more" else ""}."
             if (s.gattServices.isNotEmpty()) {
