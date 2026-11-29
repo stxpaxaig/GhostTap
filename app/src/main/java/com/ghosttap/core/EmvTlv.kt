@@ -29,7 +29,9 @@ data class EmvRecordRef(
     /** First record number to read in that file. */
     val first: Int,
     /** Last record number to read in that file. */
-    val last: Int
+    val last: Int,
+    /** First N records in this AFL entry contribute to offline data authentication. */
+    val offlineAuthenticationRecords: Int = 0
 )
 
 /** Tags whose value is itself a list of TLV parcels — look inside them. */
@@ -121,11 +123,23 @@ fun flattenTlv(data: ByteArray): Map<String, ByteArray> {
 fun parseAfl(afl: ByteArray): List<EmvRecordRef> {
     val out = mutableListOf<EmvRecordRef>()
     var i = 0
-    while (i + 4 <= afl.size) {
-        val sfi = (afl[i].toInt() and 0xFF) shr 3
+    // EMV AFL entries are exactly four bytes. Ignore malformed or excessive tails.
+    while (i + 4 <= afl.size && out.size < 16) {
+        val sfiByte = afl[i].toInt() and 0xFF
+        val sfi = sfiByte ushr 3
         val first = afl[i + 1].toInt() and 0xFF
         val last = afl[i + 2].toInt() and 0xFF
-        out += EmvRecordRef(sfi, first, last)
+        val offlineCount = afl[i + 3].toInt() and 0xFF
+        val recordCount = last - first + 1
+        if (
+            sfiByte and 0x07 == 0 &&
+            sfi in 1..30 &&
+            first in 1..255 &&
+            last >= first &&
+            offlineCount <= recordCount
+        ) {
+            out += EmvRecordRef(sfi, first, last, offlineCount)
+        }
         i += 4
     }
     return out
