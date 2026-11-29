@@ -529,6 +529,8 @@ object TermuxPlanSelection {
                 else -> {
                     if (!gate.termuxReady()) return@filter false
                     when (step.capabilityId) {
+                        "termux.firmware.inspect" -> gate.canOffer("firmware-analysis")
+                        "termux.iot.discover-services" -> gate.canOffer("iot-protocols")
                         "termux.run-command" -> {
                             val command = step.args[ARG_COMMAND].orEmpty()
                             if (command.isBlank()) return@filter false
