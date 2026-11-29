@@ -69,7 +69,8 @@ object TermuxPlanSelection {
      * ids of the probed capabilities that are YES and switched on.
      * Capability ids come from TermuxRegistry.defaultCapabilities.
      * Advanced families are gated independently: firmware-analysis,
-     * embedded-debug, iot-protocols, bluetooth-analysis, matter-thread.
+     * embedded-debug, iot-protocols, bluetooth-analysis, matter-thread,
+     * zigbee-tools, sdr-rf-tools, serial-usb-tools, canbus-tools, jtag-swd-tools.
      */
     data class TermuxPlanGate(
         val useTermuxInPlans: Boolean,
@@ -230,6 +231,26 @@ object TermuxPlanSelection {
         TermuxJob(
             "matter-thread", "termux.run-command",
             needs = "an identified Matter or Thread fabric and an explicit diagnostic or commissioning request"
+        ),
+        TermuxJob(
+            "zigbee-tools", "termux.run-command",
+            needs = "a supported 802.15.4 radio and an authorized Zigbee discovery or diagnostic request"
+        ),
+        TermuxJob(
+            "sdr-rf-tools", "termux.run-command",
+            needs = "a supported SDR device, permitted frequency range, and an explicit RF inspection request"
+        ),
+        TermuxJob(
+            "serial-usb-tools", "termux.run-command",
+            needs = "an identified serial/USB adapter and an explicit console or interface diagnostic request"
+        ),
+        TermuxJob(
+            "canbus-tools", "termux.run-command",
+            needs = "an authorized CAN bench or vehicle interface and an explicit diagnostic request"
+        ),
+        TermuxJob(
+            "jtag-swd-tools", "termux.run-command",
+            needs = "an identified debug probe and target board with explicit approval for any target access"
         )
     )
 
@@ -482,6 +503,11 @@ object TermuxPlanSelection {
         listOf("mosquitto_sub", "mosquitto_pub", "coap-client", "avahi-browse", "tshark", "tcpdump", "socat", "nc").forEach { put(it, "iot-protocols") }
         listOf("btmon", "bluetoothctl", "btmgmt", "gatttool", "hcitool").forEach { put(it, "bluetooth-analysis") }
         listOf("chip-tool", "ot-ctl", "otbr-agent").forEach { put(it, "matter-thread") }
+        listOf("zigpy", "bellows", "zigator", "killerbee", "zbstumbler").forEach { put(it, "zigbee-tools") }
+        listOf("rtl_test", "rtl_sdr", "hackrf_info", "hackrf_transfer", "ubertooth-util", "ubertooth-rx", "inspectrum").forEach { put(it, "sdr-rf-tools") }
+        listOf("picocom", "minicom", "tio", "usb-devices", "stty", "screen").forEach { put(it, "serial-usb-tools") }
+        listOf("candump", "cansend", "cangen", "isotpsend", "isotprecv").forEach { put(it, "canbus-tools") }
+        listOf("pyocd", "JLinkExe", "st-flash", "st-info", "avrdude", "dfu-util", "flashrom").forEach { put(it, "jtag-swd-tools") }
     }
 
     /** All probed tool families referenced anywhere in a composed shell command. */
