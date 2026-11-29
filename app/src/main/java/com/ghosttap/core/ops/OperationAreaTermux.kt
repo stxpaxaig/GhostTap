@@ -338,4 +338,107 @@ fun registerAreaTermuxOperations() {
         )
     )
 
+    // ----- Read-only firmware triage through the separate Termux backend -----
+    OperationRegistry.register(
+        Operation(
+            id = "firmware.inspect",
+            title = "Inspect a firmware file",
+            description = "Identifies a user-supplied firmware file and scans its structure with available local tools. It does not extract, modify, flash, or execute the file.",
+            area = OperationArea.TERMUX,
+            sourceMethods = listOf("TermuxViewModel.runFreeCommandAndWait"),
+            inputs = listOf("path"),
+            prerequisites = listOf("Termux is connected", "The firmware file is readable from Termux"),
+            preparation = listOf(
+                PreparationStep("Checking the firmware file path") { context ->
+                    val path = context.pendingArgs["path"].orEmpty().trim()
+                    if (path.isBlank()) {
+                        PreparationOutcome.NeedsUserChoice(
+                            prompt = "Enter the exact firmware file path inside Termux. Use a path without spaces.",
+                            choices = emptyList()
+                        )
+                    } else if (!Regex("^[A-Za-z0-9_./-]{1,240}$").matches(path) ||
+                        path.split('/').any { it == ".." }
+                    ) {
+                        PreparationOutcome.Failed("That path contains unsupported characters or a parent-directory segment. Nothing was run.")
+                    } else {
+                        PreparationOutcome.Ready
+                    }
+                }
+            ),
+            execute = { context ->
+                val termux = context.termux
+                    ?: return@Operation OpResult(false, "Termux tools aren't available right now.")
+                val path = context.pendingArgs["path"].orEmpty().trim()
+                context.pendingArgs = emptyMap()
+                if (path.isBlank() || !Regex("^[A-Za-z0-9_./-]{1,240}$").matches(path) ||
+                    path.split('/').any { it == ".." }
+                ) {
+                    return@Operation OpResult(false, "A valid exact firmware path is required. Nothing was run.")
+                }
+                val quoted = "'" + path.replace("'", "'\\''") + "'"
+                val command = """
+                    set -u
+                    if [ ! -f $quoted ] || [ ! -r $quoted ]; then
+                      echo "File is missing or unreadable: $path"
+                      exit 2
+                    fi
+                    echo "=== File identification ==="
+                    if command -v file >/dev/null 2>&1; then file $quoted; else echo "file utility not installed"; fi
+                    echo "=== Firmware signatures (read-only; no extraction) ==="
+                    if command -v binwalk >/dev/null 2>&1; then binwalk $quoted; else echo "binwalk not installed"; fi
+                    echo "=== Size and checksum ==="
+                    wc -c $quoted
+                    if command -v sha256sum >/dev/null 2>&1; then sha256sum $quoted; fi
+                """.trimIndent()
+                val result = termux.runFreeCommandAndWait(command, timeoutMs = 60000)
+                if (!result.ok) {
+                    OpResult(false, "Firmware triage did not complete: ${result.summary}", result.data)
+                } else {
+                    OpResult(
+                        true,
+                        "Read-only firmware triage completed. No extraction, modification, or flashing was performed.",
+                        result.data.ifBlank { result.summary }
+                    )
+                }
+            },
+            riskLevel = "READ",
+            verified = false
+        )
+    )
+
+    // ----- Local mDNS service discovery through Termux -----
+    OperationRegistry.register(
+        Operation(
+            id = "iot.discover-services",
+            title = "Discover local IoT services",
+            description = "Uses Avahi's read-only mDNS browse to list services visible on the connected local network. It does not join, pair, authenticate, or change devices.",
+            area = OperationArea.TERMUX,
+            sourceMethods = listOf("TermuxViewModel.runFreeCommandAndWait"),
+            prerequisites = listOf("Termux is connected", "The local network is one you own or are authorized to inspect"),
+            execute = { context ->
+                val termux = context.termux
+                    ?: return@Operation OpResult(false, "Termux tools aren't available right now.")
+                val command = """
+                    if ! command -v avahi-browse >/dev/null 2>&1; then
+                      echo "avahi-browse is not installed in Termux."
+                      exit 127
+                    fi
+                    avahi-browse -art
+                """.trimIndent()
+                val result = termux.runFreeCommandAndWait(command, timeoutMs = 30000)
+                if (!result.ok) {
+                    OpResult(false, "Local service discovery did not complete: ${result.summary}", result.data)
+                } else {
+                    OpResult(
+                        true,
+                        "Local mDNS browse completed. These are services actually returned by the local discovery tool.",
+                        result.data.ifBlank { result.summary }
+                    )
+                }
+            },
+            riskLevel = "READ",
+            verified = false
+        )
+    )
+
 }
