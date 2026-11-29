@@ -349,7 +349,7 @@ fun registerAreaTermuxOperations() {
     // ----- Read-only firmware triage through the separate Termux backend -----
     OperationRegistry.register(
         Operation(
-            id = "firmware.inspect",
+            id = "termux.firmware.inspect",
             title = "Inspect a firmware file",
             description = "Identifies a user-supplied firmware file and scans its structure with available local tools. It does not extract, modify, flash, or execute the file.",
             area = OperationArea.TERMUX,
@@ -419,7 +419,7 @@ fun registerAreaTermuxOperations() {
     // ----- Local mDNS service discovery through Termux -----
     OperationRegistry.register(
         Operation(
-            id = "iot.discover-services",
+            id = "termux.iot.discover-services",
             title = "Discover local IoT services",
             description = "Uses Avahi's read-only mDNS browse to list services visible on the connected local network. It does not join, pair, authenticate, or change devices.",
             area = OperationArea.TERMUX,
