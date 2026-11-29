@@ -511,11 +511,18 @@ object TermuxPlanSelection {
     }
 
     /** All probed tool families referenced anywhere in a composed shell command. */
-    fun capabilitiesForCommand(command: String): Set<String> =
-        commandCapabilityTokens.entries.filter { (tool, _) ->
+    fun capabilitiesForCommand(command: String): Set<String> {
+        val found = commandCapabilityTokens.entries.filter { (tool, _) ->
             Regex("(?<![A-Za-z0-9_.-])" + Regex.escape(tool) + "(?![A-Za-z0-9_.-])")
                 .containsMatchIn(command)
-        }.map { it.value }.toSet()
+        }.map { it.value }.toMutableSet()
+        // "host" is also a common MQTT/CoAP argument, so only treat it as
+        // the DNS utility when it begins a shell command segment.
+        if (Regex("(?m)(?:^|[;|&]\\s*)host(?:\\s|$)").containsMatchIn(command)) {
+            found += "dns"
+        }
+        return found
+    }
 
     /** First matched family, retained for callers that need a single category. */
     fun capabilityForCommand(command: String): String? =
