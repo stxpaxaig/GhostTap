@@ -391,6 +391,36 @@ object TermuxRegistry {
             title = "Matter and Thread diagnostics",
             detail = "Detects Matter controller and Thread diagnostic tools where available. Commissioning and network changes remain explicit, authorized actions.",
             probeTools = listOf("chip-tool", "ot-ctl", "otbr-agent")
+        ),
+        TermuxCapability(
+            id = "zigbee-tools", category = "Zigbee and 802.15.4",
+            title = "Zigbee protocol tooling",
+            detail = "Detects Zigbee packet, coordinator, and protocol-analysis utilities. A compatible radio and supported firmware are still required.",
+            probeTools = listOf("zigpy", "bellows", "zigator", "killerbee", "zbstumbler")
+        ),
+        TermuxCapability(
+            id = "sdr-rf-tools", category = "Software-defined radio",
+            title = "SDR and RF diagnostics",
+            detail = "Detects SDR and RF inspection utilities. Hardware support, USB access, frequency regulations, and antenna capability are separate requirements.",
+            probeTools = listOf("rtl_test", "rtl_sdr", "hackrf_info", "hackrf_transfer", "ubertooth-util", "ubertooth-rx", "inspectrum")
+        ),
+        TermuxCapability(
+            id = "serial-usb-tools", category = "Serial and USB",
+            title = "Serial console and USB inspection",
+            detail = "Detects serial terminal and USB inventory tools for authorized boards and adapters. Android USB host permissions and chipset drivers may still be required.",
+            probeTools = listOf("picocom", "minicom", "tio", "lsusb", "usb-devices", "stty", "screen")
+        ),
+        TermuxCapability(
+            id = "canbus-tools", category = "CAN and automotive",
+            title = "CAN bus diagnostics",
+            detail = "Detects CAN utilities for authorized bench networks and vehicle interfaces. A supported CAN adapter and correct bus configuration are required.",
+            probeTools = listOf("candump", "cansend", "cangen", "isotpsend", "isotprecv")
+        ),
+        TermuxCapability(
+            id = "jtag-swd-tools", category = "JTAG and SWD",
+            title = "Hardware debug and flash tools",
+            detail = "Detects JTAG/SWD probes and firmware flashing utilities. Actual access depends on probe, target voltage, wiring, drivers, and explicit user approval.",
+            probeTools = listOf("pyocd", "JLinkExe", "st-flash", "st-info", "avrdude", "dfu-util", "flashrom")
         )
     )
 
