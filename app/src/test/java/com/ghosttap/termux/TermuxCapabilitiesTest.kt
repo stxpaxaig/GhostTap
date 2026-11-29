@@ -66,10 +66,15 @@ class TermuxCapabilitiesTest {
     }
 
     @Test
-    fun `there are exactly 15 capability categories`() {
+    fun `registry covers core and advanced connected-device tool families`() {
         val caps = TermuxRegistry.defaultCapabilities()
-        assertEquals(15, caps.size)
-        assertEquals(15, caps.map { it.id }.toSet().size)
+        assertEquals(20, caps.size)
+        assertEquals(20, caps.map { it.id }.toSet().size)
+        assertTrue(caps.any { it.id == "firmware-analysis" && it.probeTools.contains("binwalk") })
+        assertTrue(caps.any { it.id == "embedded-debug" && it.probeTools.contains("esptool.py") })
+        assertTrue(caps.any { it.id == "iot-protocols" && it.probeTools.contains("mosquitto_sub") })
+        assertTrue(caps.any { it.id == "bluetooth-analysis" && it.probeTools.contains("btmon") })
+        assertTrue(caps.any { it.id == "matter-thread" && it.probeTools.contains("chip-tool") })
         assertTrue(caps.all { it.probeTools.isNotEmpty() })
         assertTrue(caps.all { it.state == TermuxCapabilityState.UNKNOWN })
         assertTrue(caps.all { it.enabled })
