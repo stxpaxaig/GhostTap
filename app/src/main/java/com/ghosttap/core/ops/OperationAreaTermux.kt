@@ -301,7 +301,7 @@ fun registerAreaTermuxOperations() {
                 val termux = context.termux
                     ?: return@Operation OpResult(false, "Termux tools aren't available right now.")
                 val command = """
-                    for tool in aircrack-ng airodump-ng aireplay-ng airmon-ng iw; do
+                    for tool in aircrack-ng airodump-ng aireplay-ng airmon-ng iw lsusb ip rfkill; do
                       printf '%s=' "${'$'}tool"
                       command -v "${'$'}tool" 2>/dev/null || printf 'MISSING'
                       printf '\n'
@@ -310,6 +310,9 @@ fun registerAreaTermuxOperations() {
                     id -u 2>/dev/null || printf 'UNKNOWN'
                     printf '\n'
                     if command -v iw >/dev/null 2>&1; then
+                      echo '=== Visible wireless interfaces ==='
+                      iw dev 2>&1
+                      echo '=== Driver monitor-mode support ==='
                       iw list 2>/dev/null | awk '
                         /Supported interface modes:/ { in_modes=1; next }
                         in_modes && /^[[:space:]]*\*/ {
@@ -321,6 +324,11 @@ fun registerAreaTermuxOperations() {
                     else
                       printf 'monitor_mode=UNKNOWN (iw missing)\n'
                     fi
+                    echo '=== USB adapter visibility ==='
+                    if command -v lsusb >/dev/null 2>&1; then lsusb -t 2>&1; else echo 'lsusb is not installed'; fi
+                    echo '=== Kernel and Android identity ==='
+                    uname -r 2>&1
+                    getprop ro.build.version.release 2>/dev/null | sed 's/^/Android /'
                 """.trimIndent()
                 val probe = termux.runFreeCommandAndWait(command, timeoutMs = 20000)
                 if (!probe.ok) {
