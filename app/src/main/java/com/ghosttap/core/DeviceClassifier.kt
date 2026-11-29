@@ -295,9 +295,8 @@ object DeviceClassifier {
                     "It's a real manufacturer, just not one I recognize."
             }
             if (!s.manufacturerDataHex.isNullOrBlank()) {
-                out += "It also broadcasts ${s.manufacturerDataHex.split(" ").size} bytes of " +
-                    "maker data, but that data is proprietary — only ${maker ?: "the maker"}'s " +
-                    "own app can read it."
+                out += "It also broadcasts ${s.manufacturerDataHex.split(" ").size} bytes of manufacturer data. " +
+                    "The format is not identified yet; it may be decodable if its protocol or vendor format is known."
             }
         } else {
             out += "No maker information in its advertisement."
