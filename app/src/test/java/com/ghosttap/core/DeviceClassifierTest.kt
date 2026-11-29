@@ -58,3 +58,20 @@ class DeviceClassifierTest {
         assertEquals(Confidence.MEDIUM, idn.confidence)
     }
 }
+
+
+class GattCatalogTest {
+    @Test
+    fun `catalog names common modern services and descriptors`() {
+        assertEquals("Object Transfer", SigUuids.serviceName("00001825-0000-1000-8000-00805f9b34fb"))
+        assertEquals("Mesh Provisioning", SigUuids.serviceName("00001827-0000-1000-8000-00805f9b34fb"))
+        assertEquals("Client Characteristic Configuration", SigUuids.descriptorName("00002902-0000-1000-8000-00805f9b34fb"))
+    }
+
+    @Test
+    fun `unknown vendor UUID remains explicitly unknown`() {
+        val custom = "f000aa65-0451-4000-b000-000000000000"
+        assertEquals(null, SigUuids.serviceName(custom))
+        assertEquals(false, SigUuids.isStandardService(custom))
+    }
+}
