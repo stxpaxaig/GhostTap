@@ -657,6 +657,11 @@ object EmvEngine {
             gpo.atc?.let { observedTags["9F36"] = it }
             gpo.signedDynamicData?.let { observedTags["9F4B"] = it }
             lines += EmvDiagnostics.describe(gpo.aip, aflRefs, observedTags, gpo.signedDynamicData)
+            lines += EmvDiagnostics.describeTagList("PDOL requested by the application", pdolEntries)
+            lines += EmvDiagnostics.describeTagList("CDOL1 requested by the application", cdol1List)
+            lines += "Terminal profile: zero amount, currency ${profile.currencyHex.toCompactHex()}, " +
+                "country ${profile.countryHex.toCompactHex()}, transaction type ${profile.typeHex.toCompactHex()}, " +
+                "TTQ ${profile.ttqHex.toCompactHex()}; the unpredictable number is not displayed."
             if (!isDemo && recordsRead >= MAX_LIVE_RECORD_READS) {
                 lines += "Record scan reached the safety limit of $MAX_LIVE_RECORD_READS records; remaining AFL records were not read."
             }
