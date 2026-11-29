@@ -24,7 +24,10 @@ class TermuxPlanSelectionTest {
         available: Set<String> = setOf(
             "python", "network", "dns", "http", "discovery", "files",
             "json", "data", "dev", "logs", "build", "bash",
-            "automation", "termux-api", "wireless-audit"
+            "automation", "termux-api", "wireless-audit",
+            "firmware-analysis", "embedded-debug", "iot-protocols",
+            "bluetooth-analysis", "matter-thread", "zigbee-tools",
+            "sdr-rf-tools", "serial-usb-tools", "canbus-tools", "jtag-swd-tools"
         )
     ) = TermuxPlanSelection.TermuxPlanGate(
         useTermuxInPlans = useTermuxInPlans,
@@ -229,13 +232,15 @@ class TermuxPlanSelectionTest {
     // ----- The map -----
 
     @Test
-    fun `the map covers all fifteen probed capabilities`() {
+    fun `the map covers all twenty five probed capabilities`() {
         val ids = TermuxPlanSelection.jobs.map { it.capabilityId }.toSet()
         assertEquals(
             setOf(
                 "python", "bash", "files", "json", "network", "dns", "http",
                 "discovery", "dev", "data", "automation", "logs", "build",
-                "termux-api", "wireless-audit"
+                "termux-api", "wireless-audit", "firmware-analysis",
+                "embedded-debug", "iot-protocols", "bluetooth-analysis", "matter-thread",
+                "zigbee-tools", "sdr-rf-tools", "serial-usb-tools", "canbus-tools", "jtag-swd-tools"
             ),
             ids
         )
@@ -255,6 +260,28 @@ class TermuxPlanSelectionTest {
     }
 
     @Test
+    fun `explicit mDNS discovery uses the probed IoT protocol tool family`() {
+        TermuxPlanSelection.gateProvider = { gate() }
+        val steps = TermuxPlanSelection.stepsFor(
+            target("Use mDNS to discover services on my authorized local network", kind = "MANUAL"),
+            emptySet()
+        )
+        val discovery = steps.firstOrNull { it.args["command"]?.contains("avahi-browse -art") == true }
+        assertEquals("termux.run-command", discovery?.capabilityId)
+        assertTrue(discovery?.auto == false)
+    }
+
+    @Test
+    fun `mDNS discovery is withheld when the IoT tool family was not confirmed`() {
+        TermuxPlanSelection.gateProvider = { gate(available = setOf("network", "discovery")) }
+        val steps = TermuxPlanSelection.stepsFor(
+            target("Use mDNS to discover services", kind = "MANUAL"),
+            emptySet()
+        )
+        assertFalse(steps.any { it.args["command"]?.contains("avahi-browse") == true })
+    }
+
+    @Test
     fun `Aircrack diagnostics are not offered when the tool probe is missing`() {
         TermuxPlanSelection.gateProvider = { gate(available = setOf("network", "discovery")) }
         val steps = TermuxPlanSelection.stepsFor(
@@ -267,14 +294,44 @@ class TermuxPlanSelectionTest {
         assertEquals("network", TermuxPlanSelection.capabilityForCommand("ping -c 3 1.2.3.4"))
         assertEquals("http", TermuxPlanSelection.capabilityForCommand("curl -sS https://x.com"))
         assertEquals("dns", TermuxPlanSelection.capabilityForCommand("nslookup example.com"))
+        assertEquals("dns", TermuxPlanSelection.capabilityForCommand("host example.com"))
         assertEquals("discovery", TermuxPlanSelection.capabilityForCommand("nmap 192.168.1.1"))
         assertEquals("python", TermuxPlanSelection.capabilityForCommand("python3 script.py"))
         assertEquals("wireless-audit", TermuxPlanSelection.capabilityForCommand("iw dev"))
         assertEquals("wireless-audit", TermuxPlanSelection.capabilityForCommand("rfkill list"))
+        assertEquals("firmware-analysis", TermuxPlanSelection.capabilityForCommand("binwalk image.bin"))
+        assertEquals("embedded-debug", TermuxPlanSelection.capabilityForCommand("esptool.py version"))
+        assertEquals("iot-protocols", TermuxPlanSelection.capabilityForCommand("mosquitto_sub -h broker.local"))
+        assertEquals("bluetooth-analysis", TermuxPlanSelection.capabilityForCommand("btmon"))
+        assertEquals("matter-thread", TermuxPlanSelection.capabilityForCommand("chip-tool"))
+        assertEquals("zigbee-tools", TermuxPlanSelection.capabilityForCommand("zigpy"))
+        assertEquals("sdr-rf-tools", TermuxPlanSelection.capabilityForCommand("rtl_sdr"))
+        assertEquals("serial-usb-tools", TermuxPlanSelection.capabilityForCommand("picocom"))
+        assertEquals("canbus-tools", TermuxPlanSelection.capabilityForCommand("candump"))
+        assertEquals("jtag-swd-tools", TermuxPlanSelection.capabilityForCommand("pyocd"))
+        assertEquals(
+            setOf("iot-protocols", "firmware-analysis"),
+            TermuxPlanSelection.capabilitiesForCommand("mosquitto_sub -h host; binwalk firmware.bin")
+        )
+        assertEquals(
+            setOf("zigbee-tools", "canbus-tools"),
+            TermuxPlanSelection.capabilitiesForCommand("zigpy scan; candump can0")
+        )
         assertEquals(null, TermuxPlanSelection.capabilityForCommand("echo hello"))
     }
 
     // ----- The refined-plan guard -----
+
+    @Test
+    fun `specialized Termux operations require their exact probed tool family`() {
+        TermuxPlanSelection.gateProvider = { gate(available = setOf("iot-protocols")) }
+        val steps = listOf(
+            PlanStep("termux.firmware.inspect", mapOf("path" to "firmware.bin"), why = "inspect", auto = false),
+            PlanStep("termux.iot.discover-services", why = "mDNS", auto = false)
+        )
+        val kept = TermuxPlanSelection.filterSteps(steps)
+        assertEquals(listOf("termux.iot.discover-services"), kept.map { it.capabilityId })
+    }
 
     @Test
     fun `filterSteps drops a Termux step the gate forbids and keeps the rest`() {
@@ -338,5 +395,27 @@ class TermuxPlanSelectionTest {
         )
         val kept = TermuxPlanSelection.filterSteps(steps)
         assertEquals(listOf("net.ping"), kept.map { it.capabilityId })
+    }
+}
+
+
+class AdvancedTermuxCommandGateTest {
+    @Test
+    fun `advanced commands are refused unless their own tool family was probed`() {
+        TermuxPlanSelection.gateProvider = {
+            TermuxPlanSelection.TermuxPlanGate(
+                useTermuxInPlans = true,
+                termuxInstalled = true,
+                hasRunPermission = true,
+                availableCapabilities = setOf("network", "iot-protocols")
+            )
+        }
+        val steps = listOf(
+            PlanStep("termux.run-command", mapOf("command" to "mosquitto_sub -h broker.local"), why = "MQTT", auto = false),
+            PlanStep("termux.run-command", mapOf("command" to "binwalk firmware.bin"), why = "firmware", auto = false),
+            PlanStep("termux.run-command", mapOf("command" to "ping -c 1 192.168.1.1"), why = "ping", auto = false)
+        )
+        val kept = TermuxPlanSelection.filterSteps(steps)
+        assertEquals(listOf("mosquitto_sub -h broker.local", "ping -c 1 192.168.1.1"), kept.map { it.args["command"] })
     }
 }

@@ -93,7 +93,8 @@ object EmvEngine {
         val iad: ByteArray?,
         val arqc: ByteArray?,
         val cid: ByteArray?,
-        val atc: ByteArray?
+        val atc: ByteArray?,
+        val signedDynamicData: ByteArray?
     )
 
     private const val NO_PAYMENT_APP =
@@ -108,8 +109,11 @@ object EmvEngine {
     private const val DEMO_CODE_CHECK_FAILED =
         "The code check did not match — the demo card is not working right."
 
+    /** Bound live record reads so a malformed AFL cannot hold the NFC session indefinitely. */
+    private const val MAX_LIVE_RECORD_READS = 24
+
     private const val HONEST_BLOCK =
-        "Only the bank can fully prove this code. What I can tell you: the card answered every step right, and its counter moves each tap, which a copied card could not fake."
+        "Only the issuer can verify a transaction cryptogram. A changing ATC is a useful consistency signal, not proof that a card is genuine or uncloned."
 
     // TEST key from the simulator's setup — test data only, cannot approve a real payment.
     private val TEST_MASTER_KEY = "0123456789ABCDEFFEDCBA9876543210".hexToBytes() ?: byteArrayOf()
@@ -200,7 +204,11 @@ object EmvEngine {
         return text.ifEmpty { null }
     }
 
-    /** Card number grouped in fours, for example "1234 5600 1234 5608". */
+    /** Mask a live PAN in reports; only the final four digits are shown. */
+    private fun maskPan(pan: String): String =
+        if (pan.length <= 4) "••••" else "•••• •••• •••• ${pan.takeLast(4)}"
+
+    /** Card number grouped in fours, for the synthetic demo fixture only. */
     private fun groupPan(pan: String): String = pan.chunked(4).joinToString(" ")
 
     /**
@@ -314,7 +322,8 @@ object EmvEngine {
                 iad = flat["9F10"],
                 arqc = flat["9F26"],
                 cid = flat["9F27"],
-                atc = flat["9F36"]
+                atc = flat["9F36"],
+                signedDynamicData = flat["9F4B"]
             )
         }
         val template80 = top.firstOrNull { it.tag == "80" }?.value
@@ -326,36 +335,26 @@ object EmvEngine {
                 iad = null,
                 arqc = null,
                 cid = null,
-                atc = null
+                atc = null,
+                signedDynamicData = null
             )
         }
         return null
     }
 
     /**
-     * Order the AFL entries for reading. Entries whose records are
-     * the static data to be authenticated (their 4th byte is not
-     * zero) go first — they hold the card number, expiry and data
-     * lists — then the rest, in AFL order. Reading stops as soon as
-     * the number, expiry and CDOL1 list are all in hand, so a card
-     * whose other entries hold only certificates is read with the
-     * fewest commands. If those entries do not hold everything, the
-     * rest are read too.
+     * Order AFL entries by the number of records they designate for
+     * offline authentication. Those records are read first so the
+     * diagnostic captures certificate/static-authentication objects
+     * early. Live reads then continue through the bounded AFL budget;
+     * the recorded demo stops as soon as its expected card data is read.
      *
-     * This matters for the demo card: its AFL lists SFI 2 records
-     * 1–3 (certificates) before SFI 3 records 1–2 (the card data),
-     * and the recorded tap only reads the SFI 3 records.
+     * The demo AFL lists SFI 2 records 1–3 before SFI 3 records 1–2.
+     * SFI 3 has two offline-authentication records, so it is processed
+     * first and preserves the exact recorded demo exchange sequence.
      */
-    private fun orderAflRefs(afl: ByteArray?, refs: List<EmvRecordRef>): List<EmvRecordRef> {
-        if (afl == null) return refs
-        return refs.mapIndexed { index, ref ->
-            val offlineCount =
-                if (index * 4 + 3 < afl.size) afl[index * 4 + 3].toInt() and 0xFF else 0
-            Triple(ref, offlineCount, index)
-        }.sortedWith(
-            compareByDescending<Triple<EmvRecordRef, Int, Int>> { it.second }.thenBy { it.third }
-        ).map { it.first }
-    }
+    private fun orderAflRefs(afl: ByteArray?, refs: List<EmvRecordRef>): List<EmvRecordRef> =
+        if (afl == null) refs else refs.sortedByDescending { it.offlineAuthenticationRecords }
 
     /** Card number from track 2 (the digits before the 'D'), or null. */
     private fun track2Pan(track2: ByteArray): String? {
@@ -509,23 +508,29 @@ object EmvEngine {
             var cdol1List: List<Pair<String, Int>>? = null
             var recordTrack2: ByteArray? = null
             val aflRefs = parseAfl(gpo.afl ?: byteArrayOf())
+            val recordTags = linkedMapOf<String, ByteArray>()
+            var recordsRead = 0
             for (ref in orderAflRefs(gpo.afl, aflRefs)) {
-                if (pan != null && expiryYyMm != null && cdol1List != null) break
+                if (isDemo && pan != null && expiryYyMm != null && cdol1List != null) break
                 if (ref.first < 1 || ref.last < ref.first) continue
                 for (record in ref.first..ref.last) {
-                    if (pan != null && expiryYyMm != null && cdol1List != null) break
+                    if (isDemo && pan != null && expiryYyMm != null && cdol1List != null) break
+                    if (!isDemo && recordsRead >= MAX_LIVE_RECORD_READS) break
                     val readCommand = byteArrayOf(
                         0x00, 0xB2.toByte(), record.toByte(),
                         ((ref.sfi shl 3) or 0x04).toByte(), 0x00
                     )
+                    recordsRead++
                     val recordData = responseData(sendApdu(transport, readCommand)) ?: continue
                     val tags = flattenTlv(recordData)
+                    tags.forEach { (tag, value) -> recordTags.putIfAbsent(tag, value) }
                     tags["5A"]?.let { pan = it.toCompactHex().trimEnd('F') }
                     tags["5F24"]?.let { expiryYyMm = it.toCompactHex().take(4) }
                     tags["5F20"]?.let { cardholderName = printableAscii(it) }
                     tags["8C"]?.let { cdol1List = parsePdol(it) }
                     tags["57"]?.let { if (recordTrack2 == null) recordTrack2 = it }
                 }
+                if (!isDemo && recordsRead >= MAX_LIVE_RECORD_READS) break
             }
 
             val track2 = gpo.track2 ?: recordTrack2
@@ -635,13 +640,31 @@ object EmvEngine {
             lines += "Applications on this card: " + applications.joinToString(", ") { found ->
                 if (found.label != null) "${found.label} (${found.aid})" else found.aid
             }
-            lines += "Card number: ${groupPan(panDigits)}"
+            lines += "Card number: ${maskPan(panDigits)}"
             lines += "Good until: ${expiry.substring(2, 4)}/${expiry.substring(0, 2)}"
-            if (cardholderName != null) lines += "Name on the card: $cardholderName"
+            if (cardholderName != null) lines += "Cardholder name data is present; the name itself is hidden in this report."
             lines += "This card answered every step: payment app found, card details read."
+            val observedTags = recordTags.toMutableMap()
+            gpo.aip?.let { observedTags["82"] = it }
+            gpo.afl?.let { observedTags["94"] = it }
+            gpo.track2?.let { observedTags["57"] = it }
+            gpo.iad?.let { observedTags["9F10"] = it }
+            gpo.arqc?.let { observedTags["9F26"] = it }
+            gpo.cid?.let { observedTags["9F27"] = it }
+            gpo.atc?.let { observedTags["9F36"] = it }
+            gpo.signedDynamicData?.let { observedTags["9F4B"] = it }
+            lines += EmvDiagnostics.describe(gpo.aip, aflRefs, observedTags, gpo.signedDynamicData)
+            lines += EmvDiagnostics.describeTagList("PDOL requested by the application", pdolEntries)
+            lines += EmvDiagnostics.describeTagList("CDOL1 requested by the application", cdol1List)
+            lines += "Terminal profile: zero amount, currency ${profile.currencyHex.toCompactHex()}, " +
+                "country ${profile.countryHex.toCompactHex()}, transaction type ${profile.typeHex.toCompactHex()}, " +
+                "TTQ ${profile.ttqHex.toCompactHex()}; the unpredictable number is not displayed."
+            if (!isDemo && recordsRead >= MAX_LIVE_RECORD_READS) {
+                lines += "Record scan reached the safety limit of $MAX_LIVE_RECORD_READS records; remaining AFL records were not read."
+            }
             if (arqc != null && arqc.size == 8) {
                 lines += "One-time code the card made: ${arqc.toHexString()}"
-                lines += "That code can never pay again later — it only fits this one tap, this amount, this counter, this random number."
+                lines += "This ARQC is transaction-specific; issuer verification and replay controls determine whether it is accepted."
             } else {
                 lines += "The card did not send a one-time code to check."
             }

@@ -4,7 +4,7 @@ import org.json.JSONObject
 
 /**
  * Termux capability registry: the scripts Ghost Tap may run, and the
- * 15 things Termux can do for Ghost Tap.
+ * 25 probed Termux tool families.
  *
  * TWO KINDS OF SCRIPT (v2 — zero limitations, Justin's rule):
  * - BUILT_IN: the helper scripts that come with Ghost Tap, fixed
@@ -266,7 +266,7 @@ object TermuxRegistry {
     }
 
     /**
-     * The 15 things Termux can do for Ghost Tap. Each entry names the
+     * The 25 probed Termux tool families. Each entry names the
      * tools the probe looks for; a capability counts as there when ANY
      * of its tools answers `command -v`. Nothing is marked "there"
      * without a real probe answer.
@@ -361,6 +361,66 @@ object TermuxRegistry {
             title = "Phone tools",
             detail = "Extra Termux tools that can read phone details.",
             probeTools = listOf("termux-battery-status", "termux-info", "termux-clipboard-get")
+        ),
+        TermuxCapability(
+            id = "firmware-analysis", category = "Firmware intelligence",
+            title = "Firmware inspection and extraction",
+            detail = "Detects tools for identifying firmware contents, unpacking supported formats, and inspecting binary data. Successful extraction depends on format support and available storage.",
+            probeTools = listOf("binwalk", "unblob", "file", "strings", "xxd", "hexdump")
+        ),
+        TermuxCapability(
+            id = "embedded-debug", category = "Embedded development",
+            title = "Microcontroller and debug tools",
+            detail = "Detects ESP flashing, embedded build, debugger, and hardware-probe tools. Physical flashing or debugging still requires a compatible adapter, target, permissions, and explicit action.",
+            probeTools = listOf("esptool.py", "esptool", "idf.py", "platformio", "openocd", "gdb")
+        ),
+        TermuxCapability(
+            id = "iot-protocols", category = "Connected-device protocols",
+            title = "MQTT, CoAP, packet and service tools",
+            detail = "Detects clients and analyzers for common IoT messaging and service discovery. Network access and protocol credentials may still be required.",
+            probeTools = listOf("mosquitto_sub", "mosquitto_pub", "coap-client", "avahi-browse", "tshark", "tcpdump", "socat", "nc")
+        ),
+        TermuxCapability(
+            id = "bluetooth-analysis", category = "Bluetooth analysis",
+            title = "Bluetooth controller and traffic tools",
+            detail = "Detects Bluetooth controller and GATT inspection utilities. Android may restrict direct HCI access; tool presence does not prove adapter or driver compatibility.",
+            probeTools = listOf("btmon", "bluetoothctl", "btmgmt", "gatttool", "hcitool")
+        ),
+        TermuxCapability(
+            id = "matter-thread", category = "Matter and Thread",
+            title = "Matter and Thread diagnostics",
+            detail = "Detects Matter controller and Thread diagnostic tools where available. Commissioning and network changes remain explicit, authorized actions.",
+            probeTools = listOf("chip-tool", "ot-ctl", "otbr-agent")
+        ),
+        TermuxCapability(
+            id = "zigbee-tools", category = "Zigbee and 802.15.4",
+            title = "Zigbee protocol tooling",
+            detail = "Detects Zigbee packet, coordinator, and protocol-analysis utilities. A compatible radio and supported firmware are still required.",
+            probeTools = listOf("zigpy", "bellows", "zigator", "killerbee", "zbstumbler")
+        ),
+        TermuxCapability(
+            id = "sdr-rf-tools", category = "Software-defined radio",
+            title = "SDR and RF diagnostics",
+            detail = "Detects SDR and RF inspection utilities. Hardware support, USB access, frequency regulations, and antenna capability are separate requirements.",
+            probeTools = listOf("rtl_test", "rtl_sdr", "hackrf_info", "hackrf_transfer", "ubertooth-util", "ubertooth-rx", "inspectrum")
+        ),
+        TermuxCapability(
+            id = "serial-usb-tools", category = "Serial and USB",
+            title = "Serial console and USB inspection",
+            detail = "Detects serial terminal and USB inventory tools for authorized boards and adapters. Android USB host permissions and chipset drivers may still be required.",
+            probeTools = listOf("picocom", "minicom", "tio", "lsusb", "usb-devices", "stty", "screen")
+        ),
+        TermuxCapability(
+            id = "canbus-tools", category = "CAN and automotive",
+            title = "CAN bus diagnostics",
+            detail = "Detects CAN utilities for authorized bench networks and vehicle interfaces. A supported CAN adapter and correct bus configuration are required.",
+            probeTools = listOf("candump", "cansend", "cangen", "isotpsend", "isotprecv")
+        ),
+        TermuxCapability(
+            id = "jtag-swd-tools", category = "JTAG and SWD",
+            title = "Hardware debug and flash tools",
+            detail = "Detects JTAG/SWD probes and firmware flashing utilities. Actual access depends on probe, target voltage, wiring, drivers, and explicit user approval.",
+            probeTools = listOf("pyocd", "JLinkExe", "st-flash", "st-info", "avrdude", "dfu-util", "flashrom")
         )
     )
 

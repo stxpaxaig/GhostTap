@@ -67,9 +67,10 @@ object TermuxPlanSelection {
      * A snapshot of "can Termux do this job right now". Built by the
      * app from the TermuxViewModel; [availableCapabilities] holds the
      * ids of the probed capabilities that are YES and switched on.
-     * Capability ids are the 15 from TermuxRegistry.defaultCapabilities
-     * ("python", "network", "dns", "http", "discovery", "files", "json",
-     * "data", "dev", "logs", "build", "bash", "automation", "termux-api", "wireless-audit").
+     * Capability ids come from TermuxRegistry.defaultCapabilities.
+     * Advanced families are gated independently: firmware-analysis,
+     * embedded-debug, iot-protocols, bluetooth-analysis, matter-thread,
+     * zigbee-tools, sdr-rf-tools, serial-usb-tools, canbus-tools, jtag-swd-tools.
      */
     data class TermuxPlanGate(
         val useTermuxInPlans: Boolean,
@@ -210,6 +211,46 @@ object TermuxPlanSelection {
         TermuxJob(
             "termux-api", "termux.run-command",
             needs = "a phone detail to read — not in a target on its own"
+        ),
+        TermuxJob(
+            "firmware-analysis", "termux.run-command",
+            needs = "an exact firmware file path and an explicit request to inspect or extract it"
+        ),
+        TermuxJob(
+            "embedded-debug", "termux.run-command",
+            needs = "an identified board, compatible adapter, and an explicit flashing or debugging request"
+        ),
+        TermuxJob(
+            "iot-protocols", "termux.run-command",
+            needs = "an identified authorized endpoint and a protocol-specific discovery or diagnostic request"
+        ),
+        TermuxJob(
+            "bluetooth-analysis", "termux.run-command",
+            needs = "a compatible Bluetooth controller interface and an explicit local diagnostic request"
+        ),
+        TermuxJob(
+            "matter-thread", "termux.run-command",
+            needs = "an identified Matter or Thread fabric and an explicit diagnostic or commissioning request"
+        ),
+        TermuxJob(
+            "zigbee-tools", "termux.run-command",
+            needs = "a supported 802.15.4 radio and an authorized Zigbee discovery or diagnostic request"
+        ),
+        TermuxJob(
+            "sdr-rf-tools", "termux.run-command",
+            needs = "a supported SDR device, permitted frequency range, and an explicit RF inspection request"
+        ),
+        TermuxJob(
+            "serial-usb-tools", "termux.run-command",
+            needs = "an identified serial/USB adapter and an explicit console or interface diagnostic request"
+        ),
+        TermuxJob(
+            "canbus-tools", "termux.run-command",
+            needs = "an authorized CAN bench or vehicle interface and an explicit diagnostic request"
+        ),
+        TermuxJob(
+            "jtag-swd-tools", "termux.run-command",
+            needs = "an identified debug probe and target board with explicit approval for any target access"
         )
     )
 
@@ -296,6 +337,18 @@ object TermuxPlanSelection {
             " " + target.barcodes.joinToString(" "))
         val ip = ipv4Regex.find(text)?.value?.takeIf { isValidIpv4(it) }
         val requestsWirelessAudit = Regex("(?i)\\b(aircrack|wireless|wi-?fi|802\\.11)\\b").containsMatchIn(text)
+        val requestsMdnsDiscovery = Regex("(?i)\\b(mdns|bonjour|avahi|discover services|service discovery)\\b").containsMatchIn(text)
+        if (requestsMdnsDiscovery && canOffer("iot-protocols")) {
+            val command = "if command -v avahi-browse >/dev/null 2>&1; then avahi-browse -art; else echo 'avahi-browse is not installed in Termux'; exit 127; fi"
+            out.add(
+                PlanStep(
+                    "termux.run-command",
+                    mapOf(ARG_COMMAND to command),
+                    why = "Run a read-only mDNS browse for services visible on the authorized local network.",
+                    auto = false
+                )
+            )
+        }
         if (requestsWirelessAudit && canOffer("wireless-audit")) {
             val command = jobFor("wireless-audit")?.commandTemplate
             if (command != null) {
@@ -433,23 +486,47 @@ object TermuxPlanSelection {
      * it starts with. Null when the command names no tool this map
      * knows — then only the Termux-ready check applies.
      */
-    fun capabilityForCommand(command: String): String? {
-        val first = command.trim().substringBefore(" ").lowercase()
-        return when (first) {
-            "ping" -> "network"
-            "curl", "wget" -> "http"
-            "nslookup", "dig", "host" -> "dns"
-            "nmap", "arp-scan" -> "discovery"
-            "aircrack-ng", "airmon-ng", "airodump-ng", "aireplay-ng", "iw", "rfkill" -> "wireless-audit"
-            "python3", "python", "pip" -> "python"
-            "jq" -> "json"
-            "git", "ssh", "scp" -> "dev"
-            "grep", "sed", "awk", "tail", "sort", "less" -> "files"
-            "sqlite3" -> "data"
-            "gcc", "clang", "make", "cargo", "go" -> "build"
-            else -> null
-        }
+    private val commandCapabilityTokens: Map<String, String> = buildMap {
+        listOf("ping").forEach { put(it, "network") }
+        listOf("curl", "wget").forEach { put(it, "http") }
+        listOf("nslookup", "dig").forEach { put(it, "dns") }
+        listOf("nmap", "arp-scan").forEach { put(it, "discovery") }
+        listOf("aircrack-ng", "airmon-ng", "airodump-ng", "aireplay-ng", "iw", "rfkill").forEach { put(it, "wireless-audit") }
+        listOf("python3", "python", "pip").forEach { put(it, "python") }
+        listOf("jq").forEach { put(it, "json") }
+        listOf("git", "ssh", "scp").forEach { put(it, "dev") }
+        listOf("grep", "sed", "awk", "tail", "sort", "less").forEach { put(it, "files") }
+        listOf("sqlite3").forEach { put(it, "data") }
+        listOf("gcc", "clang", "make", "cargo", "go").forEach { put(it, "build") }
+        listOf("binwalk", "unblob", "file", "strings", "xxd", "hexdump").forEach { put(it, "firmware-analysis") }
+        listOf("esptool.py", "esptool", "idf.py", "platformio", "openocd", "gdb").forEach { put(it, "embedded-debug") }
+        listOf("mosquitto_sub", "mosquitto_pub", "coap-client", "avahi-browse", "tshark", "tcpdump", "socat", "nc").forEach { put(it, "iot-protocols") }
+        listOf("btmon", "bluetoothctl", "btmgmt", "gatttool", "hcitool").forEach { put(it, "bluetooth-analysis") }
+        listOf("chip-tool", "ot-ctl", "otbr-agent").forEach { put(it, "matter-thread") }
+        listOf("zigpy", "bellows", "zigator", "killerbee", "zbstumbler").forEach { put(it, "zigbee-tools") }
+        listOf("rtl_test", "rtl_sdr", "hackrf_info", "hackrf_transfer", "ubertooth-util", "ubertooth-rx", "inspectrum").forEach { put(it, "sdr-rf-tools") }
+        listOf("picocom", "minicom", "tio", "usb-devices", "stty", "screen").forEach { put(it, "serial-usb-tools") }
+        listOf("candump", "cansend", "cangen", "isotpsend", "isotprecv").forEach { put(it, "canbus-tools") }
+        listOf("pyocd", "JLinkExe", "st-flash", "st-info", "avrdude", "dfu-util", "flashrom").forEach { put(it, "jtag-swd-tools") }
     }
+
+    /** All probed tool families referenced anywhere in a composed shell command. */
+    fun capabilitiesForCommand(command: String): Set<String> {
+        val found = commandCapabilityTokens.entries.filter { (tool, _) ->
+            Regex("(?<![A-Za-z0-9_.-])" + Regex.escape(tool) + "(?![A-Za-z0-9_.-])")
+                .containsMatchIn(command)
+        }.map { it.value }.toMutableSet()
+        // "host" is also a common MQTT/CoAP argument, so only treat it as
+        // the DNS utility when it begins a shell command segment.
+        if (Regex("(?m)(?:^|[;|&]\\s*)host(?:\\s|$)").containsMatchIn(command)) {
+            found += "dns"
+        }
+        return found
+    }
+
+    /** First matched family, retained for callers that need a single category. */
+    fun capabilityForCommand(command: String): String? =
+        capabilitiesForCommand(command).firstOrNull()
 
     /** Which probed capability a built-in script needs. Null when none. */
     fun capabilityForScriptTitle(scriptTitle: String): String? = when (scriptTitle) {
@@ -485,11 +562,13 @@ object TermuxPlanSelection {
                 else -> {
                     if (!gate.termuxReady()) return@filter false
                     when (step.capabilityId) {
+                        "termux.firmware.inspect" -> gate.canOffer("firmware-analysis")
+                        "termux.iot.discover-services" -> gate.canOffer("iot-protocols")
                         "termux.run-command" -> {
                             val command = step.args[ARG_COMMAND].orEmpty()
                             if (command.isBlank()) return@filter false
-                            val needed = capabilityForCommand(command)
-                            needed == null || gate.canOffer(needed)
+                            val needed = capabilitiesForCommand(command)
+                            needed.isEmpty() || needed.all { gate.canOffer(it) }
                         }
                         "termux.run-approved-script" -> {
                             val title = step.args[ARG_SCRIPT_TITLE].orEmpty()

@@ -78,15 +78,29 @@ data class BaselineDiff(
  * data returned by a real BluetoothGatt connection — never fabricated,
  * never simulated. Not persisted.
  */
+data class DiscoveredDescriptor(
+    val uuid: String,
+    /** Security/access flags reported by Android's live GATT descriptor object. */
+    val permissions: List<String> = emptyList()
+)
+
 data class DiscoveredCharacteristic(
     val uuid: String,
     /** e.g. ["READ", "WRITE_NO_RESPONSE", "NOTIFY"] — decoded from the real property bitmask. */
-    val properties: List<String>
+    val properties: List<String>,
+    /** Read/write security requirements reported by the connected GATT object. */
+    val permissions: List<String> = emptyList(),
+    /** Descriptors actually enumerated beneath this characteristic. */
+    val descriptors: List<DiscoveredDescriptor> = emptyList()
 )
 
 data class DiscoveredService(
     val uuid: String,
-    val characteristics: List<DiscoveredCharacteristic>
+    val characteristics: List<DiscoveredCharacteristic>,
+    /** Android's instance id distinguishes repeated instances of the same service UUID. */
+    val instanceId: Int = 0,
+    /** True for a primary service; false for a secondary service. */
+    val primary: Boolean = true
 )
 
 /**

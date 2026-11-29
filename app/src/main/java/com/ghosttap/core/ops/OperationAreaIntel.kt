@@ -1177,7 +1177,7 @@ fun registerAreaIntelOperations() {
                 val counts = engine.bleControlSummary(target.id)
                 OpResult(
                     true,
-                    "$status — ${counts.services} part(s) shared: read ${counts.read} value(s), send to ${counts.write}, live updates from ${counts.notify}.",
+                    "$status — ${counts.services} services (${counts.unmappedServices} unmapped), ${counts.descriptors} descriptors: read ${counts.read}, write ${counts.write}, notify ${counts.notify}, indicate ${counts.indicate}; ${counts.securedAttributes} protected attribute(s).",
                     target.id
                 )
             }

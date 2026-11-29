@@ -138,6 +138,7 @@ class IntelEngine(
     fun bleControlSummary(targetId: String): BleControlCounts {
         val services = ble.discoveredServices(targetId)
         val chars = services.flatMap { it.characteristics }
+        val profile = GattIntelligence.analyze(services)
         return BleControlCounts(
             services = services.size,
             read = chars.count { "READ" in it.properties },
@@ -145,9 +146,14 @@ class IntelEngine(
                 "WRITE" in it.properties || "WRITE_NO_RESPONSE" in it.properties ||
                     "SIGNED_WRITE" in it.properties
             },
-            notify = chars.count {
-                "NOTIFY" in it.properties || "INDICATE" in it.properties
-            }
+            notify = chars.count { "NOTIFY" in it.properties },
+            indicate = profile.indicateCount,
+            descriptors = profile.descriptorCount,
+            mappedServices = profile.mappedServiceCount,
+            unmappedServices = profile.unmappedServiceCount,
+            securedAttributes = profile.securedAttributeCount,
+            primaryServices = profile.primaryServiceCount,
+            secondaryServices = profile.secondaryServiceCount
         )
     }
 

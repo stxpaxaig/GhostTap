@@ -24,6 +24,12 @@ on:
 permissions:
   contents: read
 
+# A newer commit supersedes older builds on the same branch. Keep the
+# latest candidate moving instead of exhausting runners on stale revisions.
+concurrency:
+  group: ghosttap-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build and package Ghost Tap APK

@@ -88,6 +88,7 @@ import com.ghosttap.core.describeRssi
 import com.ghosttap.core.prettyIdentityKey
 import com.ghosttap.core.translateIdentityValue
 import com.ghosttap.core.ChannelRanker
+import com.ghosttap.core.GattIntelligence
 import com.ghosttap.core.EmvEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -3585,19 +3586,58 @@ private fun BleRawContent(viewModel: GhostTapViewModel, target: ScanTarget) {
     var output by remember { mutableStateOf("") }
     var asciiMode by remember { mutableStateOf(false) }
     val tick = viewModel.uiTick
+    val gattProfile = remember(tick) {
+        GattIntelligence.analyze(viewModel.discoveredServices(target.id))
+    }
+    if (gattProfile.serviceCount > 0) {
+        Text("LIVE INTERFACE PROFILE", color = Accent, fontFamily = FontFamily.Monospace)
+        Text(gattProfile.summary(), color = Dim, fontFamily = FontFamily.Monospace)
+        gattProfile.recommendations.take(3).forEach { recommendation ->
+            Text("• $recommendation", color = Dim, fontFamily = FontFamily.Monospace)
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+    }
     val selection = remember(tick) { viewModel.rawSelection(target.id) }
     if (selection != null) {
-        val selProps = remember(tick) {
-            viewModel.discoveredServices(target.id)
-                .firstOrNull { it.uuid == selection.first }
-                ?.characteristics?.firstOrNull { it.uuid == selection.second }
-                ?.properties ?: emptyList()
+        val selectedService = remember(tick) {
+            viewModel.discoveredServices(target.id).firstOrNull { it.uuid == selection.first }
         }
+        val selectedCharacteristic = remember(tick) {
+            selectedService?.characteristics?.firstOrNull { it.uuid == selection.second }
+        }
+        val selProps = selectedCharacteristic?.properties ?: emptyList()
         val rank = remember(selProps) { ChannelRanker.rank(selProps) }
-        val chName = SigUuids.characteristicName(selection.second)
+        val serviceName = SigUuids.serviceName(selection.first) ?: "Unmapped service"
+        val chName = SigUuids.characteristicName(selection.second) ?: "Unmapped characteristic"
         Text("RAW TARGET:", color = Accent, fontFamily = FontFamily.Monospace)
-        if (chName != null) {
-            Text(chName, color = Dim, fontFamily = FontFamily.Monospace)
+        Text("$serviceName · $chName", color = Dim, fontFamily = FontFamily.Monospace)
+        Text(
+            "Service: ${if (selectedService?.primary == false) "secondary" else "primary"} · instance ${selectedService?.instanceId ?: "?"}",
+            color = Color.Gray,
+            fontFamily = FontFamily.Monospace
+        )
+        if (selectedCharacteristic != null) {
+            Text(
+                "Properties: ${selProps.joinToString().ifBlank { "none reported" }}",
+                color = Dim,
+                fontFamily = FontFamily.Monospace
+            )
+            Text(
+                "Access: ${selectedCharacteristic.permissions.joinToString().ifBlank { "not reported by device" }}",
+                color = Dim,
+                fontFamily = FontFamily.Monospace
+            )
+            if (selectedCharacteristic.descriptors.isNotEmpty()) {
+                Text("DESCRIPTORS ACTUALLY DISCOVERED", color = Accent, fontFamily = FontFamily.Monospace)
+                selectedCharacteristic.descriptors.forEach { descriptor ->
+                    val descriptorName = SigUuids.descriptorName(descriptor.uuid) ?: "Custom descriptor"
+                    Text(
+                        "$descriptorName · ${descriptor.uuid.take(8)}… · ${descriptor.permissions.joinToString().ifBlank { "access not reported" }}",
+                        color = Dim,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
         }
         Text(
             selection.second,
