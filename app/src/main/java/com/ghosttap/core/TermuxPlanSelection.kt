@@ -489,7 +489,7 @@ object TermuxPlanSelection {
     private val commandCapabilityTokens: Map<String, String> = buildMap {
         listOf("ping").forEach { put(it, "network") }
         listOf("curl", "wget").forEach { put(it, "http") }
-        listOf("nslookup", "dig", "host").forEach { put(it, "dns") }
+        listOf("nslookup", "dig").forEach { put(it, "dns") }
         listOf("nmap", "arp-scan").forEach { put(it, "discovery") }
         listOf("aircrack-ng", "airmon-ng", "airodump-ng", "aireplay-ng", "iw", "rfkill").forEach { put(it, "wireless-audit") }
         listOf("python3", "python", "pip").forEach { put(it, "python") }
