@@ -2364,10 +2364,19 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 val discovered = gatt.services.map { service ->
                     DiscoveredService(
                         uuid = service.uuid.toString(),
+                        instanceId = service.instanceId,
+                        primary = service.type == BluetoothGattService.SERVICE_TYPE_PRIMARY,
                         characteristics = service.characteristics.map { c ->
                             DiscoveredCharacteristic(
                                 uuid = c.uuid.toString(),
-                                properties = decodeGattProperties(c.properties)
+                                properties = decodeGattProperties(c.properties),
+                                permissions = decodeGattPermissions(c.permissions),
+                                descriptors = c.descriptors.map { descriptor ->
+                                    com.ghosttap.data.DiscoveredDescriptor(
+                                        uuid = descriptor.uuid.toString(),
+                                        permissions = decodeGattPermissions(descriptor.permissions)
+                                    )
+                                }
                             )
                         }
                     )
@@ -2375,7 +2384,12 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 // Only what the real connection returned. No fabrication.
                 gattDiscovered[targetId] = discovered
                 val charCount = discovered.sumOf { it.characteristics.size }
-                setGattStatus(targetId, "CONNECTED — ${discovered.size} feature group(s), $charCount feature(s)")
+                val descriptorCount = discovered.sumOf { service -> service.characteristics.sumOf { it.descriptors.size } }
+                val customCount = discovered.count { !SigUuids.isStandardService(it.uuid) }
+                setGattStatus(
+                    targetId,
+                    "CONNECTED — ${discovered.size} services, $charCount characteristics, $descriptorCount descriptors ($customCount custom services)"
+                )
                 val caps = mutableListOf<Capability>()
                 caps += Capability("ble_disconnect", "Disconnect", ControlKind.BUTTON)
                 gatt.services.forEach { service ->
@@ -2497,6 +2511,18 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         if (props and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0) out += "NOTIFY"
         if (props and BluetoothGattCharacteristic.PROPERTY_INDICATE != 0) out += "INDICATE"
         if (props and BluetoothGattCharacteristic.PROPERTY_SIGNED_WRITE != 0) out += "SIGNED_WRITE"
+        return out
+    }
+
+    /** Decode the access/security flags exposed by Android for a live GATT attribute. */
+    private fun decodeGattPermissions(permissions: Int): List<String> {
+        val out = mutableListOf<String>()
+        if (permissions and BluetoothGattCharacteristic.PERMISSION_READ != 0) out += "READ"
+        if (permissions and BluetoothGattCharacteristic.PERMISSION_READ_ENCRYPTED != 0) out += "READ_ENCRYPTED"
+        if (permissions and BluetoothGattCharacteristic.PERMISSION_READ_ENCRYPTED_MITM != 0) out += "READ_ENCRYPTED_MITM"
+        if (permissions and BluetoothGattCharacteristic.PERMISSION_WRITE != 0) out += "WRITE"
+        if (permissions and BluetoothGattCharacteristic.PERMISSION_WRITE_ENCRYPTED != 0) out += "WRITE_ENCRYPTED"
+        if (permissions and BluetoothGattCharacteristic.PERMISSION_WRITE_ENCRYPTED_MITM != 0) out += "WRITE_ENCRYPTED_MITM"
         return out
     }
 
