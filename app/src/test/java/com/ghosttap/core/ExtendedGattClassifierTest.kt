@@ -1,6 +1,7 @@
 package com.ghosttap.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExtendedGattClassifierTest {
@@ -24,6 +25,17 @@ class ExtendedGattClassifierTest {
             )
         )
         assertEquals("HEARING DEVICE", result.label)
+    }
+
+    @Test
+    fun `deep explanation names newer standard services from the expanded catalog`() {
+        val lines = DeviceClassifier.explainDeep(
+            DeviceSignals(
+                protocol = "BLE",
+                gattServices = listOf("0000183b-0000-1000-8000-00805f9b34fb")
+            )
+        )
+        assertTrue(lines.any { it.contains("Binary Sensor") })
     }
 
     @Test
