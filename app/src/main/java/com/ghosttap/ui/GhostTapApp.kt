@@ -88,6 +88,7 @@ import com.ghosttap.core.describeRssi
 import com.ghosttap.core.prettyIdentityKey
 import com.ghosttap.core.translateIdentityValue
 import com.ghosttap.core.ChannelRanker
+import com.ghosttap.core.GattIntelligence
 import com.ghosttap.core.EmvEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
