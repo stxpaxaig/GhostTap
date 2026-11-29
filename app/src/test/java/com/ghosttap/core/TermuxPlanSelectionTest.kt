@@ -258,6 +258,28 @@ class TermuxPlanSelectionTest {
     }
 
     @Test
+    fun `explicit mDNS discovery uses the probed IoT protocol tool family`() {
+        TermuxPlanSelection.gateProvider = { gate() }
+        val steps = TermuxPlanSelection.stepsFor(
+            target("Use mDNS to discover services on my authorized local network", kind = "MANUAL"),
+            emptySet()
+        )
+        val discovery = steps.firstOrNull { it.args["command"]?.contains("avahi-browse -art") == true }
+        assertEquals("termux.run-command", discovery?.capabilityId)
+        assertTrue(discovery?.auto == false)
+    }
+
+    @Test
+    fun `mDNS discovery is withheld when the IoT tool family was not confirmed`() {
+        TermuxPlanSelection.gateProvider = { gate(available = setOf("network", "discovery")) }
+        val steps = TermuxPlanSelection.stepsFor(
+            target("Use mDNS to discover services", kind = "MANUAL"),
+            emptySet()
+        )
+        assertFalse(steps.any { it.args["command"]?.contains("avahi-browse") == true })
+    }
+
+    @Test
     fun `Aircrack diagnostics are not offered when the tool probe is missing`() {
         TermuxPlanSelection.gateProvider = { gate(available = setOf("network", "discovery")) }
         val steps = TermuxPlanSelection.stepsFor(
