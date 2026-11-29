@@ -108,8 +108,11 @@ object EmvEngine {
     private const val DEMO_CODE_CHECK_FAILED =
         "The code check did not match — the demo card is not working right."
 
+    /** Bound live record reads so a malformed AFL cannot hold the NFC session indefinitely. */
+    private const val MAX_LIVE_RECORD_READS = 24
+
     private const val HONEST_BLOCK =
-        "Only the bank can fully prove this code. What I can tell you: the card answered every step right, and its counter moves each tap, which a copied card could not fake."
+        "Only the issuer can verify a transaction cryptogram. A changing ATC is a useful consistency signal, not proof that a card is genuine or uncloned."
 
     // TEST key from the simulator's setup — test data only, cannot approve a real payment.
     private val TEST_MASTER_KEY = "0123456789ABCDEFFEDCBA9876543210".hexToBytes() ?: byteArrayOf()
@@ -200,7 +203,11 @@ object EmvEngine {
         return text.ifEmpty { null }
     }
 
-    /** Card number grouped in fours, for example "1234 5600 1234 5608". */
+    /** Mask a live PAN in reports; only the final four digits are shown. */
+    private fun maskPan(pan: String): String =
+        if (pan.length <= 4) "••••" else "•••• •••• •••• ${pan.takeLast(4)}"
+
+    /** Card number grouped in fours, for the synthetic demo fixture only. */
     private fun groupPan(pan: String): String = pan.chunked(4).joinToString(" ")
 
     /**
@@ -314,7 +321,8 @@ object EmvEngine {
                 iad = flat["9F10"],
                 arqc = flat["9F26"],
                 cid = flat["9F27"],
-                atc = flat["9F36"]
+                atc = flat["9F36"],
+                signedDynamicData = flat["9F4B"]
             )
         }
         val template80 = top.firstOrNull { it.tag == "80" }?.value
@@ -326,7 +334,8 @@ object EmvEngine {
                 iad = null,
                 arqc = null,
                 cid = null,
-                atc = null
+                atc = null,
+                signedDynamicData = null
             )
         }
         return null
@@ -346,16 +355,8 @@ object EmvEngine {
      * 1–3 (certificates) before SFI 3 records 1–2 (the card data),
      * and the recorded tap only reads the SFI 3 records.
      */
-    private fun orderAflRefs(afl: ByteArray?, refs: List<EmvRecordRef>): List<EmvRecordRef> {
-        if (afl == null) return refs
-        return refs.mapIndexed { index, ref ->
-            val offlineCount =
-                if (index * 4 + 3 < afl.size) afl[index * 4 + 3].toInt() and 0xFF else 0
-            Triple(ref, offlineCount, index)
-        }.sortedWith(
-            compareByDescending<Triple<EmvRecordRef, Int, Int>> { it.second }.thenBy { it.third }
-        ).map { it.first }
-    }
+    private fun orderAflRefs(afl: ByteArray?, refs: List<EmvRecordRef>): List<EmvRecordRef> =
+        if (afl == null) refs else refs.sortedByDescending { it.offlineAuthenticationRecords }
 
     /** Card number from track 2 (the digits before the 'D'), or null. */
     private fun track2Pan(track2: ByteArray): String? {
@@ -509,23 +510,29 @@ object EmvEngine {
             var cdol1List: List<Pair<String, Int>>? = null
             var recordTrack2: ByteArray? = null
             val aflRefs = parseAfl(gpo.afl ?: byteArrayOf())
+            val recordTags = linkedMapOf<String, ByteArray>()
+            var recordsRead = 0
             for (ref in orderAflRefs(gpo.afl, aflRefs)) {
-                if (pan != null && expiryYyMm != null && cdol1List != null) break
+                if (isDemo && pan != null && expiryYyMm != null && cdol1List != null) break
                 if (ref.first < 1 || ref.last < ref.first) continue
                 for (record in ref.first..ref.last) {
-                    if (pan != null && expiryYyMm != null && cdol1List != null) break
+                    if (isDemo && pan != null && expiryYyMm != null && cdol1List != null) break
+                    if (!isDemo && recordsRead >= MAX_LIVE_RECORD_READS) break
                     val readCommand = byteArrayOf(
                         0x00, 0xB2.toByte(), record.toByte(),
                         ((ref.sfi shl 3) or 0x04).toByte(), 0x00
                     )
                     val recordData = responseData(sendApdu(transport, readCommand)) ?: continue
+                    recordsRead++
                     val tags = flattenTlv(recordData)
+                    tags.forEach { (tag, value) -> recordTags.putIfAbsent(tag, value) }
                     tags["5A"]?.let { pan = it.toCompactHex().trimEnd('F') }
                     tags["5F24"]?.let { expiryYyMm = it.toCompactHex().take(4) }
                     tags["5F20"]?.let { cardholderName = printableAscii(it) }
                     tags["8C"]?.let { cdol1List = parsePdol(it) }
                     tags["57"]?.let { if (recordTrack2 == null) recordTrack2 = it }
                 }
+                if (!isDemo && recordsRead >= MAX_LIVE_RECORD_READS) break
             }
 
             val track2 = gpo.track2 ?: recordTrack2
@@ -635,10 +642,14 @@ object EmvEngine {
             lines += "Applications on this card: " + applications.joinToString(", ") { found ->
                 if (found.label != null) "${found.label} (${found.aid})" else found.aid
             }
-            lines += "Card number: ${groupPan(panDigits)}"
+            lines += "Card number: ${maskPan(panDigits)}"
             lines += "Good until: ${expiry.substring(2, 4)}/${expiry.substring(0, 2)}"
             if (cardholderName != null) lines += "Name on the card: $cardholderName"
             lines += "This card answered every step: payment app found, card details read."
+            lines += EmvDiagnostics.describe(gpo.aip, aflRefs, recordTags, gpo.signedDynamicData)
+            if (!isDemo && recordsRead >= MAX_LIVE_RECORD_READS) {
+                lines += "Record scan reached the safety limit of $MAX_LIVE_RECORD_READS records; remaining AFL records were not read."
+            }
             if (arqc != null && arqc.size == 8) {
                 lines += "One-time code the card made: ${arqc.toHexString()}"
                 lines += "That code can never pay again later — it only fits this one tap, this amount, this counter, this random number."
