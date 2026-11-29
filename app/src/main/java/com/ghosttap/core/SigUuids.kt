@@ -23,6 +23,8 @@ object SigUuids {
         u16(0x1803) to "Link Loss",
         u16(0x1804) to "Tx Power",
         u16(0x1805) to "Current Time",
+        u16(0x1806) to "Reference Time Update",
+        u16(0x1807) to "Next DST Change",
         u16(0x1808) to "Glucose",
         u16(0x1809) to "Health Thermometer",
         u16(0x180A) to "Device Information",
@@ -35,15 +37,26 @@ object SigUuids {
         u16(0x1814) to "Running Speed and Cadence",
         u16(0x1815) to "Automation IO",
         u16(0x1816) to "Cycling Speed and Cadence",
+        u16(0x1817) to "Location and Navigation",
         u16(0x1818) to "Cycling Power",
         u16(0x1819) to "Location and Navigation",
         u16(0x181A) to "Environmental Sensing",
         u16(0x181C) to "User Data",
         u16(0x181D) to "Weight Scale",
+        u16(0x181E) to "Bond Management",
+        u16(0x181F) to "Continuous Glucose Monitoring",
         u16(0x1820) to "Internet Protocol Support",
         u16(0x1821) to "Indoor Positioning",
         u16(0x1822) to "Pulse Oximeter",
-        u16(0x1826) to "Fitness Machine"
+        u16(0x1823) to "HTTP Proxy",
+        u16(0x1824) to "Transport Discovery",
+        u16(0x1825) to "Object Transfer",
+        u16(0x1826) to "Fitness Machine",
+        u16(0x1827) to "Mesh Provisioning",
+        u16(0x1828) to "Mesh Proxy",
+        u16(0x1829) to "Reconnection Configuration",
+        u16(0x183A) to "Insulin Delivery",
+        u16(0x183B) to "Binary Sensor"
         // ADD NEW STANDARD SERVICES HERE
     )
 
@@ -53,19 +66,33 @@ object SigUuids {
         u16(0x2A01) to "Appearance",
         u16(0x2A02) to "Peripheral Privacy Flag",
         u16(0x2A03) to "Reconnection Address",
+        u16(0x2A04) to "Peripheral Preferred Connection Parameters",
+        u16(0x2A05) to "Service Changed",
+        u16(0x2A02) to "Peripheral Privacy Flag",
+        u16(0x2A03) to "Reconnection Address",
         u16(0x2A04) to "Preferred Connection Parameters",
         u16(0x2A07) to "Tx Power Level",
         u16(0x2A19) to "Battery Level",
+        u16(0x2A1A) to "Battery Power State",
         u16(0x2A1C) to "Temperature Measurement",
+        u16(0x2A1D) to "Temperature Type",
+        u16(0x2A1E) to "Intermediate Temperature",
         u16(0x2A24) to "Model Number",
         u16(0x2A25) to "Serial Number",
         u16(0x2A26) to "Firmware Revision",
         u16(0x2A27) to "Hardware Revision",
         u16(0x2A28) to "Software Revision",
         u16(0x2A29) to "Manufacturer Name",
+        u16(0x2A2A) to "IEEE 11073-20601 Regulatory Certification Data List",
+        u16(0x2A2B) to "Current Time",
+        u16(0x2A31) to "Scan Refresh",
         u16(0x2A37) to "Heart Rate Measurement",
         u16(0x2A38) to "Body Sensor Location",
         u16(0x2A39) to "Heart Rate Control Point",
+        u16(0x2A4D) to "Report",
+        u16(0x2A4B) to "Report Map",
+        u16(0x2A4A) to "HID Information",
+        u16(0x2A4C) to "HID Control Point",
         u16(0x2A6E) to "Temperature",
         u16(0x2A6F) to "Humidity",
         u16(0x2A70) to "True Wind Speed",
@@ -86,9 +113,34 @@ object SigUuids {
         // ADD NEW STANDARD CHARACTERISTICS HERE
     )
 
+    // ---------- Standard GATT descriptors ----------
+    val descriptors: Map<String, String> = mapOf(
+        u16(0x2900) to "Characteristic Extended Properties",
+        u16(0x2901) to "Characteristic User Description",
+        u16(0x2902) to "Client Characteristic Configuration",
+        u16(0x2903) to "Server Characteristic Configuration",
+        u16(0x2904) to "Characteristic Presentation Format",
+        u16(0x2905) to "Characteristic Aggregate Format",
+        u16(0x2906) to "Valid Range",
+        u16(0x2907) to "External Report Reference",
+        u16(0x2908) to "Report Reference",
+        u16(0x290B) to "Environmental Sensing Configuration",
+        u16(0x290C) to "Environmental Sensing Measurement",
+        u16(0x290D) to "Environmental Sensing Trigger Setting",
+        u16(0x290E) to "Time Trigger Setting"
+    )
+
     fun serviceName(uuid: String): String? = services[uuid.lowercase()]
 
     fun characteristicName(uuid: String): String? = characteristics[uuid.lowercase()]
+
+    fun descriptorName(uuid: String): String? = descriptors[uuid.lowercase()]
+
+    fun isStandardCharacteristic(uuid: String): Boolean =
+        characteristics.containsKey(uuid.lowercase())
+
+    fun isStandardDescriptor(uuid: String): Boolean =
+        descriptors.containsKey(uuid.lowercase())
 
     fun isStandardService(uuid: String): Boolean = services.containsKey(uuid.lowercase())
 
