@@ -75,6 +75,16 @@ class EmvOfflineAuthTest {
     }
 
     @Test
+    fun `PDOL and CDOL lists are described with byte lengths`() {
+        val line = EmvDiagnostics.describeTagList(
+            "PDOL",
+            listOf("9F02" to 6, "9F37" to 4)
+        )
+        assertTrue(line.contains("Amount Authorised (6 byte(s))"))
+        assertTrue(line.contains("Unpredictable Number (4 byte(s))"))
+    }
+
+    @Test
     fun `diagnostic names observed EMV tags without exposing their values`() {
         val lines = EmvDiagnostics.describe(
             aip = byteArrayOf(0x40, 0x00),
