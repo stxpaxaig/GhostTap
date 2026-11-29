@@ -102,7 +102,7 @@ class VnicEsp32Bridge(
                         // Register the cross-app event listener before sending so RX/error
                         // broadcasts cannot be missed. IPC listener state is not proof of a
                         // running guest; require a fresh status event for this operation.
-                        val priorStatusAt = client.targetInfo.value?.receivedAtMs ?: 0L
+                        val priorInfo = client.targetInfo.value
                         if (client.connectionState.value != VirtualEsp32Client.ConnectionState.Connected) {
                             client.connect()
                         } else {
@@ -110,7 +110,7 @@ class VnicEsp32Bridge(
                         }
                         var info = client.targetInfo.value
                         val deadline = System.currentTimeMillis() + 3000L
-                        while ((info == null || info.receivedAtMs <= priorStatusAt) && System.currentTimeMillis() < deadline) {
+                        while ((info == null || info === priorInfo) && System.currentTimeMillis() < deadline) {
                             delay(100)
                             info = client.targetInfo.value
                         }
