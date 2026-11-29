@@ -633,8 +633,26 @@ class VnicCore(
                 for (stepId in plan.take(12)) {
                     val capabilityInfo = capabilities.firstOrNull { it.id == stepId }
                     val resolvedArgs = VnicArgumentResolver.resolve(capabilityInfo, observation, findings)
+                    val risk = capabilityInfo?.riskLevel.orEmpty()
+                    val sideEffect = risk.equals("CONFIGURE", ignoreCase = true) ||
+                        risk.equals("WRITE", ignoreCase = true) ||
+                        risk.equals("CONTROL", ignoreCase = true)
+                    if (resolvedArgs.unresolvedInputs.isNotEmpty() && sideEffect) {
+                        val missing = resolvedArgs.unresolvedInputs.joinToString()
+                        val blocked = VnicExecutionOutcome(
+                            VnicExecutionState.FAILED,
+                            "Not dispatched: required input(s) $missing could not be resolved from the user's explicit request. Ask for the missing value; no device command was sent."
+                        )
+                        phases += "ARGUMENTS: $stepId missing $missing — state-changing operation blocked before dispatch"
+                        lastOutcome = blocked
+                        executedId = stepId
+                        executedOutcome = blocked
+                        telemetry.recordExecution(blocked.state)
+                        phases += "ACT: $stepId not dispatched — ${blocked.evidence}"
+                        break
+                    }
                     if (resolvedArgs.unresolvedInputs.isNotEmpty()) {
-                        phases += "ARGUMENTS: $stepId still needs ${resolvedArgs.unresolvedInputs.joinToString()} — passing known evidence to the operation so its own preparation can request anything genuinely missing"
+                        phases += "ARGUMENTS: $stepId still needs ${resolvedArgs.unresolvedInputs.joinToString()} — non-mutating operation receives only known evidence"
                     }
                     val outcome = try {
                         executor.execute(stepId, resolvedArgs.args)
@@ -697,9 +715,6 @@ class VnicCore(
                         if (bringUpResult?.ready == true) break
                     }
 
-                    val risk = capabilityInfo?.riskLevel.orEmpty()
-                    val sideEffect = risk.equals("WRITE", ignoreCase = true) ||
-                        risk.equals("CONTROL", ignoreCase = true)
                     if (outcome.state == VnicExecutionState.FAILED && sideEffect) break
                     if (outcome.state != VnicExecutionState.FAILED && sideEffect) break
                 }

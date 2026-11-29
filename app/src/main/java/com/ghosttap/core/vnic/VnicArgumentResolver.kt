@@ -29,6 +29,9 @@ object VnicArgumentResolver {
     private val quotedPayload = Regex("""(?is)\b(?:display|show|print|send|write|say|message|text)\b[^\n]{0,50}?["'](.+?)["']""")
     private val labeledPayload = Regex("""(?is)\b(?:display|show|print|send|write|say)\s+(?:the\s+)?(?:message|text)\s*[:=]\s*(.+?)(?:\s+(?:on|to|through)\s+(?:the\s+)?(?:device|sign|board|printer)|$)""")
     private val explicitCommand = Regex("""(?is)\b(?:run|execute)\s+(?:this\s+)?command\s*[:=]\s*["']?(.+?)["']?$""")
+    // Named protocol probes are explicit payloads even when not quoted.
+    // A narrow allowlist prevents ordinary prose from becoming UART data.
+    private val explicitProtocolProbe = Regex("""(?i)\b(?:send|transmit|write|issue)\s+(?:a\s+|an\s+)?(PING|AT|STATUS|IDENTIFY|HELP)\b""")
     private val explicitCredential = Regex("""(?i)\b(password|passphrase|ssid)\s*[:=]\s*([^\s,;]+)""")
 
     fun resolve(
@@ -50,6 +53,7 @@ object VnicArgumentResolver {
             ?: hostPort.find(evidence)?.groupValues?.getOrNull(1)
         val payload = quotedPayload.find(observation.text)?.groupValues?.getOrNull(1)?.trim()
             ?: labeledPayload.find(observation.text)?.groupValues?.getOrNull(1)?.trim()
+            ?: explicitProtocolProbe.find(observation.text)?.groupValues?.getOrNull(1)?.uppercase()
         val command = explicitCommand.find(observation.text)?.groupValues?.getOrNull(1)?.trim()
         val gpioValue = gpio.find(evidence)?.groupValues?.getOrNull(1)?.let { "GPIO$it" }
         val stateMatch = Regex("""(?i)\b(?:turn|switch|set|make)\b.{0,50}\b(on|off|high|low|true|false|1|0)\b|\bstate\s*[:=]\s*(on|off|high|low|true|false|1|0)\b""")

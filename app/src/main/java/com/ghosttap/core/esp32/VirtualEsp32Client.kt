@@ -139,6 +139,7 @@ class VirtualEsp32Client(private val context: Context) {
                 EVENT_ERROR -> {
                     val msg = intent.getStringExtra("message") ?: "unknown error"
                     _lastError.value = msg
+                    appendUart("RX: ERROR - $msg")
                     // A load failure means the board is done with our file
                     // (or never got it) — drop the read grant. Narrow match
                     // so an unrelated error never revokes a load still in
