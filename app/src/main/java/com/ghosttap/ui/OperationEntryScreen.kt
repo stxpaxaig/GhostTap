@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +64,7 @@ fun OperationEntryScreen(
     val result by runner.result.collectAsState()
     var runningId by remember { mutableStateOf<String?>(null) }
     var lastOp by remember { mutableStateOf<Operation?>(null) }
+    var inputValues by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     // Package 2 (A-04) — live count while the "find the strongest" scan
     // runs: the runner only reports step labels, so a one-second ticker
     // re-reads how many devices the scan has found so far.
@@ -80,6 +82,9 @@ fun OperationEntryScreen(
         if (runningId != null) return
         runningId = op.id
         lastOp = op
+        runner.operationContext.pendingArgs = op.inputs.associateWith { key ->
+            inputValues["${op.id}:$key"].orEmpty()
+        }
         runner.clearResult()
         scope.launch {
             runner.run(op)
@@ -236,7 +241,16 @@ fun OperationEntryScreen(
             // One section only — the heading above already says the area,
             // so the rows go straight on the screen with no extra box.
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                operations.forEach { op -> OperationRow(op) { startRun(it) } }
+                operations.forEach { op ->
+                    OperationRow(
+                        op = op,
+                        inputValues = inputValues,
+                        onInputChange = { key, value ->
+                            inputValues = inputValues + ("${op.id}:$key" to value)
+                        },
+                        onRun = { startRun(it) }
+                    )
+                }
             }
         }
     }
@@ -247,14 +261,18 @@ fun OperationEntryScreen(
  * single-area list so both show the same thing.
  */
 @Composable
-private fun OperationRow(op: Operation, onRun: (Operation) -> Unit) {
+private fun OperationRow(
+    op: Operation,
+    inputValues: Map<String, String>,
+    onInputChange: (String, String) -> Unit,
+    onRun: (Operation) -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color(0xFF101010), RoundedCornerShape(6.dp))
-            .clickable { onRun(op) }
             .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
             op.title,
@@ -276,5 +294,15 @@ private fun OperationRow(op: Operation, onRun: (Operation) -> Unit) {
                 style = MaterialTheme.typography.bodySmall
             )
         }
+        op.inputs.forEach { input ->
+            OutlinedTextField(
+                value = inputValues["${op.id}:$input"].orEmpty(),
+                onValueChange = { onInputChange(input, it) },
+                label = { Text(input.replaceFirstChar { ch -> ch.uppercase() }) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+        }
+        TerminalButton("Run") { onRun(op) }
     }
 }
