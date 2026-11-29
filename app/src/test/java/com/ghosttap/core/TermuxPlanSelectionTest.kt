@@ -311,6 +311,17 @@ class TermuxPlanSelectionTest {
     // ----- The refined-plan guard -----
 
     @Test
+    fun `specialized Termux operations require their exact probed tool family`() {
+        TermuxPlanSelection.gateProvider = { gate(available = setOf("iot-protocols")) }
+        val steps = listOf(
+            PlanStep("termux.firmware.inspect", mapOf("path" to "firmware.bin"), why = "inspect", auto = false),
+            PlanStep("termux.iot.discover-services", why = "mDNS", auto = false)
+        )
+        val kept = TermuxPlanSelection.filterSteps(steps)
+        assertEquals(listOf("termux.iot.discover-services"), kept.map { it.capabilityId })
+    }
+
+    @Test
     fun `filterSteps drops a Termux step the gate forbids and keeps the rest`() {
         TermuxPlanSelection.gateProvider = { gate(available = setOf("dns")) }
         val steps = listOf(
