@@ -352,10 +352,7 @@ fun registerAreaTermuxOperations() {
                 PreparationStep("Checking the firmware file path") { context ->
                     val path = context.pendingArgs["path"].orEmpty().trim()
                     if (path.isBlank()) {
-                        PreparationOutcome.NeedsUserChoice(
-                            prompt = "Enter the exact firmware file path inside Termux. Use a path without spaces.",
-                            choices = emptyList()
-                        )
+                        PreparationOutcome.Failed("Enter the exact firmware file path in the field above. Use a path without spaces. Nothing was run.")
                     } else if (!Regex("^[A-Za-z0-9_./-]{1,240}$").matches(path) ||
                         path.split('/').any { it == ".." }
                     ) {
