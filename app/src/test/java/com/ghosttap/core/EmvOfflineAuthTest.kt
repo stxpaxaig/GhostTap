@@ -56,7 +56,7 @@ class EmvOfflineAuthTest {
         assertFalse(assessment.issuerCertificateMaterialPresent)
         assertTrue(assessment.missingObjects.contains("Issuer public-key certificate (90)"))
         assertTrue(assessment.missingObjects.contains("ICC public-key certificate (9F46)"))
-        assertTrue(assessment.verificationStatus.contains("NOT observed"))
+        assertTrue(assessment.verificationStatus.contains("not observed"))
     }
 
     @Test
