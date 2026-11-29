@@ -93,7 +93,8 @@ object EmvEngine {
         val iad: ByteArray?,
         val arqc: ByteArray?,
         val cid: ByteArray?,
-        val atc: ByteArray?
+        val atc: ByteArray?,
+        val signedDynamicData: ByteArray?
     )
 
     private const val NO_PAYMENT_APP =
