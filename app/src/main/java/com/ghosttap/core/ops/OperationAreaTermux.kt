@@ -379,10 +379,15 @@ fun registerAreaTermuxOperations() {
                       echo "File is missing or unreadable: $path"
                       exit 2
                     fi
+                    analyzers=0
                     echo "=== File identification ==="
-                    if command -v file >/dev/null 2>&1; then file $quoted; else echo "file utility not installed"; fi
+                    if command -v file >/dev/null 2>&1; then file $quoted; analyzers=1; else echo "file utility not installed"; fi
                     echo "=== Firmware signatures (read-only; no extraction) ==="
-                    if command -v binwalk >/dev/null 2>&1; then binwalk $quoted; else echo "binwalk not installed"; fi
+                    if command -v binwalk >/dev/null 2>&1; then binwalk $quoted; analyzers=1; else echo "binwalk not installed"; fi
+                    if [ "$analyzers" -eq 0 ]; then
+                      echo "No supported firmware analyzer is installed. Install file or binwalk, then run this again."
+                      exit 127
+                    fi
                     echo "=== Size and checksum ==="
                     wc -c $quoted
                     if command -v sha256sum >/dev/null 2>&1; then sha256sum $quoted; fi
