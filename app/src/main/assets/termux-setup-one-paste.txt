@@ -235,7 +235,7 @@ cat > ~/.termux/tasker/ghosttap-list-tools.sh <<'GHOSTTAP_EOF'
 gt_bridge_args "$@"
 OUT=$(mktemp); ERR=$(mktemp)
 {
-  for t in python3 pip bash git curl wget jq gcc make sqlite3 nmap ssh aircrack-ng airmon-ng airodump-ng aireplay-ng iw ip rfkill binwalk unblob file strings xxd hexdump esptool.py esptool idf.py platformio openocd gdb mosquitto_sub mosquitto_pub coap-client avahi-browse tshark tcpdump socat nc btmon bluetoothctl btmgmt gatttool hcitool chip-tool ot-ctl otbr-agent; do
+  for t in python3 pip bash git curl wget jq gcc make sqlite3 nmap ssh aircrack-ng airmon-ng airodump-ng aireplay-ng iw ip rfkill lsusb binwalk unblob file strings xxd hexdump esptool.py esptool idf.py platformio openocd gdb mosquitto_sub mosquitto_pub coap-client avahi-browse tshark tcpdump socat nc btmon bluetoothctl btmgmt gatttool hcitool chip-tool ot-ctl otbr-agent; do
     if command -v "$t" >/dev/null 2>&1; then echo "$t: yes"; else echo "$t: no"; fi
   done
 } >"$OUT" 2>"$ERR"
