@@ -82,8 +82,16 @@ fun OperationEntryScreen(
         if (runningId != null) return
         runningId = op.id
         lastOp = op
-        runner.operationContext.pendingArgs = op.inputs.associateWith { key ->
-            inputValues["${op.id}:$key"].orEmpty()
+        if (op.inputs.isNotEmpty()) {
+            runner.operationContext.pendingArgs = op.inputs.associateWith { key ->
+                inputValues["${op.id}:$key"].orEmpty()
+            }
+            // Existing Termux command operations consume the command
+            // through the choice channel; preserve that contract while
+            // also supporting named operation inputs such as firmware paths.
+            runner.operationContext.pendingArgs["command"]?.let {
+                runner.operationContext.pendingChoice = it
+            }
         }
         runner.clearResult()
         scope.launch {
