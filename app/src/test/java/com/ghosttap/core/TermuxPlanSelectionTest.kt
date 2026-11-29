@@ -26,7 +26,8 @@ class TermuxPlanSelectionTest {
             "json", "data", "dev", "logs", "build", "bash",
             "automation", "termux-api", "wireless-audit",
             "firmware-analysis", "embedded-debug", "iot-protocols",
-            "bluetooth-analysis", "matter-thread"
+            "bluetooth-analysis", "matter-thread", "zigbee-tools",
+            "sdr-rf-tools", "serial-usb-tools", "canbus-tools", "jtag-swd-tools"
         )
     ) = TermuxPlanSelection.TermuxPlanGate(
         useTermuxInPlans = useTermuxInPlans,
@@ -231,14 +232,15 @@ class TermuxPlanSelectionTest {
     // ----- The map -----
 
     @Test
-    fun `the map covers all twenty probed capabilities`() {
+    fun `the map covers all twenty five probed capabilities`() {
         val ids = TermuxPlanSelection.jobs.map { it.capabilityId }.toSet()
         assertEquals(
             setOf(
                 "python", "bash", "files", "json", "network", "dns", "http",
                 "discovery", "dev", "data", "automation", "logs", "build",
                 "termux-api", "wireless-audit", "firmware-analysis",
-                "embedded-debug", "iot-protocols", "bluetooth-analysis", "matter-thread"
+                "embedded-debug", "iot-protocols", "bluetooth-analysis", "matter-thread",
+                "zigbee-tools", "sdr-rf-tools", "serial-usb-tools", "canbus-tools", "jtag-swd-tools"
             ),
             ids
         )
@@ -301,9 +303,18 @@ class TermuxPlanSelectionTest {
         assertEquals("iot-protocols", TermuxPlanSelection.capabilityForCommand("mosquitto_sub -h broker.local"))
         assertEquals("bluetooth-analysis", TermuxPlanSelection.capabilityForCommand("btmon"))
         assertEquals("matter-thread", TermuxPlanSelection.capabilityForCommand("chip-tool"))
+        assertEquals("zigbee-tools", TermuxPlanSelection.capabilityForCommand("zigpy"))
+        assertEquals("sdr-rf-tools", TermuxPlanSelection.capabilityForCommand("rtl_sdr"))
+        assertEquals("serial-usb-tools", TermuxPlanSelection.capabilityForCommand("picocom"))
+        assertEquals("canbus-tools", TermuxPlanSelection.capabilityForCommand("candump"))
+        assertEquals("jtag-swd-tools", TermuxPlanSelection.capabilityForCommand("pyocd"))
         assertEquals(
             setOf("iot-protocols", "firmware-analysis"),
             TermuxPlanSelection.capabilitiesForCommand("mosquitto_sub -h host; binwalk firmware.bin")
+        )
+        assertEquals(
+            setOf("zigbee-tools", "canbus-tools"),
+            TermuxPlanSelection.capabilitiesForCommand("zigpy scan; candump can0")
         )
         assertEquals(null, TermuxPlanSelection.capabilityForCommand("echo hello"))
     }
