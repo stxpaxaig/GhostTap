@@ -77,7 +77,14 @@ object VnicArgumentResolver {
                 "pin", "gpio", "gpioid" -> gpioValue
                 "state", "value", "enabled" -> stateValue
                 "message", "payload" -> payload
-                "text" -> if (capability?.riskLevel == "WRITE" || capability?.riskLevel == "CONTROL") payload else observation.text
+                "text" -> {
+                    val sideEffect = capability?.riskLevel?.let {
+                        it.equals("CONFIGURE", ignoreCase = true) ||
+                            it.equals("WRITE", ignoreCase = true) ||
+                            it.equals("CONTROL", ignoreCase = true)
+                    } == true
+                    if (sideEffect) payload else observation.text
+                }
                 "command" -> command
                 "ssid", "password", "passphrase" -> credentials[input.lowercase()]
                 "name", "title", "subject" -> observation.subject.takeIf { it.isNotBlank() }
