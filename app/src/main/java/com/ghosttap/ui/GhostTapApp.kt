@@ -3585,6 +3585,17 @@ private fun BleRawContent(viewModel: GhostTapViewModel, target: ScanTarget) {
     var output by remember { mutableStateOf("") }
     var asciiMode by remember { mutableStateOf(false) }
     val tick = viewModel.uiTick
+    val gattProfile = remember(tick) {
+        GattIntelligence.analyze(viewModel.discoveredServices(target.id))
+    }
+    if (gattProfile.serviceCount > 0) {
+        Text("LIVE INTERFACE PROFILE", color = Accent, fontFamily = FontFamily.Monospace)
+        Text(gattProfile.summary(), color = Dim, fontFamily = FontFamily.Monospace)
+        gattProfile.recommendations.take(3).forEach { recommendation ->
+            Text("• $recommendation", color = Dim, fontFamily = FontFamily.Monospace)
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+    }
     val selection = remember(tick) { viewModel.rawSelection(target.id) }
     if (selection != null) {
         val selectedService = remember(tick) {
@@ -3595,8 +3606,8 @@ private fun BleRawContent(viewModel: GhostTapViewModel, target: ScanTarget) {
         }
         val selProps = selectedCharacteristic?.properties ?: emptyList()
         val rank = remember(selProps) { ChannelRanker.rank(selProps) }
-        val serviceName = SigUuids.serviceName(selection.first) ?: "Custom service"
-        val chName = SigUuids.characteristicName(selection.second) ?: "Custom characteristic"
+        val serviceName = SigUuids.serviceName(selection.first) ?: "Unmapped service"
+        val chName = SigUuids.characteristicName(selection.second) ?: "Unmapped characteristic"
         Text("RAW TARGET:", color = Accent, fontFamily = FontFamily.Monospace)
         Text("$serviceName · $chName", color = Dim, fontFamily = FontFamily.Monospace)
         Text(
