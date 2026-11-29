@@ -294,6 +294,7 @@ class TermuxPlanSelectionTest {
         assertEquals("network", TermuxPlanSelection.capabilityForCommand("ping -c 3 1.2.3.4"))
         assertEquals("http", TermuxPlanSelection.capabilityForCommand("curl -sS https://x.com"))
         assertEquals("dns", TermuxPlanSelection.capabilityForCommand("nslookup example.com"))
+        assertEquals("dns", TermuxPlanSelection.capabilityForCommand("host example.com"))
         assertEquals("discovery", TermuxPlanSelection.capabilityForCommand("nmap 192.168.1.1"))
         assertEquals("python", TermuxPlanSelection.capabilityForCommand("python3 script.py"))
         assertEquals("wireless-audit", TermuxPlanSelection.capabilityForCommand("iw dev"))
