@@ -93,19 +93,42 @@ class VnicEsp32Bridge(
             effects = "Writes the given text to the guest over UART. The guest firmware receives it and may answer.",
             run = { args ->
                 try {
-                    val text = args["text"].orEmpty()
+                    val text = args["text"].orEmpty().trim()
                     if (text.isBlank()) {
-                        OpResult(false, "Nothing to send — text was empty.")
+                        OpResult(false, "No UART payload was extracted. Say what to send, for example: send a PING, or provide text in quotes.")
+                    } else if (!client.isInstalled()) {
+                        OpResult(false, "VirtualESP32 is not installed. Install/open the companion app before sending UART data.")
                     } else {
-                        val before = client.uartLog.value.size
-                        client.sendUart(text)
-                        delay(1500)
-                        val fresh = client.uartLog.value.drop(before)
-                        val reply = fresh.filter { it.startsWith("RX:") }
-                        if (reply.isNotEmpty()) {
-                            OpResult(true, "UART reply: ${reply.joinToString(" ").take(300)}", reply.joinToString("\n"))
+                        // Register the cross-app event listener before sending so RX/error
+                        // broadcasts cannot be missed. IPC listener state is not proof of a
+                        // running guest; require a fresh status event for this operation.
+                        val priorStatusAt = client.targetInfo.value?.receivedAtMs ?: 0L
+                        if (client.connectionState.value != VirtualEsp32Client.ConnectionState.Connected) {
+                            client.connect()
                         } else {
-                            OpResult(true, "Sent '$text' — no UART reply arrived yet.", fresh.joinToString("\n"))
+                            client.queryStatus()
+                        }
+                        var info = client.targetInfo.value
+                        val deadline = System.currentTimeMillis() + 3000L
+                        while ((info == null || info.receivedAtMs <= priorStatusAt) && System.currentTimeMillis() < deadline) {
+                            delay(100)
+                            info = client.targetInfo.value
+                        }
+                        val state = info?.status?.trim()?.uppercase()
+                        if (state !in setOf("RUNNING", "RUN", "ACTIVE", "STARTED", "GUEST RUNNING")) {
+                            OpResult(false, "VirtualESP32 IPC listener is registered, but the guest did not confirm RUNNING (status=${info?.status ?: "no fresh status"}). Start the guest in VirtualESP32, then retry.")
+                        } else {
+                            val before = client.uartLog.value.size
+                            client.sendUart(text)
+                            delay(1500)
+                            val fresh = client.uartLog.value.drop(before)
+                            val errors = fresh.filter { it.startsWith("RX: ERROR", ignoreCase = true) }
+                            val reply = fresh.filter { it.startsWith("RX:") && !it.startsWith("RX: ERROR", ignoreCase = true) }
+                            when {
+                                errors.isNotEmpty() -> OpResult(false, errors.joinToString(" ").take(300), fresh.joinToString("\n"))
+                                reply.isNotEmpty() -> OpResult(true, "UART reply: ${reply.joinToString(" ").take(300)}", reply.joinToString("\n"))
+                                else -> OpResult(true, "Guest is running and UART accepted '$text', but no UART reply has arrived yet.", fresh.joinToString("\n"))
+                            }
                         }
                     }
                 } catch (e: Exception) {
