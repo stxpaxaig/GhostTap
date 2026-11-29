@@ -343,18 +343,15 @@ object EmvEngine {
     }
 
     /**
-     * Order the AFL entries for reading. Entries whose records are
-     * the static data to be authenticated (their 4th byte is not
-     * zero) go first — they hold the card number, expiry and data
-     * lists — then the rest, in AFL order. Reading stops as soon as
-     * the number, expiry and CDOL1 list are all in hand, so a card
-     * whose other entries hold only certificates is read with the
-     * fewest commands. If those entries do not hold everything, the
-     * rest are read too.
+     * Order AFL entries by the number of records they designate for
+     * offline authentication. Those records are read first so the
+     * diagnostic captures certificate/static-authentication objects
+     * early. Live reads then continue through the bounded AFL budget;
+     * the recorded demo stops as soon as its expected card data is read.
      *
-     * This matters for the demo card: its AFL lists SFI 2 records
-     * 1–3 (certificates) before SFI 3 records 1–2 (the card data),
-     * and the recorded tap only reads the SFI 3 records.
+     * The demo AFL lists SFI 2 records 1–3 before SFI 3 records 1–2.
+     * SFI 3 has two offline-authentication records, so it is processed
+     * first and preserves the exact recorded demo exchange sequence.
      */
     private fun orderAflRefs(afl: ByteArray?, refs: List<EmvRecordRef>): List<EmvRecordRef> =
         if (afl == null) refs else refs.sortedByDescending { it.offlineAuthenticationRecords }
@@ -667,7 +664,7 @@ object EmvEngine {
             }
             if (arqc != null && arqc.size == 8) {
                 lines += "One-time code the card made: ${arqc.toHexString()}"
-                lines += "That code can never pay again later — it only fits this one tap, this amount, this counter, this random number."
+                lines += "This ARQC is transaction-specific; issuer verification and replay controls determine whether it is accepted."
             } else {
                 lines += "The card did not send a one-time code to check."
             }
