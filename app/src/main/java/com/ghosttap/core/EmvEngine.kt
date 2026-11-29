@@ -645,7 +645,7 @@ object EmvEngine {
             }
             lines += "Card number: ${maskPan(panDigits)}"
             lines += "Good until: ${expiry.substring(2, 4)}/${expiry.substring(0, 2)}"
-            if (cardholderName != null) lines += "Name on the card: $cardholderName"
+            if (cardholderName != null) lines += "Cardholder name data is present; the name itself is hidden in this report."
             lines += "This card answered every step: payment app found, card details read."
             val observedTags = recordTags.toMutableMap()
             gpo.aip?.let { observedTags["82"] = it }
