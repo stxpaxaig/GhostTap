@@ -79,6 +79,16 @@ object DeviceClassifier {
         0x181A to ("SENSOR" to Confidence.MEDIUM),           // Environmental Sensing
         0x181D to ("SENSOR" to Confidence.MEDIUM),           // Weight Scale
         0x181B to ("SENSOR" to Confidence.LOW),             // Body Composition
+        0x1812 to ("CONTROLLER / INPUT DEVICE" to Confidence.MEDIUM), // Human Interface Device
+        0x1823 to ("NETWORK DEVICE" to Confidence.MEDIUM),   // HTTP Proxy
+        0x1825 to ("DATA TRANSFER DEVICE" to Confidence.MEDIUM), // Object Transfer
+        0x183B to ("SENSOR" to Confidence.MEDIUM),           // Binary Sensor
+        0x1843 to ("AUDIO DEVICE" to Confidence.MEDIUM),     // Audio Input Control
+        0x1848 to ("MEDIA DEVICE" to Confidence.MEDIUM),     // Media Control
+        0x184B to ("TELEPHONE" to Confidence.MEDIUM),        // Telephone Bearer
+        0x1854 to ("HEARING DEVICE" to Confidence.MEDIUM),   // Hearing Access
+        0x1857 to ("RETAIL DISPLAY" to Confidence.MEDIUM),   // Electronic Shelf Label
+        0x1858 to ("AUDIO DEVICE" to Confidence.MEDIUM),     // Gaming Audio
         0xFEAA to ("BEACON" to Confidence.HIGH),            // Eddystone
     )
 
@@ -153,7 +163,9 @@ object DeviceClassifier {
             val n = uuid16(uuid) ?: return@forEach
             if (!seenServices.add(n)) return@forEach
             serviceRules[n]?.let { (label, conf) ->
-                val svcName = serviceNames[n] ?: ("0x" + n.toString(16).uppercase())
+                val svcName = serviceNames[n]
+                    ?: SigUuids.serviceName("0000" + n.toString(16).padStart(4, '0') + "-0000-1000-8000-00805f9b34fb")
+                    ?: ("0x" + n.toString(16).uppercase())
                 val viaGatt = uuid in s.gattServices
                 // Post-connection GATT evidence is stronger than advertisements.
                 val boosted = if (viaGatt && conf == Confidence.MEDIUM) Confidence.HIGH else conf
