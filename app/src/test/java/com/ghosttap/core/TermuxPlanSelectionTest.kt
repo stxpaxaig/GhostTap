@@ -24,7 +24,9 @@ class TermuxPlanSelectionTest {
         available: Set<String> = setOf(
             "python", "network", "dns", "http", "discovery", "files",
             "json", "data", "dev", "logs", "build", "bash",
-            "automation", "termux-api", "wireless-audit"
+            "automation", "termux-api", "wireless-audit",
+            "firmware-analysis", "embedded-debug", "iot-protocols",
+            "bluetooth-analysis", "matter-thread"
         )
     ) = TermuxPlanSelection.TermuxPlanGate(
         useTermuxInPlans = useTermuxInPlans,
@@ -229,13 +231,14 @@ class TermuxPlanSelectionTest {
     // ----- The map -----
 
     @Test
-    fun `the map covers all fifteen probed capabilities`() {
+    fun `the map covers all twenty probed capabilities`() {
         val ids = TermuxPlanSelection.jobs.map { it.capabilityId }.toSet()
         assertEquals(
             setOf(
                 "python", "bash", "files", "json", "network", "dns", "http",
                 "discovery", "dev", "data", "automation", "logs", "build",
-                "termux-api", "wireless-audit"
+                "termux-api", "wireless-audit", "firmware-analysis",
+                "embedded-debug", "iot-protocols", "bluetooth-analysis", "matter-thread"
             ),
             ids
         )
@@ -271,6 +274,15 @@ class TermuxPlanSelectionTest {
         assertEquals("python", TermuxPlanSelection.capabilityForCommand("python3 script.py"))
         assertEquals("wireless-audit", TermuxPlanSelection.capabilityForCommand("iw dev"))
         assertEquals("wireless-audit", TermuxPlanSelection.capabilityForCommand("rfkill list"))
+        assertEquals("firmware-analysis", TermuxPlanSelection.capabilityForCommand("binwalk image.bin"))
+        assertEquals("embedded-debug", TermuxPlanSelection.capabilityForCommand("esptool.py version"))
+        assertEquals("iot-protocols", TermuxPlanSelection.capabilityForCommand("mosquitto_sub -h broker.local"))
+        assertEquals("bluetooth-analysis", TermuxPlanSelection.capabilityForCommand("btmon"))
+        assertEquals("matter-thread", TermuxPlanSelection.capabilityForCommand("chip-tool"))
+        assertEquals(
+            setOf("iot-protocols", "firmware-analysis"),
+            TermuxPlanSelection.capabilitiesForCommand("mosquitto_sub -h host; binwalk firmware.bin")
+        )
         assertEquals(null, TermuxPlanSelection.capabilityForCommand("echo hello"))
     }
 
@@ -338,5 +350,27 @@ class TermuxPlanSelectionTest {
         )
         val kept = TermuxPlanSelection.filterSteps(steps)
         assertEquals(listOf("net.ping"), kept.map { it.capabilityId })
+    }
+}
+
+
+class AdvancedTermuxCommandGateTest {
+    @Test
+    fun `advanced commands are refused unless their own tool family was probed`() {
+        TermuxPlanSelection.gateProvider = {
+            TermuxPlanSelection.TermuxPlanGate(
+                useTermuxInPlans = true,
+                termuxInstalled = true,
+                hasRunPermission = true,
+                availableCapabilities = setOf("network", "iot-protocols")
+            )
+        }
+        val steps = listOf(
+            PlanStep("termux.run-command", mapOf("command" to "mosquitto_sub -h broker.local"), why = "MQTT", auto = false),
+            PlanStep("termux.run-command", mapOf("command" to "binwalk firmware.bin"), why = "firmware", auto = false),
+            PlanStep("termux.run-command", mapOf("command" to "ping -c 1 192.168.1.1"), why = "ping", auto = false)
+        )
+        val kept = TermuxPlanSelection.filterSteps(steps)
+        assertEquals(listOf("mosquitto_sub -h broker.local", "ping -c 1 192.168.1.1"), kept.map { it.args["command"] })
     }
 }
