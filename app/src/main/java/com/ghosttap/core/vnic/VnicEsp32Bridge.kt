@@ -126,6 +126,8 @@ class VnicEsp32Bridge(
                             val reply = fresh.filter { it.startsWith("RX:") && !it.startsWith("RX: ERROR", ignoreCase = true) }
                             when {
                                 errors.isNotEmpty() -> OpResult(false, errors.joinToString(" ").take(300), fresh.joinToString("\n"))
+                                text.equals("PING", ignoreCase = true) && reply.none { it.contains("PONG", ignoreCase = true) } ->
+                                    OpResult(false, "The guest is running and accepted the PING write, but no PONG response was verified.", fresh.joinToString("\n"))
                                 reply.isNotEmpty() -> OpResult(true, "UART reply: ${reply.joinToString(" ").take(300)}", reply.joinToString("\n"))
                                 else -> OpResult(true, "Guest is running and UART accepted '$text', but no UART reply has arrived yet.", fresh.joinToString("\n"))
                             }
@@ -202,7 +204,10 @@ class VnicEsp32Bridge(
         if (!client.isInstalled()) {
             return fail("VirtualESP32 app (dev.virtualesp32) is not installed on this phone — ESP32 bring-up needs it.")
         }
-        say("Starting VirtualESP32 guest…")
+        // Subscribe to cross-app events before issuing START. Otherwise the
+        // GUEST_STARTED/STATUS/UART broadcasts can race ahead of the listener.
+        client.connect()
+        say("IPC event listener registered. Starting VirtualESP32 guest…")
         client.startGuest()
         delay(3000)
         client.queryStatus()
