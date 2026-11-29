@@ -647,7 +647,16 @@ object EmvEngine {
             lines += "Good until: ${expiry.substring(2, 4)}/${expiry.substring(0, 2)}"
             if (cardholderName != null) lines += "Name on the card: $cardholderName"
             lines += "This card answered every step: payment app found, card details read."
-            lines += EmvDiagnostics.describe(gpo.aip, aflRefs, recordTags, gpo.signedDynamicData)
+            val observedTags = recordTags.toMutableMap()
+            gpo.aip?.let { observedTags["82"] = it }
+            gpo.afl?.let { observedTags["94"] = it }
+            gpo.track2?.let { observedTags["57"] = it }
+            gpo.iad?.let { observedTags["9F10"] = it }
+            gpo.arqc?.let { observedTags["9F26"] = it }
+            gpo.cid?.let { observedTags["9F27"] = it }
+            gpo.atc?.let { observedTags["9F36"] = it }
+            gpo.signedDynamicData?.let { observedTags["9F4B"] = it }
+            lines += EmvDiagnostics.describe(gpo.aip, aflRefs, observedTags, gpo.signedDynamicData)
             if (!isDemo && recordsRead >= MAX_LIVE_RECORD_READS) {
                 lines += "Record scan reached the safety limit of $MAX_LIVE_RECORD_READS records; remaining AFL records were not read."
             }
