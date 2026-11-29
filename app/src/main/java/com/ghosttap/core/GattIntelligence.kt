@@ -38,7 +38,8 @@ object GattIntelligence {
         val descriptors = characteristics.flatMap { it.descriptors }
         val readable = characteristics.count { "READ" in it.properties }
         val writable = characteristics.count {
-            "WRITE" in it.properties || "WRITE_NO_RESPONSE" in it.properties
+            "WRITE" in it.properties || "WRITE_NO_RESPONSE" in it.properties ||
+                "SIGNED_WRITE" in it.properties
         }
         val notify = characteristics.count { "NOTIFY" in it.properties }
         val indicate = characteristics.count { "INDICATE" in it.properties }
