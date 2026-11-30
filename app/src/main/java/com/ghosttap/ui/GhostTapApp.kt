@@ -929,6 +929,13 @@ fun GhostTapApp(
                     )
                 }
 
+                composable("termux") {
+                    TermuxScreen(
+                        viewModel = termuxViewModel,
+                        onBack = { nav.popBackStack() }
+                    )
+                }
+
                 composable("emv_lab") {
                     EmvLabScreen(
                         viewModel = viewModel,
@@ -1289,6 +1296,10 @@ private fun HomeScreen(
             TerminalButton("CAPABILITY LIBRARY · ALL TOOL FAMILIES") {
                 onOpenCapabilityLibrary.invoke()
             }
+        }
+
+        TerminalButton("TERMUX WORKSPACE · APP CONNECTION & COMMANDS") {
+            onOpenRoute?.invoke("termux")
         }
 
         TaskWorkspacePanel(
