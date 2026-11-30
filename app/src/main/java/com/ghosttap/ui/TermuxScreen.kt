@@ -74,7 +74,7 @@ fun TermuxScreen(
                 TerminalButton("OPEN TERMUX") { viewModel.openTermux() }
             }
             TerminalButton("TEST BRIDGE") {
-                viewModel.viewModelScopeBridgeCheck()
+                viewModel.testBridgeNow()
             }
         }
 
