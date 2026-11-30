@@ -22,16 +22,15 @@ private const val DEMO_MISMATCH_PREFIX = "The demo card did not answer as record
 /**
  * The payment-card engine — ONE flow, two inputs.
  *
- * The same steps run on a real tapped card and on the built-in demo
- * test card: ask what payment apps the card has, open the app, send
- * the payment details, read the card details, check the one-time
- * code, and build the message a terminal would send to the bank.
- * The demo test data is a test fixture proving the engine — same
- * code path, same checks, just a different input (tapped card vs
- * built-in test data). There is no separate demo replay.
+ * A live tap and the built-in demo share the PPSE selection,
+ * application selection, GPO parsing, and record-reading path.
+ * The recorded demo fixture additionally carries test-only cryptogram
+ * data that can be checked against its simulator key. Live inspection
+ * does not issue GENERATE AC and does not claim to verify a transaction
+ * cryptogram; it reports only what the card exposed during this read.
  *
- * Nothing here ever sends anything anywhere, charges anything, or
- * saves a card number. The 0200 message is built and never sent.
+ * Nothing here sends a payment or contacts an issuer. The locally
+ * constructed 0200 message is diagnostic output only and is never sent.
  * The chip does not carry the CVV, and this engine never asks for it.
  */
 object EmvEngine {
@@ -85,7 +84,7 @@ object EmvEngine {
         val ttqHex: ByteArray
     )
 
-    /** What GET PROCESSING OPTIONS gave back. */
+    /** What GET PROCESSING OPTIONS gave back; 9F26 is fixture-only here, not a live ARQC. */
     private data class GpoResult(
         val aip: ByteArray?,
         val afl: ByteArray?,
