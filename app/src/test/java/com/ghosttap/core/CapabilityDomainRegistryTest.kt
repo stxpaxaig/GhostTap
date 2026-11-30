@@ -30,7 +30,18 @@ class CapabilityDomainRegistryTest {
 
     @Test fun nestedDomainsAreDiscoverable() {
         val registry = BuiltInCapabilityDomains.createRegistry()
-        assertEquals(listOf("radio.emv"), registry.childrenOf("radio.nfc").map { it.id })
+        val children = registry.childrenOf("radio.nfc").map { it.id }
+        assertTrue(children.contains("radio.emv"))
+        assertTrue(children.contains("files.nfc"))
+    }
+
+    @Test fun protocolLibraryCatalogTracksUnleashedFamiliesWithoutClaimingTheyAreImplemented() {
+        val registry = BuiltInCapabilityDomains.createRegistry()
+        val ir = registry.get("radio.ir_protocols")!!
+        assertTrue(ir.supportedProtocols.contains("RC5"))
+        assertTrue(ir.supportedProtocols.contains("SIRC"))
+        assertEquals(CapabilityEvidenceLevel.DOCUMENTED_REFERENCE, ir.evidence)
+        assertEquals(CapabilityAvailability.SOFTWARE_ONLY, ir.availability)
     }
 
     @Test(expected = IllegalArgumentException::class)
