@@ -683,6 +683,7 @@ fun GhostTapApp(
                         onOpenVesp32 = { runScreenOp("screen.vesp32", "vesp32") },
                         onOpenNetworkTools = { runScreenOp("screen.network_tools", "network_tools") },
                         onOpenNfcTools = { runScreenOp("screen.nfc_tools", "nfc_tools") },
+                        onOpenEmvLab = { nav.navigate("emv_lab") { launchSingleTop = true } },
                         onOpenVisualIntel = { runScreenOp("screen.visual_intel", "visual_intel") },
                         onOpenInvestigations = { runScreenOp("screen.investigations", "investigations") },
                         intelVm = intelVm,
@@ -917,6 +918,25 @@ fun GhostTapApp(
                             )
                             nav.navigate("investigations")
                         }
+                    )
+                }
+
+                composable("emv_lab") {
+                    EmvLabScreen(
+                        viewModel = viewModel,
+                        onBack = { nav.popBackStack() },
+                        commandStatusLine = commandStatusLine,
+                        commandRequest = homeDoItRequestState.value,
+                        commandLines = homeDoItLinesState.value,
+                        commandBusy = homeDoItBusyState.value,
+                        commandTvCandidates = homeTvCandidatesState.value,
+                        commandShowTryAgain = homeTryAgainState.value,
+                        onDoIt = { text -> executeHomeCommand(text) },
+                        onPickTv = { candidate -> pickTvCandidate(candidate) },
+                        onTryAgain = { retryDoItCommand() },
+                        onClearCommand = { clearDoItCommand() },
+                        showTermuxSetup = termuxSetupNeeded,
+                        onTermuxSetup = { setupTermuxFromStatusLine() }
                     )
                 }
 
@@ -1163,6 +1183,7 @@ private fun HomeScreen(
     onOpenVesp32: () -> Unit,
     onOpenNetworkTools: () -> Unit,
     onOpenNfcTools: () -> Unit,
+    onOpenEmvLab: () -> Unit,
     onOpenVisualIntel: () -> Unit,
     onOpenInvestigations: () -> Unit,
     // MASTER PROMPT: the live-target card needs the thinking engine
@@ -1317,6 +1338,7 @@ private fun HomeScreen(
                     onVirtualEsp32 = onOpenVesp32,
                     onNetwork = onOpenNetworkTools,
                     onNfc = onOpenNfcTools,
+                    onEmv = onOpenEmvLab,
                     onVisual = onOpenVisualIntel,
                     onInvestigations = onOpenInvestigations,
                     onLogs = onOpenLogs
