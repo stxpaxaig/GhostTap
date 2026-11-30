@@ -1477,12 +1477,21 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                     session.transceive(cmd)
                 } catch (e: Exception) {
                     trail.appendLine("Sent ${i + 1}: ${cmd.toHexString()}")
+                    trail.appendLine(RawProtocolCapture(
+                        cmd, source = "NFC TX ${session.techName} #${i + 1}"
+                    ).hexDump())
                     trail.appendLine("Answer ${i + 1}: no answer — ${e.message ?: e.javaClass.simpleName}")
                     failAt = i + 1
                     break
                 }
                 trail.appendLine("Sent ${i + 1}: ${cmd.toHexString()}")
+                trail.appendLine(RawProtocolCapture(
+                    cmd, source = "NFC TX ${session.techName} #${i + 1}"
+                ).hexDump())
                 trail.appendLine("Answer ${i + 1}: ${resp.toHexString()}")
+                trail.appendLine(RawProtocolCapture(
+                    resp, source = "NFC RX ${session.techName} #${i + 1}"
+                ).hexDump())
                 okCount++
             }
         } catch (e: Exception) {
