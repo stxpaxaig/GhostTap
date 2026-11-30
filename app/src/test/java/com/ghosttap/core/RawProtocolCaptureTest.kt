@@ -66,6 +66,16 @@ class RawProtocolCaptureTest {
     }
 
     @Test
+    fun builtInAnalysisUsesBerTlvParserAndRetainsOriginalHex() {
+        val bytes = byteArrayOf(0x5A, 0x02, 0x12, 0x34)
+        val capture = RawProtocolCapture(bytes, source = "test", protocolId = "emv")
+        val result = analyzeProtocolCapture(setOf("emv"), capture)
+        assertEquals("5A 02 12 34", result.capture.fullHex())
+        assertEquals("ber-tlv", result.parsed?.parserId)
+        assertEquals("1234", result.parsed?.fields?.firstOrNull { it.key == "tag.5A" }?.value)
+    }
+
+    @Test
     fun analysisKeepsRawCaptureBesideSuccessfulDecode() {
         val parser = object : ProtocolParser {
             override val id = "test-parser"
