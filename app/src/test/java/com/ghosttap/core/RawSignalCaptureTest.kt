@@ -10,7 +10,7 @@ class RawSignalCaptureTest {
         input[0] = 1
         assertArrayEquals(longArrayOf(9000, 4500, 560, 560, 560, 1690), capture.durationsMicros())
         assertEquals("9000 4500 560 560 560 1690", capture.timingText())
-        assertEquals(17370L, capture.totalDurationMicros())
+        assertEquals(16870L, capture.totalDurationMicros())
     }
 
     @Test fun recordsFrequencyAndModulationWithoutInferringProtocol() {
