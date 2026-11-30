@@ -1220,6 +1220,10 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             "protocolEvidenceSummary" to protocolStack,
             "protocolEvidence" to protocolEvidence.joinToString("; ") {
                 "${it.id} from ${it.evidenceSource}"
+            },
+            "rawCaptureCount" to facts.rawCaptures.size.toString(),
+            "rawHexDumps" to facts.rawCaptures.joinToString("\n\n") { capture ->
+                "${capture.source} (${capture.byteCount} bytes)\\n${capture.hexDump()}"
             }
         )
         facts.ndefType?.let { identity["ndefType"] = it }
@@ -1261,6 +1265,15 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             appendLine("Works with: ${facts.techs.joinToString(", ") { friendlyTechName(it) }}")
             appendLine("Protocol evidence: $protocolStack")
             facts.chipLine?.let { appendLine(it) }
+            if (facts.rawCaptures.isNotEmpty()) {
+                appendLine()
+                appendLine("RAW HEX CAPTURES (Android-exposed metadata)")
+                facts.rawCaptures.forEach { capture ->
+                    appendLine()
+                    appendLine("${capture.source} — ${capture.byteCount} bytes")
+                    appendLine(capture.hexDump())
+                }
+            }
             if (ndefSummary.isNotBlank()) append(ndefSummary) else append("No saved message on it.")
         }.trim()
         // Autonomous investigation: a real tag read kicks off a findings report on its own.
