@@ -71,7 +71,7 @@ fun nfcProtocolEvidence(techs: List<String>): List<NfcProtocolEvidence> {
 fun nfcProtocolStackSummary(techs: List<String>): String {
     val evidence = nfcProtocolEvidence(techs)
     if (evidence.isEmpty()) return "No Android NFC protocol technologies reported."
-    return evidence.joinToString(" → ") { it.displayName }
+    return evidence.joinToString(" • ") { it.displayName }
 }
 
 /**
