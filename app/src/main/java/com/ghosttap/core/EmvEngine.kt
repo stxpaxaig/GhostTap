@@ -682,7 +682,11 @@ object EmvEngine {
                 lines += "One-time code the card made: ${arqc.toHexString()}"
                 lines += "This ARQC is transaction-specific; issuer verification and replay controls determine whether it is accepted."
             } else {
-                lines += if (isDemo) {\n                    "The demo fixture did not provide a transaction cryptogram to check."\n                } else {\n                    "No transaction cryptogram was requested: this read did not issue GENERATE AC."\n                }
+                lines += if (isDemo) {
+                    "The demo fixture did not provide a transaction cryptogram to check."
+                } else {
+                    "No transaction cryptogram was requested: this read did not issue GENERATE AC."
+                }
             }
             if (atcInt != null) {
                 lines += "Counter: $atcInt"
