@@ -562,7 +562,9 @@ object EmvEngine {
 
             val atcBytes = gpo.atc
             val atcInt = atcBytes?.fold(0) { acc, b -> (acc shl 8) or (b.toInt() and 0xFF) }
-            // The live inspection intentionally does not issue GENERATE AC.\n            // A 9F26 value observed in a GPO response is not promoted to an ARQC.\n            val arqc = if (isDemo) gpo.arqc else null
+            // The live inspection intentionally does not issue GENERATE AC.
+            // A 9F26 value observed in a GPO response is not promoted to an ARQC.
+            val arqc = if (isDemo) gpo.arqc else null
 
             // f. Cryptogram check. Demo only: recompute from the test
             // master key and match byte for byte. Live: no recompute —
