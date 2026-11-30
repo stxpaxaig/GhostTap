@@ -11,6 +11,70 @@ import android.nfc.tech.NfcB
 import android.nfc.tech.NfcF
 
 /**
+ * One protocol-family observation from Android's reported technology list.
+ * This is a software classification of framework evidence, not a new RF probe.
+ */
+data class NfcProtocolEvidence(
+    val id: String,
+    val displayName: String,
+    val parentId: String?,
+    val androidTech: String,
+    val evidenceSource: String = "Android Tag.techList"
+)
+
+/**
+ * Build a small protocol hierarchy from technologies Android actually
+ * attached to the tag. More-specific technologies sit beneath their
+ * transport family, mirroring Unleashed's parent/child discovery model.
+ * Unknown technologies are retained instead of silently discarded.
+ */
+fun nfcProtocolEvidence(techs: List<String>): List<NfcProtocolEvidence> {
+    val short = techs.map { it.substringAfterLast('.') }.toSet()
+    val out = mutableListOf<NfcProtocolEvidence>()
+
+    fun add(id: String, label: String, parent: String?, tech: String) {
+        out += NfcProtocolEvidence(id, label, parent, "android.nfc.tech.$tech")
+    }
+
+    if ("NfcA" in short) add("iso14443-3a", "ISO 14443-A", "iso14443", "NfcA")
+    if ("NfcB" in short) add("iso14443-3b", "ISO 14443-B", "iso14443", "NfcB")
+    if ("IsoDep" in short) add("iso14443-4", "ISO-DEP (ISO 14443-4)", "iso14443", "IsoDep")
+    if ("MifareClassic" in short) {
+        add("mifare-classic", "MIFARE Classic", "iso14443-3a", "MifareClassic")
+    }
+    if ("MifareUltralight" in short) {
+        add("mifare-ultralight", "MIFARE Ultralight / NTAG-compatible", "iso14443-3a", "MifareUltralight")
+    }
+    if ("NfcF" in short) add("felica", "FeliCa / NFC-F", null, "NfcF")
+    if ("NfcV" in short) add("iso15693", "ISO 15693 / NFC-V", null, "NfcV")
+    if ("Ndef" in short) add("ndef", "NDEF data", null, "Ndef")
+    if ("NdefFormatable" in short) {
+        add("ndef-formatable", "NDEF formatable", null, "NdefFormatable")
+    }
+
+    val known = setOf(
+        "NfcA", "NfcB", "IsoDep", "MifareClassic", "MifareUltralight",
+        "NfcF", "NfcV", "Ndef", "NdefFormatable"
+    )
+    techs.filter { it.substringAfterLast('.') !in known }.forEach { raw ->
+        out += NfcProtocolEvidence(
+            id = "android-tech:${raw.substringAfterLast('.')}",
+            displayName = raw.substringAfterLast('.'),
+            parentId = null,
+            androidTech = raw
+        )
+    }
+    return out
+}
+
+/** Compact hierarchy label for the live tag report. */
+fun nfcProtocolStackSummary(techs: List<String>): String {
+    val evidence = nfcProtocolEvidence(techs)
+    if (evidence.isEmpty()) return "No Android NFC protocol technologies reported."
+    return evidence.joinToString(" → ") { it.displayName }
+}
+
+/**
  * Plain-English interpretation of an NFC tag's technologies.
  * Everything here comes from what Android reports about the tag —
  * never guessed, never simulated.
