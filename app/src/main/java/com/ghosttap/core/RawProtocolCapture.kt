@@ -72,3 +72,13 @@ fun analyzeProtocolCapture(
     capture = capture,
     parsed = registry.parseBest(evidence, capture.bytes())
 )
+
+/** Convenience entry point with Ghost Tap's built-in passive parsers. */
+fun analyzeProtocolCapture(
+    evidence: Set<String>,
+    capture: RawProtocolCapture
+): ProtocolCaptureAnalysis = analyzeProtocolCapture(
+    registry = ProtocolParserRegistry(listOf(BerTlvProtocolParser())),
+    evidence = evidence,
+    capture = capture
+)
