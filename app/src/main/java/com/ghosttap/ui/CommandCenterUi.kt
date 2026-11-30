@@ -118,6 +118,7 @@ fun GhostFunctionSection(
     onVirtualEsp32: () -> Unit,
     onNetwork: () -> Unit,
     onNfc: () -> Unit,
+    onEmv: () -> Unit,
     onVisual: () -> Unit,
     onInvestigations: () -> Unit,
     onLogs: () -> Unit
@@ -133,6 +134,7 @@ fun GhostFunctionSection(
         FunctionCard("VirtualESP32", "Virtual board runtime and GPIO control", "ESP", onVirtualEsp32)
         FunctionCard("Network tools", "Discover hosts, inspect services and manage network sessions", "NET", onNetwork)
         FunctionCard("NFC tools", "Read and work with supported NFC tags and sessions", "NFC", onNfc)
+        FunctionCard("EMV Lab", "Inspect payment-chip data and run isolated synthetic fixtures", "EMV", onEmv)
         FunctionCard("Visual intelligence", "Use the camera to inspect devices, boards and labels", "VIS", onVisual)
         FunctionCard("Investigations", "Review evidence, device research and intelligence activity", "INT", onInvestigations)
         FunctionCard("Activity log", "Review Ghost Tap operations and outcomes", "LOG", onLogs)
