@@ -375,6 +375,14 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
     /** Same as discoverTermux — the screen's "Check again" button. */
     fun checkAgain() = discoverTermux()
 
+    /** Runs a real localhost bridge ping and reports its result on the workspace. */
+    fun testBridgeNow() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = bridgeHealthCheck()
+            setStatus(result.summary)
+        }
+    }
+
     /** Opens the Termux app itself — this IS the terminal. False when it can't. */
     fun openTermux(): Boolean {
         val ok = runCatching { client.launchTermux() }.getOrDefault(false)
