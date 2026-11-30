@@ -60,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.ghosttap.core.RawProtocolCapture
 import com.ghosttap.core.hexToBytes
 import com.ghosttap.core.toHexString
 import com.ghosttap.core.IntelEvent
