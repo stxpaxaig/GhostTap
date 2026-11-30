@@ -8,7 +8,7 @@ data class NecInfraredDecode(
     val confidence: Float,
     val explanation: String
 ) {
-    val addressHex: String get() = "%04X".format(address)
+    val addressHex: String get() = if (extendedAddress) "%04X".format(address) else "%02X".format(address)
     val commandHex: String get() = "%02X".format(command)
 }
 
