@@ -1217,7 +1217,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             "technologies" to facts.techs.joinToString(", ") { friendlyTechName(it) },
             "writable" to facts.ndefWritable.toString(),
             "supportedOps" to ops.joinToString(", "),
-            "protocolStack" to protocolStack,
+            "protocolEvidenceSummary" to protocolStack,
             "protocolEvidence" to protocolEvidence.joinToString("; ") {
                 "${it.id} from ${it.evidenceSource}"
             }
