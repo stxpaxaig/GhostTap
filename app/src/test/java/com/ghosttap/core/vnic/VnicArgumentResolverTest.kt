@@ -83,6 +83,44 @@ class VnicArgumentResolverTest {
     }
 
     @Test
+    fun configureTextRequiresAnExplicitPayload() {
+        val capability = VnicCapabilityInfo(
+            id = "device.configure",
+            title = "Configure device",
+            description = "Applies a device configuration payload.",
+            riskLevel = "CONFIGURE",
+            verified = false,
+            inputs = listOf("text")
+        )
+        val result = VnicArgumentResolver.resolve(
+            capability,
+            VnicObservation("device", "Configure the device to use its safe default settings."),
+            emptyList()
+        )
+        assertTrue(result.args["text"].isNullOrBlank())
+        assertEquals(listOf("text"), result.unresolvedInputs)
+    }
+
+    @Test
+    fun configureTextAcceptsAnExplicitQuotedPayload() {
+        val capability = VnicCapabilityInfo(
+            id = "device.configure",
+            title = "Configure device",
+            description = "Applies a device configuration payload.",
+            riskLevel = "CONFIGURE",
+            verified = false,
+            inputs = listOf("text")
+        )
+        val result = VnicArgumentResolver.resolve(
+            capability,
+            VnicObservation("device", "Configure the device with text \"mode=safe\"."),
+            emptyList()
+        )
+        assertEquals("mode=safe", result.args["text"])
+        assertTrue(result.unresolvedInputs.isEmpty())
+    }
+
+    @Test
     fun doesNotTreatExpectedReplyAsOutboundPayload() {
         val capability = VnicCapabilityInfo(
             id = "vesp32.send_uart",
