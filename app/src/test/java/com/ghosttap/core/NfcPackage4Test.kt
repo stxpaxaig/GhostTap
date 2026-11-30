@@ -46,6 +46,44 @@ class NfcPackage4Test {
         chipLine = null
     )
 
+    // ---- Protocol hierarchy (adapted from Unleashed's parent/child scanner) ----
+
+    @Test
+    fun protocolEvidenceKeepsTransportAndSpecificTechnologySeparate() {
+        val evidence = nfcProtocolEvidence(
+            listOf(
+                "android.nfc.tech.NfcA",
+                "android.nfc.tech.IsoDep",
+                "android.nfc.tech.MifareClassic",
+                "android.nfc.tech.Ndef"
+            )
+        )
+        assertTrue(evidence.any { it.id == "iso14443-3a" && it.parentId == "iso14443" })
+        assertTrue(evidence.any { it.id == "iso14443-4" && it.parentId == "iso14443" })
+        assertTrue(evidence.any { it.id == "mifare-classic" && it.parentId == "iso14443-3a" })
+        assertTrue(evidence.any { it.id == "ndef" })
+        assertTrue(evidence.all { it.evidenceSource == "Android Tag.techList" })
+    }
+
+    @Test
+    fun protocolEvidenceRetainsUnknownAndroidTechnologies() {
+        val evidence = nfcProtocolEvidence(listOf("vendor.custom.tech.SpecialTag"))
+        assertEquals("android-tech:SpecialTag", evidence.single().id)
+        assertEquals("SpecialTag", evidence.single().displayName)
+        assertEquals("vendor.custom.tech.SpecialTag", evidence.single().androidTech)
+    }
+
+    @Test
+    fun protocolStackSummaryIsExplicitWhenNoTechnologiesAreReported() {
+        assertEquals(
+            "No Android NFC protocol technologies reported.",
+            nfcProtocolStackSummary(emptyList())
+        )
+        assertTrue(
+            nfcProtocolStackSummary(listOf("android.nfc.tech.NfcF")).contains("FeliCa")
+        )
+    }
+
     // ---- Named scripts: one parser, no second hex parser ----
 
     @Test
