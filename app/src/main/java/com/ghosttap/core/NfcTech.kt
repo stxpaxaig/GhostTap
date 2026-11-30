@@ -159,10 +159,14 @@ fun readNfcFacts(tag: Tag): NfcFacts {
     }
     var hist: String? = null
     var hiLayer: String? = null
+    var histBytes: ByteArray? = null
+    var hiLayerBytes: ByteArray? = null
     if ("IsoDep" in short) {
         val iso = IsoDep.get(tag)
-        hist = runCatching { iso?.historicalBytes?.toHexString() }.getOrNull()?.takeIf { it.isNotBlank() }
-        hiLayer = runCatching { iso?.hiLayerResponse?.toHexString() }.getOrNull()?.takeIf { it.isNotBlank() }
+        histBytes = runCatching { iso?.historicalBytes }.getOrNull()
+        hiLayerBytes = runCatching { iso?.hiLayerResponse }.getOrNull()
+        hist = histBytes?.toHexString()?.takeIf { it.isNotBlank() }
+        hiLayer = hiLayerBytes?.toHexString()?.takeIf { it.isNotBlank() }
     }
 
     val capacityLine: String? = when {
@@ -204,14 +208,14 @@ fun readNfcFacts(tag: Tag): NfcFacts {
             }
         }
     }
-    hist?.let {
+    histBytes?.let {
         rawCaptures += RawProtocolCapture(
-            hexStringToBytes(it), source = "Android IsoDep.historicalBytes", protocolId = "iso14443-4"
+            it, source = "Android IsoDep.historicalBytes", protocolId = "iso14443-4"
         )
     }
-    hiLayer?.let {
+    hiLayerBytes?.let {
         rawCaptures += RawProtocolCapture(
-            hexStringToBytes(it), source = "Android IsoDep.hiLayerResponse", protocolId = "iso14443-4"
+            it, source = "Android IsoDep.hiLayerResponse", protocolId = "iso14443-4"
         )
     }
 
