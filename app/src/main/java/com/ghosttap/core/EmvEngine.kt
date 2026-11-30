@@ -22,16 +22,15 @@ private const val DEMO_MISMATCH_PREFIX = "The demo card did not answer as record
 /**
  * The payment-card engine — ONE flow, two inputs.
  *
- * The same steps run on a real tapped card and on the built-in demo
- * test card: ask what payment apps the card has, open the app, send
- * the payment details, read the card details, check the one-time
- * code, and build the message a terminal would send to the bank.
- * The demo test data is a test fixture proving the engine — same
- * code path, same checks, just a different input (tapped card vs
- * built-in test data). There is no separate demo replay.
+ * A live tap and the built-in demo share the PPSE selection,
+ * application selection, GPO parsing, and record-reading path.
+ * The recorded demo fixture additionally carries test-only cryptogram
+ * data that can be checked against its simulator key. Live inspection
+ * does not issue GENERATE AC and does not claim to verify a transaction
+ * cryptogram; it reports only what the card exposed during this read.
  *
- * Nothing here ever sends anything anywhere, charges anything, or
- * saves a card number. The 0200 message is built and never sent.
+ * Nothing here sends a payment or contacts an issuer. The locally
+ * constructed 0200 message is diagnostic output only and is never sent.
  * The chip does not carry the CVV, and this engine never asks for it.
  */
 object EmvEngine {
@@ -85,7 +84,7 @@ object EmvEngine {
         val ttqHex: ByteArray
     )
 
-    /** What GET PROCESSING OPTIONS gave back. */
+    /** What GET PROCESSING OPTIONS gave back; 9F26 is fixture-only here, not a live ARQC. */
     private data class GpoResult(
         val aip: ByteArray?,
         val afl: ByteArray?,
@@ -563,7 +562,9 @@ object EmvEngine {
 
             val atcBytes = gpo.atc
             val atcInt = atcBytes?.fold(0) { acc, b -> (acc shl 8) or (b.toInt() and 0xFF) }
-            val arqc = gpo.arqc
+            // The live inspection intentionally does not issue GENERATE AC.
+            // A 9F26 value observed in a GPO response is not promoted to an ARQC.
+            val arqc = if (isDemo) gpo.arqc else null
 
             // f. Cryptogram check. Demo only: recompute from the test
             // master key and match byte for byte. Live: no recompute —
@@ -637,11 +638,28 @@ object EmvEngine {
             // Live report.
             val lines = mutableListOf<String>()
             lines += "Payment card: ${brandForAid(app.aid)}"
+            EmvReferenceData.applicationName(app.aid)?.let { resolved ->
+                if (app.label.isNullOrBlank()) lines += "Application scheme resolved from AID: $resolved"
+            }
             lines += "Applications on this card: " + applications.joinToString(", ") { found ->
-                if (found.label != null) "${found.label} (${found.aid})" else found.aid
+                val display = found.label?.takeIf { it.isNotBlank() }
+                    ?: EmvReferenceData.applicationName(found.aid)
+                if (display != null) "$display (${found.aid})" else found.aid
             }
             lines += "Card number: ${maskPan(panDigits)}"
             lines += "Good until: ${expiry.substring(2, 4)}/${expiry.substring(0, 2)}"
+            EmvReferenceData.formatDate(recordTags["5F25"])?.let {
+                lines += "Application effective date: $it"
+            }
+            EmvReferenceData.countryName(recordTags["5F28"])?.let {
+                lines += "Issuer country: $it"
+            }
+            EmvReferenceData.currencyName(recordTags["5F2A"])?.let {
+                lines += "Application currency: $it"
+            }
+            EmvReferenceData.pinTriesRemaining(recordTags["9F17"])?.let {
+                lines += "PIN attempts remaining (as exposed by card): $it"
+            }
             if (cardholderName != null) lines += "Cardholder name data is present; the name itself is hidden in this report."
             lines += "This card answered every step: payment app found, card details read."
             val observedTags = recordTags.toMutableMap()
@@ -649,7 +667,7 @@ object EmvEngine {
             gpo.afl?.let { observedTags["94"] = it }
             gpo.track2?.let { observedTags["57"] = it }
             gpo.iad?.let { observedTags["9F10"] = it }
-            gpo.arqc?.let { observedTags["9F26"] = it }
+            if (isDemo) gpo.arqc?.let { observedTags["9F26"] = it }
             gpo.cid?.let { observedTags["9F27"] = it }
             gpo.atc?.let { observedTags["9F36"] = it }
             gpo.signedDynamicData?.let { observedTags["9F4B"] = it }
@@ -666,7 +684,11 @@ object EmvEngine {
                 lines += "One-time code the card made: ${arqc.toHexString()}"
                 lines += "This ARQC is transaction-specific; issuer verification and replay controls determine whether it is accepted."
             } else {
-                lines += "The card did not send a one-time code to check."
+                lines += if (isDemo) {
+                    "The demo fixture did not provide a transaction cryptogram to check."
+                } else {
+                    "No transaction cryptogram was requested: this read did not issue GENERATE AC."
+                }
             }
             if (atcInt != null) {
                 lines += "Counter: $atcInt"
