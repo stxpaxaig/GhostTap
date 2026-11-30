@@ -637,11 +637,28 @@ object EmvEngine {
             // Live report.
             val lines = mutableListOf<String>()
             lines += "Payment card: ${brandForAid(app.aid)}"
+            EmvReferenceData.applicationName(app.aid)?.let { resolved ->
+                if (app.label.isNullOrBlank()) lines += "Application scheme resolved from AID: $resolved"
+            }
             lines += "Applications on this card: " + applications.joinToString(", ") { found ->
-                if (found.label != null) "${found.label} (${found.aid})" else found.aid
+                val display = found.label?.takeIf { it.isNotBlank() }
+                    ?: EmvReferenceData.applicationName(found.aid)
+                if (display != null) "$display (${found.aid})" else found.aid
             }
             lines += "Card number: ${maskPan(panDigits)}"
             lines += "Good until: ${expiry.substring(2, 4)}/${expiry.substring(0, 2)}"
+            EmvReferenceData.formatDate(recordTags["5F25"])?.let {
+                lines += "Application effective date: $it"
+            }
+            EmvReferenceData.countryName(recordTags["5F28"])?.let {
+                lines += "Issuer country: $it"
+            }
+            EmvReferenceData.currencyName(recordTags["5F2A"])?.let {
+                lines += "Application currency: $it"
+            }
+            EmvReferenceData.pinTriesRemaining(recordTags["9F17"])?.let {
+                lines += "PIN attempts remaining (as exposed by card): $it"
+            }
             if (cardholderName != null) lines += "Cardholder name data is present; the name itself is hidden in this report."
             lines += "This card answered every step: payment app found, card details read."
             val observedTags = recordTags.toMutableMap()
