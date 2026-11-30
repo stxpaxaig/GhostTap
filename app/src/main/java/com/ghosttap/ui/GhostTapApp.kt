@@ -686,6 +686,7 @@ fun GhostTapApp(
                         onOpenEmvLab = { nav.navigate("emv_lab") { launchSingleTop = true } },
                         onOpenVisualIntel = { runScreenOp("screen.visual_intel", "visual_intel") },
                         onOpenInvestigations = { runScreenOp("screen.investigations", "investigations") },
+                        onOpenCapabilityLibrary = { nav.navigate("capability_library") { launchSingleTop = true } },
                         intelVm = intelVm,
                         activeTaskSession = intelVm.activeTaskSession,
                         onRunLiveCommand = { id, choice -> runLiveCommand(id, choice) },
@@ -918,6 +919,13 @@ fun GhostTapApp(
                             )
                             nav.navigate("investigations")
                         }
+                    )
+                }
+
+                composable("capability_library") {
+                    CapabilityLibraryScreen(
+                        onBack = { nav.popBackStack() },
+                        onOpenRoute = { route -> nav.navigate(route) { launchSingleTop = true } }
                     )
                 }
 
@@ -1186,6 +1194,7 @@ private fun HomeScreen(
     onOpenEmvLab: () -> Unit,
     onOpenVisualIntel: () -> Unit,
     onOpenInvestigations: () -> Unit,
+    onOpenCapabilityLibrary: (() -> Unit)? = null,
     // MASTER PROMPT: the live-target card needs the thinking engine
     // (for AI reasoning), the live-command runner, and navigation to
     // a target's own page. Null = standalone use: the card still
@@ -1276,6 +1285,12 @@ private fun HomeScreen(
         // Keep the current task visible when the user returns to Home.
         // The same session is rendered inside its destination workspace;
         // this is a continuity shortcut, not a second task or transport.
+        if (onOpenCapabilityLibrary != null) {
+            TerminalButton("CAPABILITY LIBRARY · ALL TOOL FAMILIES") {
+                onOpenCapabilityLibrary.invoke()
+            }
+        }
+
         TaskWorkspacePanel(
             session = activeTaskSession,
             onContinue = { instruction ->

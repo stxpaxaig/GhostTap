@@ -130,7 +130,9 @@ data class NfcFacts(
     /** Plain-English memory/capacity line, or null when unknown. */
     val capacityLine: String?,
     /** Plain-English chip identification from ATQA/SAK etc, or null when unavailable. */
-    val chipLine: String?
+    val chipLine: String?,
+    /** Exact public metadata bytes exposed by Android, retained as raw captures. */
+    val rawCaptures: List<RawProtocolCapture> = emptyList()
 )
 
 /** Gather every fact Android offers about this tag without connecting. */
@@ -157,10 +159,14 @@ fun readNfcFacts(tag: Tag): NfcFacts {
     }
     var hist: String? = null
     var hiLayer: String? = null
+    var histBytes: ByteArray? = null
+    var hiLayerBytes: ByteArray? = null
     if ("IsoDep" in short) {
         val iso = IsoDep.get(tag)
-        hist = runCatching { iso?.historicalBytes?.toHexString() }.getOrNull()?.takeIf { it.isNotBlank() }
-        hiLayer = runCatching { iso?.hiLayerResponse?.toHexString() }.getOrNull()?.takeIf { it.isNotBlank() }
+        histBytes = runCatching { iso?.historicalBytes }.getOrNull()
+        hiLayerBytes = runCatching { iso?.hiLayerResponse }.getOrNull()
+        hist = histBytes?.toHexString()?.takeIf { it.isNotBlank() }
+        hiLayer = hiLayerBytes?.toHexString()?.takeIf { it.isNotBlank() }
     }
 
     val capacityLine: String? = when {
@@ -168,6 +174,49 @@ fun readNfcFacts(tag: Tag): NfcFacts {
         mcSize != null -> "Card memory: $mcSize bytes in $mcSectors sections"
         muType != null -> "Card type: $muType"
         else -> null
+    }
+
+    val rawCaptures = mutableListOf<RawProtocolCapture>()
+    rawCaptures += RawProtocolCapture(tag.id, source = "Android Tag.id", protocolId = "nfc-tag-uid")
+    if ("NfcA" in short) {
+        NfcA.get(tag)?.let { tech ->
+            runCatching { tech.atqa }.getOrNull()?.let {
+                rawCaptures += RawProtocolCapture(it, source = "Android NfcA.atqa", protocolId = "iso14443-a")
+            }
+            runCatching { byteArrayOf(tech.sak.toByte()) }.getOrNull()?.let {
+                rawCaptures += RawProtocolCapture(it, source = "Android NfcA.sak", protocolId = "iso14443-a")
+            }
+        }
+    }
+    if ("NfcB" in short) {
+        NfcB.get(tag)?.let { tech ->
+            runCatching { tech.applicationData }.getOrNull()?.let {
+                rawCaptures += RawProtocolCapture(it, source = "Android NfcB.applicationData", protocolId = "iso14443-b")
+            }
+            runCatching { tech.protocolInfo }.getOrNull()?.let {
+                rawCaptures += RawProtocolCapture(it, source = "Android NfcB.protocolInfo", protocolId = "iso14443-b")
+            }
+        }
+    }
+    if ("NfcF" in short) {
+        NfcF.get(tag)?.let { tech ->
+            runCatching { tech.manufacturer }.getOrNull()?.let {
+                rawCaptures += RawProtocolCapture(it, source = "Android NfcF.manufacturer", protocolId = "felica")
+            }
+            runCatching { tech.systemCode }.getOrNull()?.let {
+                rawCaptures += RawProtocolCapture(it, source = "Android NfcF.systemCode", protocolId = "felica")
+            }
+        }
+    }
+    histBytes?.let {
+        rawCaptures += RawProtocolCapture(
+            it, source = "Android IsoDep.historicalBytes", protocolId = "iso14443-4"
+        )
+    }
+    hiLayerBytes?.let {
+        rawCaptures += RawProtocolCapture(
+            it, source = "Android IsoDep.hiLayerResponse", protocolId = "iso14443-4"
+        )
     }
 
     return NfcFacts(
@@ -186,7 +235,8 @@ fun readNfcFacts(tag: Tag): NfcFacts {
         mifareClassicSectors = mcSectors,
         mifareUltralightType = muType,
         capacityLine = capacityLine,
-        chipLine = decodeChipLine(tag)
+        chipLine = decodeChipLine(tag),
+        rawCaptures = rawCaptures
     )
 }
 

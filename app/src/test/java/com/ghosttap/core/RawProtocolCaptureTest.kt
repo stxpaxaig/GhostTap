@@ -1,0 +1,103 @@
+package com.ghosttap.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RawProtocolCaptureTest {
+    @Test
+    fun retainsExactBytesAndFormatsFullHex() {
+        val input = byteArrayOf(0x00, 0x41, 0x7F, 0xFF.toByte())
+        val capture = RawProtocolCapture(input, source = "unit-test", protocolId = "example")
+        assertEquals(4, capture.byteCount)
+        assertEquals("00 41 7F FF", capture.fullHex())
+        assertEquals(listOf<Byte>(0x00, 0x41, 0x7F, 0xFF.toByte()), capture.bytes().toList())
+    }
+
+    @Test
+    fun inputAndReturnedArraysCannotMutateStoredEvidence() {
+        val input = byteArrayOf(0x01, 0x02)
+        val capture = RawProtocolCapture(input, source = "unit-test")
+        input[0] = 0x7F
+        val returned = capture.bytes()
+        returned[1] = 0x7F
+        assertEquals("01 02", capture.fullHex())
+        assertNotSame(input, capture.bytes())
+    }
+
+    @Test
+    fun hexDumpShowsOffsetsHexAndPrintableAscii() {
+        val capture = RawProtocolCapture(
+            byteArrayOf(0x41, 0x42, 0x00, 0x7E, 0xFF.toByte()),
+            source = "unit-test"
+        )
+        val dump = capture.hexDump(bytesPerLine = 4)
+        assertTrue(dump.contains("00000000"))
+        assertTrue(dump.contains("41 42 00 7E"))
+        assertTrue(dump.contains("|AB.~|"))
+        assertTrue(dump.contains("00000004"))
+        assertTrue(dump.contains("FF"))
+    }
+
+    @Test
+    fun emptyCaptureIsExplicitAndLineWidthIsBounded() {
+        assertEquals(
+            "(empty capture)",
+            RawProtocolCapture(byteArrayOf(), source = "unit-test").hexDump()
+        )
+        try {
+            RawProtocolCapture(byteArrayOf(0x01), source = "unit-test").hexDump(0)
+            throw AssertionError("Expected invalid line width to fail")
+        } catch (_: IllegalArgumentException) {
+            // Expected.
+        }
+    }
+
+    @Test
+    fun analysisKeepsRawCaptureWhenNoParserMatches() {
+        val capture = RawProtocolCapture(byteArrayOf(0x01, 0x02), source = "test")
+        val result = analyzeProtocolCapture(ProtocolParserRegistry(), setOf("unknown"), capture)
+        assertTrue(result.capture === capture)
+        assertNull(result.parsed)
+        assertEquals("01 02", result.capture.fullHex())
+    }
+
+    @Test
+    fun builtInAnalysisUsesBerTlvParserAndRetainsOriginalHex() {
+        val bytes = byteArrayOf(0x5A, 0x02, 0x12, 0x34)
+        val capture = RawProtocolCapture(bytes, source = "test", protocolId = "emv")
+        val result = analyzeProtocolCapture(setOf("emv"), capture)
+        assertEquals("5A 02 12 34", result.capture.fullHex())
+        assertEquals("ber-tlv", result.parsed?.parserId)
+        assertEquals("1234", result.parsed?.fields?.firstOrNull { it.key == "tag.5A" }?.value)
+    }
+
+    @Test
+    fun analysisKeepsRawCaptureBesideSuccessfulDecode() {
+        val parser = object : ProtocolParser {
+            override val id = "test-parser"
+            override val protocolId = "test"
+            override val safetyClass = ParserSafetyClass.PASSIVE_DECODE
+            override fun matchScore(evidence: Set<String>) = if ("test" in evidence) 100 else 0
+            override fun verify(payload: ByteArray) =
+                ParserVerification(payload.size == 2, 1.0f, "Two-byte test frame")
+            override fun parse(payload: ByteArray): ProtocolParseResult? {
+                if (!verify(payload).accepted) return null
+                return ProtocolParseResult(
+                    parserId = id,
+                    protocolId = protocolId,
+                    fields = emptyList(),
+                    confidence = 1.0f
+                )
+            }
+        }
+        val capture = RawProtocolCapture(byteArrayOf(0x10, 0x20), source = "test", protocolId = "test")
+        val result = analyzeProtocolCapture(ProtocolParserRegistry(listOf(parser)), setOf("test"), capture)
+        assertTrue(result.capture === capture)
+        assertEquals("10 20", result.capture.fullHex())
+        assertEquals("test-parser", result.parsed?.parserId)
+    }
+}

@@ -60,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.ghosttap.core.RawProtocolCapture
 import com.ghosttap.core.hexToBytes
 import com.ghosttap.core.toHexString
 import com.ghosttap.core.IntelEvent
@@ -1220,6 +1221,10 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             "protocolEvidenceSummary" to protocolStack,
             "protocolEvidence" to protocolEvidence.joinToString("; ") {
                 "${it.id} from ${it.evidenceSource}"
+            },
+            "rawCaptureCount" to facts.rawCaptures.size.toString(),
+            "rawHexDumps" to facts.rawCaptures.joinToString("\n\n") { capture ->
+                "${capture.source} (${capture.byteCount} bytes)\\n${capture.hexDump()}"
             }
         )
         facts.ndefType?.let { identity["ndefType"] = it }
@@ -1261,6 +1266,15 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             appendLine("Works with: ${facts.techs.joinToString(", ") { friendlyTechName(it) }}")
             appendLine("Protocol evidence: $protocolStack")
             facts.chipLine?.let { appendLine(it) }
+            if (facts.rawCaptures.isNotEmpty()) {
+                appendLine()
+                appendLine("RAW HEX CAPTURES (Android-exposed metadata)")
+                facts.rawCaptures.forEach { capture ->
+                    appendLine()
+                    appendLine("${capture.source} — ${capture.byteCount} bytes")
+                    appendLine(capture.hexDump())
+                }
+            }
             if (ndefSummary.isNotBlank()) append(ndefSummary) else append("No saved message on it.")
         }.trim()
         // Autonomous investigation: a real tag read kicks off a findings report on its own.
@@ -1464,12 +1478,21 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                     session.transceive(cmd)
                 } catch (e: Exception) {
                     trail.appendLine("Sent ${i + 1}: ${cmd.toHexString()}")
+                    trail.appendLine(RawProtocolCapture(
+                        cmd, source = "NFC TX ${session.techName} #${i + 1}"
+                    ).hexDump())
                     trail.appendLine("Answer ${i + 1}: no answer — ${e.message ?: e.javaClass.simpleName}")
                     failAt = i + 1
                     break
                 }
                 trail.appendLine("Sent ${i + 1}: ${cmd.toHexString()}")
+                trail.appendLine(RawProtocolCapture(
+                    cmd, source = "NFC TX ${session.techName} #${i + 1}"
+                ).hexDump())
                 trail.appendLine("Answer ${i + 1}: ${resp.toHexString()}")
+                trail.appendLine(RawProtocolCapture(
+                    resp, source = "NFC RX ${session.techName} #${i + 1}"
+                ).hexDump())
                 okCount++
             }
         } catch (e: Exception) {
