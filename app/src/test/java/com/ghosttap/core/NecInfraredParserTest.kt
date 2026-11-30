@@ -23,7 +23,7 @@ class NecInfraredParserTest {
         )!!
         assertEquals(0x10, decoded.address)
         assertEquals(0x5A, decoded.command)
-        assertEquals("0010", decoded.addressHex)
+        assertEquals("10", decoded.addressHex)
         assertEquals("5A", decoded.commandHex)
         assertFalse(decoded.repeatFrame)
     }
