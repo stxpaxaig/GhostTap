@@ -106,7 +106,8 @@ class CapabilityDomainRegistry(initial: Iterable<CapabilityDomain> = emptyList()
         return domains.values.filter { domain ->
             val haystack = listOf(
                 domain.id, domain.title, domain.description, domain.kind.name,
-                domain.tags.joinToString(" "), domain.supportedProtocols.joinToString(" ")
+                domain.tags.joinToString(" "), domain.supportedProtocols.joinToString(" "),
+                domain.requiredHardware.joinToString(" "), domain.transports.joinToString(" ")
             ).joinToString(" ").lowercase()
             terms.all { it in haystack }
         }
