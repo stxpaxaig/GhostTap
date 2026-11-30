@@ -1250,7 +1250,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 evidence = listOf(
                     "Tag ID ${facts.uidHex}",
                     "Works with: ${facts.techs.joinToString(", ") { friendlyTechName(it) }}",
-                    "Protocol stack: $protocolStack",
+                    "Protocol evidence: $protocolStack",
                     if (facts.ndefWritable) "You can write to this tag" else "You can't write to this tag"
                 )
             )
@@ -1259,7 +1259,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         lastNfcReadSummary = buildString {
             appendLine("Tag: ${facts.likelyType} (ID ${facts.uidHex})")
             appendLine("Works with: ${facts.techs.joinToString(", ") { friendlyTechName(it) }}")
-            appendLine("Protocol stack: $protocolStack")
+            appendLine("Protocol evidence: $protocolStack")
             facts.chipLine?.let { appendLine(it) }
             if (ndefSummary.isNotBlank()) append(ndefSummary) else append("No saved message on it.")
         }.trim()
