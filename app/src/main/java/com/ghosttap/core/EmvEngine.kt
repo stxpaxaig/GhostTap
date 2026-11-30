@@ -563,7 +563,7 @@ object EmvEngine {
 
             val atcBytes = gpo.atc
             val atcInt = atcBytes?.fold(0) { acc, b -> (acc shl 8) or (b.toInt() and 0xFF) }
-            val arqc = gpo.arqc
+            // The live inspection intentionally does not issue GENERATE AC.\n            // A 9F26 value observed in a GPO response is not promoted to an ARQC.\n            val arqc = if (isDemo) gpo.arqc else null
 
             // f. Cryptogram check. Demo only: recompute from the test
             // master key and match byte for byte. Live: no recompute —
@@ -666,7 +666,7 @@ object EmvEngine {
             gpo.afl?.let { observedTags["94"] = it }
             gpo.track2?.let { observedTags["57"] = it }
             gpo.iad?.let { observedTags["9F10"] = it }
-            gpo.arqc?.let { observedTags["9F26"] = it }
+            if (isDemo) gpo.arqc?.let { observedTags["9F26"] = it }
             gpo.cid?.let { observedTags["9F27"] = it }
             gpo.atc?.let { observedTags["9F36"] = it }
             gpo.signedDynamicData?.let { observedTags["9F4B"] = it }
@@ -683,7 +683,7 @@ object EmvEngine {
                 lines += "One-time code the card made: ${arqc.toHexString()}"
                 lines += "This ARQC is transaction-specific; issuer verification and replay controls determine whether it is accepted."
             } else {
-                lines += "The card did not send a one-time code to check."
+                lines += if (isDemo) {\n                    "The demo fixture did not provide a transaction cryptogram to check."\n                } else {\n                    "No transaction cryptogram was requested: this read did not issue GENERATE AC."\n                }
             }
             if (atcInt != null) {
                 lines += "Counter: $atcInt"
