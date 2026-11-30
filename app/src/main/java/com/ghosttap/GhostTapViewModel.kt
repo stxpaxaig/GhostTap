@@ -90,6 +90,8 @@ import com.ghosttap.core.SigUuids
 import com.ghosttap.core.ActionEngine
 import com.ghosttap.core.DeviceAction
 import com.ghosttap.core.NfcFacts
+import com.ghosttap.core.nfcProtocolEvidence
+import com.ghosttap.core.nfcProtocolStackSummary
 import com.ghosttap.core.investigateNfcTagRead
 import com.ghosttap.core.readNfcFacts
 import com.ghosttap.core.nfcSupportedOps
@@ -1205,6 +1207,8 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         val targetId = "nfc:${facts.uidHex}"
         nfcFacts[targetId] = facts
         val ops = nfcSupportedOps(facts)
+        val protocolEvidence = nfcProtocolEvidence(facts.techs)
+        val protocolStack = nfcProtocolStackSummary(facts.techs)
         val ndefSummary = readNdefSummary(tag)
 
         val identity = mutableMapOf(
@@ -1212,7 +1216,11 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             "likelyType" to facts.likelyType,
             "technologies" to facts.techs.joinToString(", ") { friendlyTechName(it) },
             "writable" to facts.ndefWritable.toString(),
-            "supportedOps" to ops.joinToString(", ")
+            "supportedOps" to ops.joinToString(", "),
+            "protocolStack" to protocolStack,
+            "protocolEvidence" to protocolEvidence.joinToString("; ") {
+                "${it.id} from ${it.evidenceSource}"
+            }
         )
         facts.ndefType?.let { identity["ndefType"] = it }
         facts.capacityLine?.let { identity["capacity"] = it }
@@ -1242,6 +1250,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 evidence = listOf(
                     "Tag ID ${facts.uidHex}",
                     "Works with: ${facts.techs.joinToString(", ") { friendlyTechName(it) }}",
+                    "Protocol stack: $protocolStack",
                     if (facts.ndefWritable) "You can write to this tag" else "You can't write to this tag"
                 )
             )
@@ -1250,6 +1259,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         lastNfcReadSummary = buildString {
             appendLine("Tag: ${facts.likelyType} (ID ${facts.uidHex})")
             appendLine("Works with: ${facts.techs.joinToString(", ") { friendlyTechName(it) }}")
+            appendLine("Protocol stack: $protocolStack")
             facts.chipLine?.let { appendLine(it) }
             if (ndefSummary.isNotBlank()) append(ndefSummary) else append("No saved message on it.")
         }.trim()
