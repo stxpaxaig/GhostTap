@@ -93,3 +93,5 @@ jobs:
           name: ghosttap-jvm-test-reports
           path: app/build/reports/tests/testDebugUnitTest/
           if-no-files-found: warn
+
+# Rebuild trigger after the Termux workspace merge.
