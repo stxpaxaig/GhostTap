@@ -86,6 +86,21 @@ class TermuxCapabilitiesTest {
     }
 
     @Test
+    fun `generic utilities do not falsely imply specialized hardware toolchains`() {
+        val caps = TermuxRegistry.defaultCapabilities().associateBy { it.id }
+        assertFalse(caps["discovery"]!!.probeTools.contains("ping"))
+        assertFalse(caps["serial-usb-tools"]!!.probeTools.contains("stty"))
+        assertFalse(caps["serial-usb-tools"]!!.probeTools.contains("screen"))
+        assertFalse(caps["firmware-analysis"]!!.probeTools.contains("file"))
+        assertTrue(caps["dns"]!!.probeTools.contains("dns_lookup"))
+        val dns = TermuxRegistry.applyProbeResult(
+            TermuxRegistry.defaultCapabilities(),
+            """{"dns_lookup":true}"""
+        )
+        assertEquals(TermuxCapabilityState.YES, dns.first { it.id == "dns" }.state)
+    }
+
+    @Test
     fun `Aircrack tools are detected as a separate wireless diagnostics capability`() {
         val caps = TermuxRegistry.defaultCapabilities()
         val wireless = caps.first { it.id == "wireless-audit" }
