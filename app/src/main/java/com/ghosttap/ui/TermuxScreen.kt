@@ -101,20 +101,33 @@ fun TermuxScreen(
         PanelBox("CAPABILITIES — VERIFIED BY PROBE") {
             Text(viewModel.capabilitySummary(), color = Dim,
                 fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+            Text(
+                "TOOLS FOUND means a matching command or functional check answered. It does not prove compatible radio, USB hardware, Android permissions, drivers, or device access.",
+                color = Dim, fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall
+            )
             TerminalButton("RUN CAPABILITY PROBE") { viewModel.runProbe() }
             viewModel.capabilities.forEach { capability ->
                 val state = when (capability.state) {
-                    TermuxCapabilityState.YES -> "AVAILABLE"
-                    TermuxCapabilityState.NO -> "NOT FOUND"
+                    TermuxCapabilityState.YES -> "TOOLS FOUND"
+                    TermuxCapabilityState.NO -> "TOOLS MISSING"
                     TermuxCapabilityState.COULD_NOT_CHECK -> "NOT VERIFIED"
                     TermuxCapabilityState.UNKNOWN -> "NOT CHECKED"
                 }
-                Text(
-                    "${capability.title} · $state",
-                    color = if (capability.state == TermuxCapabilityState.YES) Accent else Dim,
-                    fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "${capability.title} · $state",
+                        color = if (capability.state == TermuxCapabilityState.YES) Accent else Dim,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        capability.detail,
+                        color = Dim,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
         }
 

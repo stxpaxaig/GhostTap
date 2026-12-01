@@ -306,7 +306,7 @@ object TermuxRegistry {
             id = "dns", category = "DNS",
             title = "Looking up addresses",
             detail = "Turn a website name into its address.",
-            probeTools = listOf("nslookup", "dig", "getent", "host")
+            probeTools = listOf("nslookup", "dig", "getent", "host", "dns_lookup")
         ),
         TermuxCapability(
             id = "http", category = "Web requests",
@@ -324,7 +324,7 @@ object TermuxRegistry {
             id = "discovery", category = "Finding things nearby",
             title = "Finding things on the network",
             detail = "Look for other devices and services on the Wi-Fi.",
-            probeTools = listOf("nmap", "arp-scan", "ping")
+            probeTools = listOf("nmap", "arp-scan")
         ),
         TermuxCapability(
             id = "dev", category = "Developer tools",
@@ -364,9 +364,9 @@ object TermuxRegistry {
         ),
         TermuxCapability(
             id = "firmware-analysis", category = "Firmware intelligence",
-            title = "Firmware inspection and extraction",
+            title = "Firmware unpacking",
             detail = "Detects tools for identifying firmware contents, unpacking supported formats, and inspecting binary data. Successful extraction depends on format support and available storage.",
-            probeTools = listOf("binwalk", "unblob", "file", "strings", "xxd", "hexdump")
+            probeTools = listOf("binwalk", "unblob")
         ),
         TermuxCapability(
             id = "embedded-debug", category = "Embedded development",
@@ -408,7 +408,7 @@ object TermuxRegistry {
             id = "serial-usb-tools", category = "Serial and USB",
             title = "Serial console and USB inspection",
             detail = "Detects serial terminal and USB inventory tools for authorized boards and adapters. Android USB host permissions and chipset drivers may still be required.",
-            probeTools = listOf("picocom", "minicom", "tio", "lsusb", "usb-devices", "stty", "screen")
+            probeTools = listOf("picocom", "minicom", "tio", "lsusb", "usb-devices")
         ),
         TermuxCapability(
             id = "canbus-tools", category = "CAN and automotive",
