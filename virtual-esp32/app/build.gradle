@@ -6,6 +6,7 @@ def qemuNativeLibrary = layout.buildDirectory.file("generated/qemuJniLibs/arm64-
 def bundledFirmware = layout.buildDirectory.file("generated/virtualesp32Assets/virtualesp32-test-micropython-4mb.bin")
 def qemuNativeUrl = "https://github.com/stxpaxaig/GhostTap/releases/download/ghosttap-v2-191/libesp32_qemu_android.so"
 def qemuNativeSha256 = "6a1fde2ceea5d9c7c9802fea161824b40dbfb392266aae2a72d2708833694894"
+def firmwareSha256 = "7adfc0b15179a8d242ac856bce15516472f046df67c61c836a70bdb3311abaec"
 def firmwareSource = file("../../app/src/main/assets/virtualesp32-test-micropython-4mb.bin")
 
 tasks.register("prepareVirtualEsp32RuntimeAssets") {
@@ -43,6 +44,11 @@ tasks.register("prepareVirtualEsp32RuntimeAssets") {
         if (!firmwareSource.isFile() || firmwareSource.length() != 4194304L) {
             throw new GradleException("Expected bundled MicroPython firmware at " + firmwareSource +
                 " (exactly 4,194,304 bytes); refusing to build without it.")
+        }
+        String actualFirmwareSha256 = MessageDigest.getInstance("SHA-256")
+            .digest(firmwareSource.bytes).encodeHex().toString()
+        if (actualFirmwareSha256 != firmwareSha256) {
+            throw new GradleException("Bundled MicroPython firmware SHA-256 mismatch: " + actualFirmwareSha256)
         }
         // Fail the build if the bundled file is not the merged Classic ESP32
         // flash layout that FirmwareImageManager and the QEMU machine require.
