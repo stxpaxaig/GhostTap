@@ -179,5 +179,5 @@ class FlipperCredentialFileProtocolParser : ProtocolParser {
 /** Default byte/file parser set used by Ghost Tap protocol investigation. */
 object BuiltInProtocolParsers {
     fun createRegistry(): ProtocolParserRegistry =
-        ProtocolParserRegistry(listOf(BerTlvProtocolParser(), NdefMessageProtocolParser(), NfcType2TlvProtocolParser(), FlipperCredentialFileProtocolParser()))
+        ProtocolParserRegistry(listOf(BerTlvProtocolParser(), NdefMessageProtocolParser(), NfcType2TlvProtocolParser(), FlipperCredentialFileProtocolParser(), FlipperInfraredFileProtocolParser()))
 }
