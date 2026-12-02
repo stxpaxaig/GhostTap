@@ -78,7 +78,7 @@ fun analyzeProtocolCapture(
     evidence: Set<String>,
     capture: RawProtocolCapture
 ): ProtocolCaptureAnalysis = analyzeProtocolCapture(
-    registry = ProtocolParserRegistry(listOf(BerTlvProtocolParser())),
+    registry = BuiltInProtocolParsers.createRegistry(),
     evidence = evidence,
     capture = capture
 )
