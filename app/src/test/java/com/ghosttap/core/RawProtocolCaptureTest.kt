@@ -92,6 +92,17 @@ class RawProtocolCaptureTest {
     }
 
     @Test
+    fun builtInAnalysisRoutesNdefCaptureAndRetainsOriginalBytes() {
+        val ndef = byteArrayOf(0xD1.toByte(), 0x01, 0x0C, 0x55, 0x04) + "example.com".toByteArray()
+        val capture = RawProtocolCapture(ndef, source = "NFC tag capture", protocolId = "nfc-ndef")
+        val result = analyzeProtocolCapture(setOf("nfc-ndef"), capture)
+        assertTrue(result.capture === capture)
+        assertEquals("nfc.ndef", result.parsed?.parserId)
+        assertEquals("https://example.com", result.parsed?.fields?.firstOrNull { it.key == "record.1.value" }?.value)
+        assertEquals(ndef.toList(), result.capture.bytes().toList())
+    }
+
+    @Test
     fun analysisKeepsRawCaptureBesideSuccessfulDecode() {
         val parser = object : ProtocolParser {
             override val id = "test-parser"
