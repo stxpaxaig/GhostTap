@@ -35,6 +35,14 @@ class SonySircParserTest {
         assertEquals(0xA6, d.extendedAddress)
     }
 
+    @Test fun builtInRegistrySelectsSonyParserAndReturnsValidatedFields() {
+        val capture = RawSignalCapture(frame(15), "fixture", RawSignalCapture.SignalKind.INFRARED)
+        val parsed = BuiltInSignalParsers.createRegistry().parseBest(capture)!!
+        assertEquals("infrared.sony-sirc", parsed.parserId)
+        assertEquals("Sony SIRC", parsed.protocolId)
+        assertTrue(parsed.fields.any { it.name == "command" && it.value == "35" })
+    }
+
     @Test fun rejectsCorruptedLeaderAndNonInfraredEvidence() {
         val bad = frame(12).also { it[0] = 900L }
         assertNull(decodeSonySirc(RawSignalCapture(bad, "fixture", RawSignalCapture.SignalKind.INFRARED)))
