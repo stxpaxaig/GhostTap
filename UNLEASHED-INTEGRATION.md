@@ -88,3 +88,16 @@ Ghost Tap now includes a bounded, passive NFC Data Exchange Format (NDEF) decode
 - Binary payloads are summarized by length rather than dumped into generic investigation output.
 
 Tests cover URI and Text records, prefix compression, multiple records, optional IDs, long payload lengths, malformed/truncated messages, unsupported chunking, registry routing, and end-to-end raw-capture preservation. This is passive parsing of supplied NDEF bytes; it does not claim automatic NFC tag discovery or physical NFC hardware validation.
+
+
+### NFC Forum Type 2 tag memory TLV integration
+
+A second NFC parser now bridges raw Type 2 tag memory images into the NDEF decoder:
+
+- Recognizes NULL, Lock Control, Memory Control, NDEF Message, Proprietary, and Terminator TLVs.
+- Handles short and extended two-byte length encodings.
+- Bounds all reads against the supplied memory image, validates Lock/Memory Control TLV lengths, rejects duplicate NDEF Message TLVs, and preserves source bytes unchanged.
+- Extracts the NDEF message and passes it to the NDEF parser for URI/Text interpretation.
+- Routes `nfc-type2`, `nfc-type2-memory`, and `ntag-memory` evidence through the built-in protocol registry.
+
+Tests cover URI extraction from tag memory, extended lengths, control TLVs, truncation, duplicate NDEF TLVs, terminator behavior, registry matching, and the complete raw-capture → Type 2 TLV → NDEF decoding chain. This is passive memory-image parsing; acquisition still depends on a separate NFC transport/session.
