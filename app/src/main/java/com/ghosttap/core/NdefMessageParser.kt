@@ -55,7 +55,7 @@ object NdefMessageParser {
             val il = header and 0x08 != 0
             val tnf = header and 0x07
 
-            if (mb != first || cf || tnf == 0x07) return null
+            if (mb != first || cf || tnf == 0x06 || tnf == 0x07) return null
             if (offset >= bytes.size) return null
             val typeLength = u8(bytes[offset++])
             val payloadLength: Long = if (sr) {
