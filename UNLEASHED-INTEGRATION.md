@@ -1,0 +1,49 @@
+# Unleashed firmware integration
+
+Ghost Tap uses DarkFlippers Unleashed as a capability and protocol reference across the whole product, not as an EMV-only reference.
+
+- Upstream: https://github.com/DarkFlippers/unleashed-firmware
+- Branch inspected: `dev`
+- Commit inspected: `789ec24e18b20f4bba9fd0873ce5f668b832bcb0`
+- Upstream license: GPL-3.0 (see upstream `LICENSE`)
+
+## Integration rule
+
+Unleashed is firmware for Flipper Zero hardware. Its C drivers, HAL, and UI cannot be compiled into the Android application as-is. Ghost Tap adapts portable protocol logic and file formats to Kotlin, and implements hardware operations through Android APIs, Termux, USB/UART, ESP32/VirtualESP32, or dedicated external adapters. Each capability must report its actual backend and evidence level. A catalog entry is a roadmap mapping, not proof that an operation is implemented.
+
+## Cross-product capability map
+
+| Unleashed subsystem | Ghost Tap destination | Adaptation path |
+|---|---|---|
+| NFC protocol stack and NFC app | NFC / EMV / NFC file lab | Kotlin protocol parsers; Android NFC or external NFC reader |
+| LF RFID | LF RFID lab | Format parsers and external LF reader/writer |
+| Sub-GHz protocol library and CC1101 driver | Sub-GHz lab | Kotlin passive decoders and raw capture formats; CC1101 adapter backend |
+| Infrared encoders/decoders | IR lab | Kotlin timing decoders; USB or ESP32 IR receiver/transmitter |
+| iButton / 1-Wire | 1-Wire lab | Identifier parsing; external electrical interface |
+| BLE / BLE HID | BLE lab | Android Bluetooth APIs and explicit pairing |
+| GPIO / UART | Hardware and USB serial labs | Android USB Host, existing USB-UART and ESP32 bridge |
+| USB HID | USB lab | Android USB Host; user-confirmed test operations |
+| I2C / SPI | Bus lab | USB or ESP32 bus bridge |
+
+## Non-regression requirements
+
+- Preserve existing EMV, NFC, BLE, Wi-Fi/network intelligence, Termux, USB/UART, ESP32, VirtualESP32, firmware, and raw-capture functions.
+- Keep raw bytes and timing evidence lossless even when no decoder recognizes them.
+- Never label a protocol as decoded without frame validation.
+- Never label a hardware feature as available without its required adapter/backend.
+- Keep receive/decode, read-only inspection, and transmit/mutate operations distinct.
+- Keep user-selected scope and authorization checks around active operations.
+- Track each feature as planned, implemented, test-fixture verified, adapter verified, or hardware verified.
+
+## Licensing and provenance
+
+The upstream repository is GPL-3.0. No upstream implementation files are copied by the initial capability catalog commit. Before importing or deriving code, preserve the relevant copyright notices, include the GPL-3.0 license text and source/provenance reference, and ensure the resulting distribution complies with GPL-3.0. Android-specific reimplementations should be independently authored from protocol specifications and documented behavior where practical; do not strip upstream notices from any code that is actually derived.
+
+## Immediate implementation sequence
+
+1. Expand the protocol parser catalog, starting with IR families and Sub-GHz passive decoders.
+2. Expand NFC format/protocol coverage while retaining Ghost Tap's EMV path.
+3. Add LF RFID and iButton file/format parsers before hardware-dependent acquisition.
+4. Add adapter contracts for CC1101, IR, LF RFID, 1-Wire, I2C, and SPI.
+5. Bind each workspace to live connection state, capture storage, verified operations, and plain-English command routing.
+6. Run regression tests and build an APK after each coherent integration batch.
