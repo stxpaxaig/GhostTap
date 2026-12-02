@@ -67,6 +67,8 @@ exact returned bytes and persistent guest state.
 
 ## Three-stack interpretation
 
+The exact byte-level acceptance vectors and on-device evidence checklist are in [`THREE-STACK-CONFORMANCE.md`](THREE-STACK-CONFORMANCE.md).
+
 These are three distinct layers, not three interchangeable wire protocols:
 
 - **Espressif provisioning:** BLE GATT discovery/endpoints and protobuf
