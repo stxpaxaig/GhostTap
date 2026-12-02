@@ -123,6 +123,7 @@ object NdefMessageParser {
     private fun decodeText(payload: ByteArray): String? {
         if (payload.isEmpty()) return null
         val status = u8(payload[0])
+        if (status and 0x40 != 0) return null
         val languageLength = status and 0x3F
         if (languageLength > payload.size - 1) return null
         val charset = if (status and 0x80 != 0) Charset.forName("UTF-16") else StandardCharsets.UTF_8
