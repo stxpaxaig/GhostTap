@@ -23,7 +23,9 @@ driven from `libesp32_qemu_android.so` via the JNI lifecycle in
 3. **Static, no modules.** QEMU is built as static archives linked directly
    into `libesp32_qemu_android.so`. No `dlopen` of QEMU modules at runtime.
 
-## Build procedure (Linux host + Android NDK)
+## Historical standalone build procedure (Linux host + Android NDK)
+
+This script documents the initial static-archive port attempt. It is not the final recipe for the shipped JNI library. The actual JNI target is integrated inline in the Espressif QEMU fork's top-level `meson.build`; see `app/src/main/cpp/REBUILD.md` and `native-sources/README.md`.
 
 Prerequisites: Android NDK r26+, meson, ninja, python3, pkg-config.
 
@@ -41,7 +43,7 @@ export ANDROID_NDK_ROOT=/path/to/android-ndk
 #      lib/libqemu_deps.a — glib/ffi/pcre2/pixman archives
 ```
 
-Then point the app's CMake at it:
+The following CMake instructions describe the earlier STUB/FULL experiment only; do not use them to reproduce the current shipped `.so`:
 
 ```sh
 # in app/build.gradle defaultConfig.externalNativeBuild.cmake.arguments:
@@ -96,12 +98,11 @@ Against `espressif/qemu@esp-develop` (checked 2026-10-09):
   the exact fork commit used, and include the license text. Dependency
   licenses (LGPL glib, MIT pixman, etc.) need their notices too.
 
-## Blocker boundary (updated as the port is attempted)
+## Current blocker boundary
 
-- [x] JNI lifecycle + CMake scaffolding: DONE, builds in stub mode.
-- [x] Driver written against verified QEMU 9.2 APIs: DONE.
-- [ ] NDK cross-compile of libffi/pcre2/glib2/pixman: attempted — see below.
-- [ ] QEMU `xtensa-softmmu` cross-compile with `-Dtcg_interpreter=true`.
-- [ ] On-device boot test with a real merged flash image.
+- [x] JNI lifecycle and driver source: present.
+- [x] ARM64 Android/Bionic QEMU core: built; the native-source register records the reproducible shared-library build and seven JNI symbols.
+- [x] Pinned native library packaging: Gradle downloads the release library and verifies its SHA-256 before APK packaging.
+- [ ] On-device boot test with a real merged flash image: still requires a physical Android phone and guest UART evidence.
 
-Attempt log lives in `ATTEMPT_LOG.md` next to this file.
+The exact shipped-library rebuild is documented in `app/src/main/cpp/REBUILD.md`; source and reproduction evidence are indexed in `native-sources/README.md`. The older attempt chronology remains in `ATTEMPT_LOG.md`.
