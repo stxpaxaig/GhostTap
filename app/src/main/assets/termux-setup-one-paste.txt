@@ -1,6 +1,10 @@
 # Paste this WHOLE thing into Termux once, then press Enter.
-# Optional Aircrack-ng install (run separately if you want the suite):
-# pkg update && pkg install aircrack-ng iw iproute2
+# Network-intelligence toolchain: install public-infrastructure lookup and network-discovery tools.
+# These tools support DNS/RDAP-adjacent lookups, route inspection, and scoped service discovery.
+# Active probing must be limited to targets where you have permission.
+pkg update -y && pkg install -y nmap dnsutils whois traceroute jq wget openssl netcat-openbsd iproute2
+# Optional wireless suite (install separately if you want it):
+# pkg install aircrack-ng iw
 # It creates all 11 Ghost Tap helper files. One paste, done.
 # v3 (2026-11-16): File 1 sends answers back the way Ghost Tap
 # actually listens (one plain line over a direct connection), and
@@ -235,7 +239,7 @@ cat > ~/.termux/tasker/ghosttap-list-tools.sh <<'GHOSTTAP_EOF'
 gt_bridge_args "$@"
 OUT=$(mktemp); ERR=$(mktemp)
 {
-  for t in python3 pip bash git curl wget jq gcc make sqlite3 nmap ssh aircrack-ng airmon-ng airodump-ng aireplay-ng iw ip rfkill lsusb binwalk unblob file strings xxd hexdump esptool.py esptool idf.py platformio openocd gdb mosquitto_sub mosquitto_pub coap-client avahi-browse tshark tcpdump socat nc btmon bluetoothctl btmgmt gatttool hcitool chip-tool ot-ctl otbr-agent zigpy bellows zigator killerbee zbstumbler rtl_test rtl_sdr hackrf_info hackrf_transfer ubertooth-util ubertooth-rx inspectrum picocom minicom tio usb-devices stty screen candump cansend cangen isotpsend isotprecv pyocd JLinkExe st-flash st-info avrdude dfu-util flashrom; do
+  for t in python3 pip bash git curl wget jq gcc make sqlite3 nmap dig nslookup whois traceroute openssl nc ssh aircrack-ng airmon-ng airodump-ng aireplay-ng iw ip rfkill lsusb binwalk unblob file strings xxd hexdump esptool.py esptool idf.py platformio openocd gdb mosquitto_sub mosquitto_pub coap-client avahi-browse tshark tcpdump socat nc btmon bluetoothctl btmgmt gatttool hcitool chip-tool ot-ctl otbr-agent zigpy bellows zigator killerbee zbstumbler rtl_test rtl_sdr hackrf_info hackrf_transfer ubertooth-util ubertooth-rx inspectrum picocom minicom tio usb-devices stty screen candump cansend cangen isotpsend isotprecv pyocd JLinkExe st-flash st-info avrdude dfu-util flashrom; do
     if command -v "$t" >/dev/null 2>&1; then echo "$t: yes"; else echo "$t: no"; fi
   done
 } >"$OUT" 2>"$ERR"
@@ -284,7 +288,7 @@ add_dns_lookup() {
   if python3 -c 'import socket; socket.getaddrinfo("example.com", 443)' >/dev/null 2>&1; then v=true; fi
   if [ -z "$TOOLS" ]; then TOOLS="\"dns_lookup\":$v"; else TOOLS="$TOOLS,\"dns_lookup\":$v"; fi
 }
-for t in python3 python pip bash sh grep sed awk tail sort jq ping curl wget nslookup dig getent host dns_lookup nmap arp-scan git ssh scp sqlite3 termux-job-scheduler at crond gcc clang make cargo go termux-battery-status termux-info termux-clipboard-get less aircrack-ng airmon-ng airodump-ng aireplay-ng binwalk unblob file strings xxd hexdump esptool.py esptool idf.py platformio openocd gdb mosquitto_sub mosquitto_pub coap-client avahi-browse tshark tcpdump socat nc btmon bluetoothctl btmgmt gatttool hcitool chip-tool ot-ctl otbr-agent zigpy bellows zigator killerbee zbstumbler rtl_test rtl_sdr hackrf_info hackrf_transfer ubertooth-util ubertooth-rx inspectrum picocom minicom tio usb-devices stty screen candump cansend cangen isotpsend isotprecv pyocd JLinkExe st-flash st-info avrdude dfu-util flashrom; do
+for t in python3 python pip bash sh grep sed awk tail sort jq ping curl wget nslookup dig getent host dns_lookup nmap arp-scan whois traceroute openssl nc git ssh scp sqlite3 termux-job-scheduler at crond gcc clang make cargo go termux-battery-status termux-info termux-clipboard-get less aircrack-ng airmon-ng airodump-ng aireplay-ng binwalk unblob file strings xxd hexdump esptool.py esptool idf.py platformio openocd gdb mosquitto_sub mosquitto_pub coap-client avahi-browse tshark tcpdump socat nc btmon bluetoothctl btmgmt gatttool hcitool chip-tool ot-ctl otbr-agent zigpy bellows zigator killerbee zbstumbler rtl_test rtl_sdr hackrf_info hackrf_transfer ubertooth-util ubertooth-rx inspectrum picocom minicom tio usb-devices stty screen candump cansend cangen isotpsend isotprecv pyocd JLinkExe st-flash st-info avrdude dfu-util flashrom; do
   add_tool "$t"
 done
 add_dns_lookup
