@@ -75,7 +75,7 @@ object UnleashedCapabilityCatalog {
         ),
         UnleashedCapabilityMapping(
             "ibutton-onewire", "iButton and 1-Wire",
-            listOf("applications/main/ibutton", "lib/one_wire"),
+            listOf("applications/main/ibutton", "applications/main/onewire", "lib/ibutton"),
             "io.one_wire", UnleashedIntegrationMode.EXTERNAL_ADAPTER_BACKEND,
             setOf("Dallas 1-Wire ROM identifiers"),
             setOf("1-Wire electrical interface adapter"),
@@ -83,7 +83,7 @@ object UnleashedCapabilityCatalog {
         ),
         UnleashedCapabilityMapping(
             "ble", "Bluetooth LE and HID",
-            listOf("applications/main/bt", "applications/main/bad_usb/helpers/ble_hid_ext_profile.c"),
+            listOf("applications/services/bt", "applications/system/hid_app", "applications/main/bad_usb/helpers/ble_hid_ext_profile.c"),
             "radio.ble", UnleashedIntegrationMode.ANDROID_NATIVE,
             setOf("GAP", "GATT", "ATT", "HID over GATT"),
             setOf("Android Bluetooth permissions and compatible peripheral"),
