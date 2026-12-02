@@ -58,6 +58,14 @@ class FlipperCredentialFileParserTest {
         assertTrue(FlipperCredentialFileParser.parse(lf + "\nData: 00") is FlipperCredentialImportResult.Invalid)
     }
 
+    @Test fun builtInRegistryRoutesFlipperCredentialFiles() {
+        val registry = BuiltInProtocolParsers.createRegistry()
+        val parsed = registry.parseBest(setOf("flipper-ibutton-file"), ibutton.toByteArray())
+        assertNotNull(parsed)
+        assertEquals("DS1992", parsed!!.fields.first { it.key == "protocol" }.value)
+        assertNull(registry.parseBest(setOf("unrelated-file"), ibutton.toByteArray()))
+    }
+
     @Test fun registryAdapterReturnsOnlyStructuralMetadata() {
         val parser = FlipperCredentialFileProtocolParser()
         assertEquals(95, parser.matchScore(setOf("flipper-ibutton-file")))
