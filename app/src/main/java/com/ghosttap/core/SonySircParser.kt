@@ -21,7 +21,7 @@ data class SonySircDecode(
 fun decodeSonySirc(capture: RawSignalCapture): SonySircDecode? {
     if (capture.signalKind != RawSignalCapture.SignalKind.INFRARED) return null
     val p = capture.durationsMicros()
-    if (p.size < 27) return null
+    if (p.size < 26) return null
 
     fun near(value: Long, target: Long, tolerance: Double = 0.28): Boolean =
         value in (target * (1.0 - tolerance)).toLong()..(target * (1.0 + tolerance)).toLong()
