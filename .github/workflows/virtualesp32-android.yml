@@ -33,6 +33,13 @@ jobs:
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
 
+      - name: Run protocol and firmware-image conformance vectors
+        working-directory: virtual-esp32
+        run: |
+          python3 tests/check_project.py
+          python3 tests/proto_vectors.py
+          python3 tests/firmware_image_layout.py
+
       - name: Build VirtualESP32 debug APK
         working-directory: virtual-esp32
         run: |
