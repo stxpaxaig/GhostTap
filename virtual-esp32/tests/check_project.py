@@ -43,7 +43,11 @@ assert 'qemu_init' in driver and 'qemu_main_loop' in driver and 'qemu_cleanup' i
 assert 'qemu_system_reset_request' in driver and 'qemu_system_shutdown_request' in driver
 assert '"esp32"' in driver and 'tcp:127.0.0.1' in driver and 'if=mtd,format=raw' in driver
 assert 'esp32_qemu_android' in cmake and 'QEMU_CORE_AVAILABLE' in cmake
-assert 'externalNativeBuild' in gradle and 'src/main/cpp/CMakeLists.txt' in gradle
+assert 'qemuNativeUrl = "https://github.com/stxpaxaig/GhostTap/releases/download/ghosttap-v2-191/libesp32_qemu_android.so"' in gradle
+assert '6a1fde2ceea5d9c7c9802fea161824b40dbfb392266aae2a72d2708833694894' in gradle
+assert 'prepareVirtualEsp32RuntimeAssets' in gradle and 'jniLibs.srcDir' in gradle
+assert 'firmwareSha256 = "7adfc0b15179a8d242ac856bce15516472f046df67c61c836a70bdb3311abaec"' in gradle
+assert 'actualFirmwareSha256' in gradle and 'SHA-256 mismatch' in gradle
 assert "abiFilters 'arm64-v8a'" in gradle
 assert 'if(!ClassicEsp32QemuBackend.available())' in emu_runtime
 assert 'new ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))' in uart_bridge
