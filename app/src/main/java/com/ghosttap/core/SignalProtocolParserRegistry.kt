@@ -94,6 +94,29 @@ class NecInfraredSignalParser : SignalProtocolParser {
     }
 }
 
+class Samsung32SignalParser : SignalProtocolParser {
+    override val id = "infrared.samsung32"
+    override val protocolId = "Samsung32"
+
+    override fun matchScore(capture: RawSignalCapture): Int =
+        if (capture.signalKind == RawSignalCapture.SignalKind.INFRARED) 58 else 0
+
+    override fun verify(capture: RawSignalCapture): ParserVerification {
+        val decoded = decodeSamsung32(capture)
+        return ParserVerification(decoded != null, decoded?.confidence ?: 0.0f,
+            decoded?.explanation ?: "Timing does not validate as a Samsung32 frame.")
+    }
+
+    override fun parse(capture: RawSignalCapture): SignalProtocolParseResult? {
+        val d = decodeSamsung32(capture) ?: return null
+        return SignalProtocolParseResult(
+            id, protocolId, d.confidence,
+            listOf(SignalParsedField("address", d.addressHex), SignalParsedField("command", d.commandHex)),
+            listOf("Passive timing decode only; no device identity or action success is inferred.")
+        )
+    }
+}
+
 class SonySircSignalParser : SignalProtocolParser {
     override val id = "infrared.sony-sirc"
     override val protocolId = "Sony SIRC"
@@ -130,5 +153,5 @@ class SonySircSignalParser : SignalProtocolParser {
 
 object BuiltInSignalParsers {
     fun createRegistry(): SignalProtocolParserRegistry =
-        SignalProtocolParserRegistry(listOf(NecInfraredSignalParser(), SonySircSignalParser()))
+        SignalProtocolParserRegistry(listOf(NecInfraredSignalParser(), SonySircSignalParser(), Samsung32SignalParser()))
 }
