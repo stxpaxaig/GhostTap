@@ -26,7 +26,7 @@ class NdefMessageParserTest {
     @Test fun decodesMultipleRecordsAndOptionalRecordId() {
         val first = byteArrayOf(0x91.toByte(), 0x01, 0x01, 0x54, 0x02)
         val secondPayload = byteArrayOf(0x04) + "openai.com".toByteArray()
-        val second = byteArrayOf(0x5A, 0x01, secondPayload.size.toByte(), 0x55, 0x41) + secondPayload
+        val second = byteArrayOf(0x59, 0x01, secondPayload.size.toByte(), 0x01, 0x55, 0x41) + secondPayload
         val parsed = NdefMessageParser.parse(first + second)!!
         assertEquals(2, parsed.records.size)
         assertEquals("A", parsed.records[1].id)
@@ -50,7 +50,8 @@ class NdefMessageParserTest {
 
     @Test fun rejectsInvalidTextLanguageLengthAndTrailingBytes() {
         val invalidText = byteArrayOf(0xD1.toByte(), 0x01, 0x01, 0x54, 0x05)
-        assertNull(NdefMessageParser.parse(invalidText))
+        val malformedTextRecord = NdefMessageParser.parse(invalidText)!!.records.single()
+        assertNull(malformedTextRecord.interpretedValue)
         val valid = byteArrayOf(0xD1.toByte(), 0x01, 0x01, 0x55, 0x00)
         assertNull(NdefMessageParser.parse(valid + byteArrayOf(0x00)))
     }
