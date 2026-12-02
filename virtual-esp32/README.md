@@ -1,6 +1,6 @@
 # Virtual ESP32 for Android
 
-A standalone native Android app that hosts an ESP32-compatible virtual device runtime. It does not execute ESP32 machine code and is independent of Levoit and GHOST TAP. No third-party Android app dependencies are used. The supplied Espressif source archive and its Apache 2.0 license are included under `protocol/espressif-2.2.3/` as protocol references.
+A standalone native Android app that hosts an ESP32-compatible virtual device runtime. It includes an Android BLE peripheral implementing a subset of Espressif's provisioning protocol, plus a Classic ESP32 Xtensa guest backend using Espressif QEMU. The guest backend is packaged from a pinned ARM64 native library and runs a bundled MicroPython firmware image. It remains independent of Levoit and the Ghost Tap main APK. No third-party Android app dependencies are used at runtime. The supplied Espressif source archive and its Apache 2.0 license are included under `protocol/espressif-2.2.3/` as protocol references.
 
 ## Espressif reference reverse-map
 
@@ -28,35 +28,56 @@ SoftAP/HTTP Protocomm, Thread provisioning, NFC, GPS, real SPI/I2C, ADC/DAC, ESP
 
 ## Classic ESP32 firmware emulation status
 
-This update adds the Android NDK/JNI/CMake scaffolding for the native backend
-(`app/src/main/cpp/`: `esp32_qemu_jni.c`, `qemu_session.h`,
-`qemu_driver_real.c`, `CMakeLists.txt`, wired into `app/build.gradle` via
-`externalNativeBuild`, arm64-v8a). The JNI driver was written against the
-real Espressif QEMU 9.2 APIs — machine type `esp32`, `qemu_init` /
-`qemu_main_loop` / `qemu_cleanup`, reset/shutdown requests, UART0 as TCP
-client to the Java loopback bridge, merged image as MTD flash with
-read-write persistence, eFuse via `-global` — all verified in
-`espressif/qemu@esp-develop` source (API table in
-`app/src/main/cpp/qemu/android/BUILD.md`). The cross-compile procedure
-(libffi → pcre2 → glib2 → pixman → QEMU `xtensa-softmmu` with the TCI
-interpreter, which sidesteps Android's SELinux JIT denial) is scripted in
-`app/src/main/cpp/qemu/android/build-qemu-android.sh`.
+The current Android app build configuration downloads the real ARM64
+`libesp32_qemu_android.so` from the pinned Ghost Tap release and verifies
+SHA-256 `6a1fde2ceea5d9c7c9802fea161824b40dbfb392266aae2a72d2708833694894`
+before packaging. The library is not produced by the default CMake STUB
+configuration. See `app/src/main/cpp/REBUILD.md` and
+`native-sources/README.md` for the recovered native source, build recipe,
+JNI symbol checks, and reproducibility record.
 
-It does **not** yet include a compiled QEMU core: the Android/Bionic
-cross-compile is the remaining work. Until `libesp32_qemu_android.so` is
-built with `QEMU_CORE_AVAILABLE`, the Run action correctly reports
-unavailable — now with the precise reason via `nativeGetLastError()` instead
-of a generic message. No execution is faked at any layer: `nativeStart`
-returns 0 unless a real QEMU machine thread is running.
+The native backend is Espressif QEMU's classic `esp32` machine
+(`xtensa-softmmu`) with the Xtensa CPU, flash, eFuse, UART0 and selected
+peripherals. Android uses the TCI interpreter rather than the JIT. The
+bundled 4 MiB MicroPython v1.28.0 merged flash image is supplied as the
+default guest firmware. This is actual Xtensa instruction execution when
+the QEMU guest starts; it is not a GPIO-only mock.
 
-Espressif's classic ESP32 QEMU machine is the closest existing match for ESP32-SOLO-1C. Its documented feature matrix includes Xtensa CPU, UART, NOR SPI flash, eFuse, timer groups and selected peripherals, but excludes Wi-Fi, Bluetooth, and general GPIO matrix/IOMUX. Its network option is OpenCores Ethernet, not ESP32 Wi-Fi. So any guest BLE/Wi-Fi/GPIO firmware functionality cannot be bridged as though QEMU implemented those peripherals. The Android-hosted GATT provisioning server continues independently. ([Espressif QEMU feature matrix](https://github.com/espressif/esp-toolchain-docs/blob/main/qemu/README.md))
+**Important verification boundary:** repository build configuration and
+native-source records establish that a real QEMU library was built and
+pinned for packaging. They do not, by themselves, prove that the current
+APK successfully boots the bundled image on a particular phone. Confirm
+native library load, QEMU session state, guest boot output over UART, and
+MicroPython REPL execution on-device before calling the complete path
+validated.
 
-The normal boot artifact is a merged flash image with second-stage bootloader at `0x1000`, partition table at `0x8000` (ESP-IDF default), and app image at an app partition offset; QEMU provides the first-stage ROM. Espressif documents 2/4/8/16 MiB flash sizes, an optional 124-byte eFuse backing file for security cases, and an OpenCores Ethernet/user-network option. A standalone app `.bin` does not meet this layout. The importer checks layout markers only; it does not prove checksum/signature/security validity or bootability. ([Espressif classic ESP32 QEMU guide](https://github.com/espressif/esp-toolchain-docs/blob/main/qemu/esp32/README.md))
+The classic QEMU machine does not model ESP32 Wi-Fi or Bluetooth, and its
+stock GPIO matrix/IOMUX coverage is limited. The Android BLE provisioning
+peripheral is a separate host-side implementation; it is not driven by
+guest ESP-IDF BLE code. See `EMULATOR_PORT.md` for the bridge boundaries.
 
-Android hosting is technically possible through a native QEMU port, but Espressif does not document Android as a supported host. The Android NDK/Bionic port, QEMU dependencies, event-loop integration, JNI threading, native packaging, GPL compliance and on-device validation remain unbuilt. Linux QEMU binaries cannot be placed into an APK and run as Android apps. Full bridge boundaries are in [EMULATOR_PORT.md](EMULATOR_PORT.md).
+## Python / MicroPython
 
-`esp-emulator` is a separate candidate, but its supported chip set currently omits the original ESP32, so it does not solve the classic ESP32/SOLO target. It is not integrated here.
+Python is supplied as MicroPython v1.28.0 firmware running inside the
+emulated Classic ESP32 guest. It is not a separate CPython interpreter
+embedded in the Android process. The meaningful conformance test is to
+boot the image under QEMU, exchange bytes through guest UART0, enter a
+small Python expression/script at the MicroPython REPL, and verify the
+exact returned bytes and persistent guest state.
 
+## Three-stack interpretation
+
+These are three distinct layers, not three interchangeable wire protocols:
+
+- **Espressif provisioning:** BLE GATT discovery/endpoints and protobuf
+  messages between a phone provisioning client and the virtual device.
+- **Xtensa:** the ESP32 CPU instruction set and firmware execution inside
+  the QEMU guest.
+- **Python:** MicroPython language/runtime executing as guest firmware on
+  that Xtensa CPU.
+
+A complete end-to-end demonstration connects these layers without
+pretending unsupported guest peripherals exist.
 ## Build
 
 The project has a Gradle wrapper pinned to Gradle 8.9 and Android Gradle Plugin 8.7.3. With JDK 17 and Android SDK platform/build-tools 35 installed, build with `./gradlew :app:assembleDebug`; output is `app/build/outputs/apk/debug/app-debug.apk`. BLE peripheral support depends on the phone/controller and Android permissions. The current environment has no installed Gradle, no `javac`, no Android SDK, no `adb`, and no connected phone. The Gradle wrapper could not download Gradle because outbound socket access is denied, so compile/install and physical-device tests remain unrun. No APK is included because none could be produced honestly.
