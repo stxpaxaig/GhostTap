@@ -47,3 +47,18 @@ The upstream repository is GPL-3.0. No upstream implementation files are copied 
 4. Add adapter contracts for CC1101, IR, LF RFID, 1-Wire, I2C, and SPI.
 5. Bind each workspace to live connection state, capture storage, verified operations, and plain-English command routing.
 6. Run regression tests and build an APK after each coherent integration batch.
+
+## Implemented protocol work in Ghost Tap
+
+The following are now implemented in Ghost Tap source (the CI run for the current main revision is the verification gate):
+
+- **Sony SIRC passive IR decoder:** validates 12-, 15-, and 20-bit timing frames, extracts command/address fields, and is registered in the built-in infrared parser registry.
+- **Princeton Sub-GHz passive decoder:** imports signed Flipper RAW timings, validates the sync mark/space and 24 pulse pairs, extracts the 24-bit value, and is registered in a dedicated extensible Sub-GHz raw parser registry.
+- **NEC passive IR decoder:** existing inverse-byte validation remains registered alongside SIRC.
+- **Lossless source evidence:** decoders consume copies of the timing arrays and do not mutate the original imported capture.
+
+These decoders are software-only protocol analysis. They do not establish a live radio connection or transmit RF/IR. Live acquisition and transmission remain dependent on a compatible, detected adapter and a separately implemented transport workflow.
+
+### Regression and fixture coverage
+
+New tests cover SIRC 12/15/20-bit frames, malformed leader rejection, registry routing, Princeton 24-bit extraction, sync/polarity rejection, incomplete captures, and frequency metadata independence. The Unleashed mapping tests also distinguish portable decoder logic from hardware-dependent acquisition.
