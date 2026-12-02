@@ -1,0 +1,120 @@
+# Ghost Tap — Engineering State / Handoff Checkpoint
+
+Checkpoint date: 2026-12-01 (America/Los_Angeles)
+Canonical repository: https://github.com/stxpaxaig/GhostTap
+Canonical branch: `main`
+Baseline commit inspected before this checkpoint: `5d53804987e663a871445acc3817abc08f5a5810`
+
+This file is the engineering handoff record. Update it whenever implementation, protocol references, verified behavior, or build status changes. Do not infer implementation from a capability catalog or roadmap.
+
+## 1. Current repository and build state
+
+- Repository: `stxpaxaig/GhostTap`, default branch `main`.
+- Latest source commit at checkpoint: `5d53804987e663a871445acc3817abc08f5a5810` — “Register passive Flipper IR file parser”.
+- GitHub Actions run: https://github.com/stxpaxaig/GhostTap/actions/runs/46798329586
+- Run ID: `46798329586`; head SHA: `5d53804987e663a871445acc3817abc08f5a5810`.
+- Verified CI result: **both jobs succeeded**:
+  - Build and package Ghost Tap APK — success.
+  - Compile and run JVM unit tests — success.
+- APK artifact: workflow artifact named `ghosttap-debug`, artifact ID `15565122137`, approximately 52.7 MB, retained until 2027-03-02. Download from the Actions run above.
+- JVM test report artifact: `ghosttap-jvm-test-reports`, artifact ID `15565410960`.
+- This verifies source compilation, APK packaging, and JVM unit tests. It does **not** prove the new parser has been installed on the user's phone or that any external hardware has been tested.
+- Latest source changes are already committed directly to `main`; no uncommitted local working tree is accessible from this GitHub connector, so this checkpoint records the remote state rather than claiming a local workspace was synchronized.
+
+## 2. Product intent and non-regression rules
+
+Ghost Tap is an Android-first device/network investigation and control platform. Its intended workflow is: discover unfamiliar devices/interfaces/signals; identify likely protocols and capabilities; choose a suitable backend/tool; connect; verify and maintain a live session; accept plain-English intent; route the user to the relevant capability workspace; report verified results.
+
+Do not reduce it to a Termux command launcher, a static command list, a scanner-only app, or an AI demo. Preserve existing functions, including EMV/card reading, NFC, BLE, Wi-Fi/network investigation, USB/UART, ESP32/VirtualESP32, firmware workflows, raw capture handling, and Termux-backed operations. AI integration is not a verified product capability and must not be advertised as working without evidence.
+
+User's target UI remains a lab-style command center with functional capability tiles and separate workspaces. A home command should route to the appropriate function page; that page must show actual connection state and relevant next actions. Do not revert to the old Muse-style command-list UI.
+
+Scope rule: passive discovery and observation of nearby networks/devices may identify things not owned by the user. Active testing, credential access, replay, mutation, or control of third-party systems must remain within authorized scope.
+
+## 3. Verified operational facts supplied by user (not independently hardware-tested in this checkpoint)
+
+- Ghost Tap and VirtualESP32 are separate APKs.
+- User previously confirmed bidirectional PING/PONG between Ghost Tap and VirtualESP32 and a GPIO4 switch working in both directions.
+- User reported VirtualESP32 can respond without manually opening its app.
+- User reported Ghost Tap can flash a physical ESP32 board through a phone-connected USB-UART path.
+- Termux 0.118.3 is installed separately. User ran the Ghost Tap Tasker scripts/commands and confirmed all three checks passed and Termux responded. The Ghost Tap app is intended to use Termux as a backend without presenting a separate Termux screen.
+- These are user-reported operational facts; distinguish them from CI-only evidence.
+
+## 4. Current source implementation verified in repository
+
+The following protocol/file-analysis work exists in source and is covered by JVM tests as applicable:
+
+- Unleashed capability catalog: `UnleashedCapabilityCatalog.kt` and tests; maps major Flipper/Unleashed subsystem families. A catalog entry is not proof of hardware support.
+- Passive IR decoders: NEC, Sony SIRC (12/15/20-bit), Samsung32; registered in the built-in IR parser registry.
+- Passive Sub-GHz decoder: Princeton raw timing decoder with sync/pulse validation and a dedicated parser registry.
+- Flipper credential-file importer: `FlipperCredentialFileParser.kt` handles read-only LF RFID `.rfid` and iButton `.ibtn` file structures, including documented protocol identifiers and validation. It does not acquire, write, emulate, or replay credentials.
+- NFC NDEF parser: bounded passive NDEF record parser with URI/Text decoding, record validation, multi-record handling, raw-byte retention.
+- NFC Type 2 TLV parser: parses supplied Type 2 memory images, extracts NDEF TLV and passes payload to NDEF parser. This is not a live NFC reader/acquisition implementation.
+- Latest addition: `FlipperInfraredFileParser.kt` imports Flipper `.ir` text files, parsed protocol entries and raw timing captures, and routes through the built-in parser registry. Current imported protocol names include NEC, NECext, NEC42, Samsung32, RC5, RC5X, RC6, SIRC, Kaseikyo, RCA, and Pioneer.
+- Raw capture evidence is retained; parsers are passive analysis. No live radio/IR acquisition or transmission is implied by these decoders/importers.
+
+Key latest commits:
+- `5a92d5dcb18dcf5f7afe60e73398bd0f041ec0e9` — Flipper IR file importer.
+- `79d2d50785a57a19c4bc47f0ec6edef603a169c8` — Flipper IR importer tests.
+- `5d53804987e663a871445acc3817abc08f5a5810` — register importer.
+- NFC Type 2/NDEF chain: `24414ffb7c5194bf69e36e96e02fdddd034edd69`, `de83765330e2a4985eed66377610721958555c65`, `be5e4605f0e6384029da0099158f46d8b97fa743`, `cb6d9ee1c6ca3e7f2a9a51f8d0265302b1f7183b`, `e8879126f0b14aed5c15f522950ed64787f8d71c`.
+
+## 5. Engineering references and repositories
+
+### Primary protocol/capability reference
+- DarkFlippers Unleashed firmware: https://github.com/DarkFlippers/unleashed-firmware
+- Branch inspected: `dev`
+- Pinned reference commit recorded in `UNLEASHED-INTEGRATION.md`: `789ec24e18b20f4bba9fd0873ce5f668b832bcb0`
+- Upstream license: GPL-3.0. Preserve attribution and notices for any derived/copied code; check distribution compliance before importing upstream implementation files.
+- Upstream developer wiki: https://wiki.unleashedflip.com/dev/
+- Local integration map: `UNLEASHED-INTEGRATION.md`.
+- Use Unleashed as an ongoing reference across NFC, LF RFID, Sub-GHz/CC1101, IR, iButton/1-Wire, BLE, GPIO/UART, USB HID, I2C/SPI, plugins, capture formats, and hardware workflows. It is not a single one-time lookup and not an Android hardware substitute.
+
+### Other repositories reviewed as references (not evidence of integration)
+- FlipperZeroEmu: https://github.com/KaraZajac/FlipperZeroEmu — reviewed as a related emulator project; not to be treated as Ghost Tap's hardware backend.
+- termuxflipper: https://github.com/Bless419/termuxflipper — reviewed as a Termux/Flipper-related reference; no claim that its code is integrated.
+- Termux-IRBlaster: https://github.com/7wp81x/Termux-IRBlaster — reviewed as an IR/Termux reference; no claim of integration.
+- AndroidForge: https://github.com/stxpax/AndroidForge — user's build/source trail for generating installable Ghost Tap APK artifacts. Do not confuse it with the canonical Ghost Tap source repository.
+- Ghost Tap canonical source remains https://github.com/stxpaxaig/GhostTap.
+
+### Levoit purifier / ESP32 research references
+- Device model: Levoit LAP-C201S-MUSW (user refers to it as the 201S purifier); board has ESP32 directly on it.
+- Previously reviewed: https://github.com/esphome-levoit/esphome-levoit-air-purifier (Levoit ESPHome integration reference), https://github.com/vigue/me (conversion/reference work), https://github.com/mediarath/Levoit-Air-Purifier (local-control reference), and https://github.com/rospogrigio/Levoit-ESPHome (ESPHome project reference). Verify exact current repository URLs/availability before relying on them; repository references are research leads, not proof of stock OTA protocol.
+- User previously used the VSync app to pair/control the purifier over its existing wireless connection and observed it online. Do not assume the app name, transport, or protocol until confirmed on-device.
+- The original blocker was lack of a verified stock firmware image and/or documented stock firmware flashing/update protocol for this exact board/revision.
+
+## 6. Levoit OTA/update-capture experiment — proposed, not yet performed
+
+Hypothesis: the purifier's normal stock-app update flow may reveal useful update metadata and possibly the firmware transfer path. Ghost Tap can observe the phone's own network traffic and local discovery/connection events only to the extent Android permissions, routing, encryption, and network topology permit.
+
+Important limits:
+- If the phone app and purifier communicate over TLS/HTTPS, packet capture normally reveals endpoints, timing, sizes, and protocol metadata, not plaintext firmware or application messages.
+- If the app transfers firmware locally over an unencrypted local protocol, a capture may reveal the request/response framing and perhaps the image bytes.
+- If the purifier downloads firmware directly from a cloud server, the phone may only trigger or authorize the update; the actual firmware transfer may occur purifier-to-cloud and may not traverse the phone at all.
+- A normal Android app cannot automatically sniff all Wi-Fi traffic merely by being open. A VPN-based capture sees traffic routed through the phone's VPN; it does not see independent purifier-to-router traffic. Monitor mode requires compatible Wi-Fi hardware/driver support and is not provided by ordinary Android Wi-Fi.
+- Aircrack-ng is not a universal solution for this. It can assist with supported 802.11 capture/analysis when compatible hardware and authorized scope exist; it does not decrypt modern TLS or magically reveal firmware.
+- Do not press Update until the exact purifier/app identity, firmware version, update source, and safe rollback/recovery situation are understood. An interrupted or failed update can brick the board.
+
+Suggested evidence-first procedure when ready:
+1. Record board markings/revision, purifier model, app exact name/version, current firmware version, and whether the purifier is connected to the same Wi-Fi network as the phone.
+2. Capture a baseline with the purifier idle, then while opening the app and checking device status.
+3. Identify whether the app talks to the purifier over BLE, local Wi-Fi, cloud, or a combination. Use Android app logs/connection metadata and router-side capture if available.
+4. Inspect the app's update screen and record update metadata without initiating the update.
+5. Only if the update source and recovery path are understood, initiate a controlled update while recording traffic at the correct observation point (phone, router/AP, or local interface).
+6. Determine whether the image is transferred to the phone, directly to the purifier, or from cloud to purifier; determine encryption/signature/container format.
+7. Preserve any legitimately obtained firmware image unchanged and hash it. Analyze image headers, partition layout, ESP32 image format, version/build metadata, and signature/secure-boot constraints before attempting any flash.
+8. Do not flash until the exact board target, flash layout, bootloader/partition requirements, and recovery method are established.
+
+Potential outcome: this may provide a stock firmware image or enough update protocol detail to implement a compatible update/flash path. It is not guaranteed. A captured OTA exchange may only provide encrypted transport metadata.
+
+## 7. Physical hardware truth
+
+Ghost Tap software can be designed and implemented here, but physical hardware cannot be manufactured, soldered, wired, or bench-tested by the assistant. Hardware must be acquired and assembled by a person/manufacturer, then physically validated. VirtualESP32 can test software messaging/logic but cannot reproduce physical RF/electrical behavior or substitute for real hardware.
+
+## 8. Next engineering work (do not silently change priority)
+
+1. Continue Unleashed-informed protocol/file importers and parser tests while preserving provenance and license compliance.
+2. Inspect existing transport/backend code before adding another bridge; avoid duplicate architecture.
+3. Keep a strict implementation state per feature: planned, source-implemented, fixture-tested, adapter-connected, hardware-tested.
+4. For the Levoit experiment, first identify the exact VSync app and board revision and map the OTA topology. Do not assume a packet capture from the phone will include the purifier's firmware download.
+5. Preserve the user's existing working functions; no removal or replacement without explicit instruction.
