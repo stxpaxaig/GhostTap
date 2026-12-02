@@ -88,7 +88,8 @@ complete and functional.
 
 The earlier 2026-10-09 entry above records the first build attempt and its
 then-current link failure. The later recovered source/build record is in
-`../native-sources/README.md` and `../app/src/main/cpp/REBUILD.md`:
+`virtual-esp32/native-sources/README.md` and
+`virtual-esp32/app/src/main/cpp/REBUILD.md`:
 
 - The Espressif QEMU fork's top-level Meson build was updated to compile the
   JNI driver inline with the configured `xtensa-softmmu` objects.
