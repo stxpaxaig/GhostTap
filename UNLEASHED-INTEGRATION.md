@@ -43,7 +43,7 @@ The upstream repository is GPL-3.0. No upstream implementation files are copied 
 
 1. Expand the protocol parser catalog, starting with IR families and Sub-GHz passive decoders.
 2. Expand NFC format/protocol coverage while retaining Ghost Tap's EMV path.
-3. Add LF RFID and iButton file/format parsers before hardware-dependent acquisition.
+3. Expand LF RFID and iButton parsing with protocol-specific validation and fixture coverage before hardware-dependent acquisition.
 4. Add adapter contracts for CC1101, IR, LF RFID, 1-Wire, I2C, and SPI.
 5. Bind each workspace to live connection state, capture storage, verified operations, and plain-English command routing.
 6. Run regression tests and build an APK after each coherent integration batch.
@@ -63,3 +63,15 @@ These decoders are software-only protocol analysis. They do not establish a live
 ### Regression and fixture coverage
 
 New tests cover SIRC 12/15/20-bit frames, malformed leader rejection, registry routing, Princeton 24-bit extraction, sync/polarity rejection, incomplete captures, and frequency metadata independence. The Unleashed mapping tests also distinguish portable decoder logic from hardware-dependent acquisition.
+
+
+### LF RFID and iButton file-format integration
+
+Ghost Tap now includes a read-only Flipper credential-file importer based on the pinned Unleashed file-format documentation:
+
+- **LF RFID .rfid:** validates the Flipper file header/version, recognizes documented protocol identifiers including EM4100, H10301, Indala26, HIDProx and FDX-B, and validates hexadecimal data structure and size.
+- **iButton .ibtn:** recognizes current version-2 protocol-specific files (DS1990, DS1992, DS1996, DS1971, DS1420, DSGeneric, Cyfral and Metakom) and legacy version-1 files. Dallas ROM fields are checked for the documented eight-byte size; optional SRAM/EEPROM fields are bounded and validated.
+- **Protocol registry integration:** FlipperCredentialFileProtocolParser is available through BuiltInProtocolParsers.createRegistry(), so file evidence can be routed through the shared protocol parser contract.
+- **Credential handling:** generic investigation results contain protocol and structural metadata only. Raw credential values are deliberately withheld from generic logs and summaries. This importer validates file structure; it does not write, emulate, or replay credentials.
+
+Tests cover LF RFID and iButton formats, current and legacy versions, malformed hex, unsupported protocols, duplicate fields, invalid Dallas ROM lengths, and built-in registry routing. This is file-import/format support only; it does not mean a physical LF RFID or 1-Wire reader is connected.
