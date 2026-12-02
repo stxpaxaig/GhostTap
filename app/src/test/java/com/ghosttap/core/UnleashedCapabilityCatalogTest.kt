@@ -32,9 +32,10 @@ class UnleashedCapabilityCatalogTest {
             UnleashedCapabilityCatalog.find("lf-rfid")?.integrationMode
         )
         assertEquals(
-            UnleashedIntegrationMode.EXTERNAL_ADAPTER_BACKEND,
+            UnleashedIntegrationMode.PORTABLE_PROTOCOL_LOGIC,
             UnleashedCapabilityCatalog.find("sub-ghz")?.integrationMode
         )
+        assertTrue(UnleashedCapabilityCatalog.find("sub-ghz")!!.hardwareRequirements.any { it.contains("CC1101") })
         assertEquals(
             UnleashedIntegrationMode.ANDROID_NATIVE,
             UnleashedCapabilityCatalog.find("ble")?.integrationMode
