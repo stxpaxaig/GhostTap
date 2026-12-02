@@ -84,6 +84,29 @@ complete and functional.
 - [ ] Link check: `libesp32_qemu_android.so` with the real core.
 - [ ] On-device boot test (requires APK + merged flash image + phone).
 
+## 2026-11-07 — recovered JNI shared-library build (completed later)
+
+The earlier 2026-10-09 entry above records the first build attempt and its
+then-current link failure. The later recovered source/build record is in
+`../native-sources/README.md` and `../app/src/main/cpp/REBUILD.md`:
+
+- The Espressif QEMU fork's top-level Meson build was updated to compile the
+  JNI driver inline with the configured `xtensa-softmmu` objects.
+- The recovered JNI source, driver and RSA stub were synchronized; the
+  captured QEMU fork diff was applied to a clean base and rebuilt.
+- `libesp32_qemu_android.so` was produced for ARM64 Android, 81,361,464
+  bytes, SHA-256
+  `6a1fde2ceea5d9c7c9802fea161824b40dbfb392266aae2a72d2708833694894`.
+- All seven JNI exports were verified. A reproduction with the documented
+  source-path remapping produced a byte-identical library.
+- The VirtualESP32 Gradle build pins this release binary and verifies its
+  hash before packaging.
+
+**Remaining boundary:** this build record proves the native library was
+built and packaged by the configured workflow. It does not prove a guest
+booted on the user's phone. Native load, QEMU RUNNING state, UART boot output,
+and MicroPython execution remain on-device acceptance tests.
+
 ## Design decisions that constrain the port (not blockers, just facts)
 
 1. TCI instead of TCG JIT: Android's SELinux `neverallow appdomain
