@@ -76,6 +76,22 @@ class RawProtocolCaptureTest {
     }
 
     @Test
+    fun builtInAnalysisRoutesFlipperRfidFileAndRetainsExactSourceBytes() {
+        val file = """
+            Filetype: Flipper RFID key
+            Version: 1
+            Key type: EM4100
+            Data: 01 23 45 67 89
+        """.trimIndent()
+        val capture = RawProtocolCapture(file.toByteArray(), source = "imported .rfid")
+        val result = analyzeProtocolCapture(setOf("flipper-rfid-file"), capture)
+        assertTrue(result.capture === capture)
+        assertEquals("flipper.credential-file", result.parsed?.parserId)
+        assertEquals("EM4100", result.parsed?.fields?.firstOrNull { it.key == "protocol" }?.value)
+        assertEquals(file, String(result.capture.bytes()))
+    }
+
+    @Test
     fun analysisKeepsRawCaptureBesideSuccessfulDecode() {
         val parser = object : ProtocolParser {
             override val id = "test-parser"
