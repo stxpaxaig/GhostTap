@@ -103,6 +103,18 @@ class RawProtocolCaptureTest {
     }
 
     @Test
+    fun builtInAnalysisRoutesType2MemoryThroughTlvAndNdefDecoders() {
+        val ndef = byteArrayOf(0xD1.toByte(), 0x01, 0x0C, 0x55, 0x04) + "example.com".toByteArray()
+        val memory = byteArrayOf(0x03, ndef.size.toByte()) + ndef + byteArrayOf(0xFE.toByte())
+        val capture = RawProtocolCapture(memory, source = "NFC Type 2 memory image")
+        val result = analyzeProtocolCapture(setOf("nfc-type2-memory"), capture)
+        assertTrue(result.capture === capture)
+        assertEquals("nfc.type2-tlv", result.parsed?.parserId)
+        assertEquals("https://example.com", result.parsed?.fields?.firstOrNull { it.key == "ndef.record.1.value" }?.value)
+        assertEquals(memory.toList(), result.capture.bytes().toList())
+    }
+
+    @Test
     fun analysisKeepsRawCaptureBesideSuccessfulDecode() {
         val parser = object : ProtocolParser {
             override val id = "test-parser"
