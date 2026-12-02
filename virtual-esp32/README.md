@@ -92,20 +92,21 @@ The project has a Gradle wrapper pinned to Gradle 8.9 and Android Gradle Plugin 
 | Protocol message wire vectors | PASS | `python3 tests/proto_vectors.py` checks copied schema field numbers and deterministic Security 0/config message bytes |
 | App project static checks | PASS | `python3 tests/check_project.py` |
 | Synthetic merged-image layout vector | PASS | `python3 tests/firmware_image_layout.py` validates expected ESP-IDF bootloader/table/app offsets and `AA 50` partition magic; this tests the format assumption, not Java execution |
-| Image importer / loopback UART / JNI boundary | PASS (source checks only) | `FirmwareImageManager`, `EmulatorUartBridge`, `ClassicEsp32QemuBackend`; QEMU core is absent |
+| Image importer / loopback UART / JNI boundary | PASS (source checks); native library pinned for packaging | `FirmwareImageManager`, `EmulatorUartBridge`, `ClassicEsp32QemuBackend`; see `app/build.gradle` and `native-sources/README.md` |
 | Android compile / APK | NOT RUN | No installed Gradle, `javac`, or Android SDK; wrapper download blocked by outbound socket restriction |
 | Second Android phone discovery, connect and exchange | NOT RUN | Requires APK install and phone BLE peripheral hardware; neither available |
 | Espressif app Security 0 session | NOT RUN | Device-side handlers exist in source, but runtime build/device test unavailable |
 | Provisioning config/reconnect persistence | NOT RUN | Code stores config; live client/storage test requires Android build/device |
 | Security 1/2, SoftAP, Thread | FAIL / unsupported | Not advertised; no corresponding server implementation |
 | Physical GPIO / guest GPIO matrix, Wi-Fi, BLE from firmware | FAIL / unsupported | Android has no general electrical GPIO; classic Espressif QEMU matrix omits GPIO matrix, Wi-Fi and Bluetooth |
-| Arbitrary ESP32 firmware execution | FAIL / not implemented | No QEMU native core, CPU execution, or boot has been tested; image import is not execution |
+| Arbitrary ESP32 firmware execution | IMPLEMENTED BACKEND; phone boot not yet verified here | Real QEMU ARM64 library is pinned for packaging; require on-device session, UART boot, and REPL evidence |
 
 ## What works now
 
 - Existing Android-hosted BLE GATT provisioning runtime and Security 0 handlers remain in the project.
 - Android app-private virtual state, NVS, GPIO values, UART terminal, timer/event logs, and JSON import/export remain separate from ESP hardware.
 - A merged flash image can be imported and screened for a supported flash size, bootloader image header, default partition table, and app image header.
-- UART bridge sockets and terminal-to-guest transmit plumbing are implemented, but dormant without the missing QEMU core.
+- UART bridge sockets and terminal-to-guest transmit plumbing are implemented; the pinned native QEMU library is included by the Gradle asset-preparation task.
 - The project has an explicit `ClassicEsp32QemuBackend` JNI boundary and refuses to report a firmware guest running until a native QEMU machine starts successfully.
+- The build downloads the ARM64 QEMU library from a pinned release and verifies its SHA-256 before packaging; the bundled MicroPython image is also checked for its merged 4 MiB flash layout.
 - No APK was built and no live Android device/client tests ran in this environment.
