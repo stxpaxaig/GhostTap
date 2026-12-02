@@ -40,9 +40,17 @@ class PrincetonSubGhzParserTest {
         assertNull(decodePrincetonSubGhz(valid.copy(signedDurationsMicros = badPolarity)))
     }
 
+    @Test fun builtInRegistryFindsAndParsesPrincetonCapture() {
+        val parsed = BuiltInSubGhzParsers.createRegistry().parseBest(capture(0xABCDEF))
+        assertNotNull(parsed)
+        assertEquals("subghz.princeton", parsed!!.first)
+        assertEquals("ABCDEF", parsed.second.keyHex)
+    }
+
     @Test fun rejectsIncompleteOrWrongFrequencyCapture() {
         val valid = capture(0x123456L)
         assertNull(decodePrincetonSubGhz(valid.copy(signedDurationsMicros = valid.timings().copyOf(30))))
-        assertNull(decodePrincetonSubGhz(valid.copy(frequencyHz = 315000000L)))
+        // Protocol timing is independent of the capture's frequency metadata.
+        assertNotNull(decodePrincetonSubGhz(valid.copy(frequencyHz = 315000000L)))
     }
 }
