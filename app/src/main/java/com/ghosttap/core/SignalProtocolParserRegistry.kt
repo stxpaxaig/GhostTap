@@ -94,7 +94,41 @@ class NecInfraredSignalParser : SignalProtocolParser {
     }
 }
 
+class SonySircSignalParser : SignalProtocolParser {
+    override val id = "infrared.sony-sirc"
+    override val protocolId = "Sony SIRC"
+
+    override fun matchScore(capture: RawSignalCapture): Int =
+        if (capture.signalKind == RawSignalCapture.SignalKind.INFRARED) 55 else 0
+
+    override fun verify(capture: RawSignalCapture): ParserVerification {
+        val decoded = decodeSonySirc(capture)
+        return ParserVerification(
+            accepted = decoded != null,
+            confidence = decoded?.confidence ?: 0.0f,
+            reason = decoded?.explanation ?: "Timing does not validate as a Sony SIRC frame."
+        )
+    }
+
+    override fun parse(capture: RawSignalCapture): SignalProtocolParseResult? {
+        val decoded = decodeSonySirc(capture) ?: return null
+        val fields = mutableListOf(
+            SignalParsedField("bit_count", decoded.bitCount.toString()),
+            SignalParsedField("command", decoded.commandHex),
+            SignalParsedField("address", decoded.addressHex)
+        )
+        decoded.extendedAddressHex?.let { fields += SignalParsedField("extended_address", it) }
+        return SignalProtocolParseResult(
+            parserId = id,
+            protocolId = protocolId,
+            confidence = decoded.confidence,
+            fields = fields,
+            warnings = listOf("Passive timing decode only; no device identity or action success is inferred.")
+        )
+    }
+}
+
 object BuiltInSignalParsers {
     fun createRegistry(): SignalProtocolParserRegistry =
-        SignalProtocolParserRegistry(listOf(NecInfraredSignalParser()))
+        SignalProtocolParserRegistry(listOf(NecInfraredSignalParser(), SonySircSignalParser()))
 }
