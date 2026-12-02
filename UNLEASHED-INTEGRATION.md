@@ -75,3 +75,16 @@ Ghost Tap now includes a read-only Flipper credential-file importer based on the
 - **Credential handling:** generic investigation results contain protocol and structural metadata only. Raw credential values are deliberately withheld from generic logs and summaries. This importer validates file structure; it does not write, emulate, or replay credentials.
 
 Tests cover LF RFID and iButton formats, current and legacy versions, malformed hex, unsupported protocols, duplicate fields, invalid Dallas ROM lengths, and built-in registry routing. This is file-import/format support only; it does not mean a physical LF RFID or 1-Wire reader is connected.
+
+
+### NFC NDEF message parsing
+
+Ghost Tap now includes a bounded, passive NFC Data Exchange Format (NDEF) decoder and registers it in the built-in protocol parser set.
+
+- Validates NDEF message boundaries (MB/ME), record framing, short and long payload-length encodings, optional record IDs, TNF constraints, and truncation/size limits.
+- Supports multiple records in one message and rejects unsupported chunked records rather than misinterpreting them.
+- Interprets well-known URI records, including URI prefix compression, and well-known Text records with language metadata and UTF-8/UTF-16 payload decoding.
+- Reports record type, TNF, optional ID, payload length, and recognized text/URI values while retaining the original raw capture unchanged.
+- Binary payloads are summarized by length rather than dumped into generic investigation output.
+
+Tests cover URI and Text records, prefix compression, multiple records, optional IDs, long payload lengths, malformed/truncated messages, unsupported chunking, registry routing, and end-to-end raw-capture preservation. This is passive parsing of supplied NDEF bytes; it does not claim automatic NFC tag discovery or physical NFC hardware validation.
