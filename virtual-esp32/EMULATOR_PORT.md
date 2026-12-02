@@ -4,23 +4,9 @@
 
 Espressif's fork is the relevant core for the original Xtensa LX6 ESP32 and is a better match for ESP32-SOLO-1C than the newer `esp-emulator` chip set. The fork documents a `qemu-system-xtensa` target and Linux-style host build. It does not document Android as a host target. Android integration is technically plausible, but requires a QEMU Android/Bionic port built with the Android NDK, compatible builds of QEMU dependencies, and a JNI lifecycle/IO layer. A normal Linux QEMU executable cannot simply be copied into an APK. GPL obligations and notices for QEMU plus dependency licenses also need review before distribution.
 
-**Update 2026-10-09:** the NDK/JNI/CMake scaffolding now exists in
-`app/src/main/cpp/` (`esp32_qemu_jni.c`, `qemu_session.h`,
-`qemu_driver_real.c`, `CMakeLists.txt`) and is wired into `app/build.gradle`
-(`externalNativeBuild`, arm64-v8a). The driver was written against the real
-Espressif QEMU 9.2 APIs, verified in `espressif/qemu@esp-develop` source
-(full API table in `app/src/main/cpp/qemu/android/BUILD.md`). The port
-procedure and dependency chain (libffi → pcre2 → glib2 → pixman → QEMU
-`xtensa-softmmu` with `-Dtcg_interpreter=true`) are scripted in
-`app/src/main/cpp/qemu/android/build-qemu-android.sh`.
+**Implementation update:** the real ARM64 Android/Bionic QEMU core has since been built. The current `virtual-esp32/app/build.gradle` downloads the pinned `libesp32_qemu_android.so` from release `ghosttap-v2-191` and verifies SHA-256 `6a1fde2ceea5d9c7c9802fea161824b40dbfb392266aae2a72d2708833694894` before packaging. The JNI source and reproducible native build record are in `native-sources/README.md` and `app/src/main/cpp/REBUILD.md`. The default CMake STUB is not the source of the shipped library.
 
-What is still missing: the actual Android/Bionic cross-compile of the QEMU
-core. Until `libesp32_qemu_android.so` is built with `QEMU_CORE_AVAILABLE`,
-`ClassicEsp32QemuBackend` is a deliberately unavailable JNI boundary; the
-runtime refuses to report a guest as running until `nativeStart` returns a
-non-zero handle, which only the real driver can produce. The stub precisely
-reports what is missing via the new `nativeGetLastError()` instead of
-faking success.
+**Remaining verification:** the native binary's existence and packaging do not prove that a particular APK has loaded it or booted a guest. Confirm on-device native library load, seven JNI symbols, native session state RUNNING, UART0 boot output, and guest firmware behavior. Do not report a guest as running from a UI flag alone.
 
 ## Minimum boot image
 
