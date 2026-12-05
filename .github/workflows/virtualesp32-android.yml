@@ -1,5 +1,9 @@
 name: VirtualESP32 Android build
 
+concurrency:
+  group: virtualesp32-android-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
