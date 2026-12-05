@@ -40,7 +40,7 @@ public final class C6SimulationService extends Service {
             publish("STOPPED", "Simulation stopped");
             stopForeground(true); stopSelf(); return START_NOT_STICKY;
         }
-        startForeground(18, notification("ESP32-C6 simulation ready"));
+        startForeground(18, notification("ESP32-C6 engine initializing / ready"));
         if (ACTION_START.equals(action)) startDemo();
         else if (ACTION_RUN.equals(action)) {
             double seconds = intent.getDoubleExtra("seconds", 10.0);
@@ -54,7 +54,7 @@ public final class C6SimulationService extends Service {
         else if (ACTION_QUERY.equals(action)) {
             boolean hasRuntime;
             synchronized (lock) { hasRuntime = runtime != null; }
-            if (hasRuntime) publishStats("READY");
+            if (hasRuntime) publishStats(worker != null && worker.isAlive() && worker.getName().equals("ghosttap-c6-run") ? "RUNNING" : "READY");
             else if (worker != null && worker.isAlive()) {
                 // A status poll during native boot must not tear down the
                 // foreground service while ROM and firmware are loading.
