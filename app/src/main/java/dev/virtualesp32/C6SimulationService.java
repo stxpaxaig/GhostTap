@@ -55,7 +55,7 @@ public final class C6SimulationService extends Service {
             boolean hasRuntime;
             synchronized (lock) { hasRuntime = runtime != null; }
             if (hasRuntime && worker != null && worker.isAlive()) {
-                publish(worker.getName().equals("ghosttap-c6-run") ? "RUNNING" : "BUSY", "ESP32-C6 operation in progress");
+                publish(worker.getName().equals("ghosttap-c6-run") ? "RUNNING" : "CONFIGURING", "ESP32-C6 operation in progress");
             } else if (hasRuntime) publishStats("READY");
             else if (worker != null && worker.isAlive()) {
                 // A status poll during native boot must not tear down the
@@ -188,7 +188,7 @@ public final class C6SimulationService extends Service {
     }
 
     private void runTo(double targetNs) {
-        if (worker != null && worker.isAlive()) return;
+        if (worker != null && worker.isAlive()) { publish("BUSY", "ESP32-C6 is finishing another operation"); return; }
         worker = new Thread(() -> {
             try {
                 C6SimulationRuntime r;
