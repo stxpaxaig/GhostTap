@@ -121,12 +121,16 @@ public final class C6SimulationService extends Service {
         runWorker("ghosttap-c6-load-image", () -> {
             Uri uri = Uri.parse(uriText);
             byte[] bytes;
-            try (InputStream in = getContentResolver().openInputStream(uri);
-                 ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-                if (in == null) throw new IllegalStateException("Could not open firmware URI");
-                byte[] buffer = new byte[16384]; int n;
-                while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
-                bytes = out.toByteArray();
+            try {
+                try (InputStream in = getContentResolver().openInputStream(uri);
+                     ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                    if (in == null) throw new IllegalStateException("Could not open firmware URI");
+                    byte[] buffer = new byte[16384]; int n;
+                    while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                    bytes = out.toByteArray();
+                }
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException("Could not read C6 firmware image", e);
             }
             int rc = requireRuntime().load(node, kind, bytes);
             if (rc != 0) throw new IllegalStateException("ESP32sim rejected firmware image (code " + rc + ")");
