@@ -97,7 +97,7 @@ class VnicEsp32Bridge(
                 val node = args["node"]?.toIntOrNull()
                 val kind = args["kind"]?.toIntOrNull()
                 val uri = args["uri"]?.takeIf { it.isNotBlank() }
-                if (node == null || kind !in 0..5 || uri == null) {
+                if (node == null || kind == null || kind !in 0..5 || uri == null) {
                     OpResult(false, "Provide node, image kind 0–5, and a readable content URI.")
                 } else {
                     client.loadC6Image(node, kind, Uri.parse(uri))
