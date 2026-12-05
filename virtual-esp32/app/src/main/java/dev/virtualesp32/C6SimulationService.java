@@ -97,23 +97,24 @@ public final class C6SimulationService extends Service {
     private void publishStats(String state) {
         JSONObject j = new JSONObject();
         try {
-            C6SimulationRuntime r;
-            synchronized (lock) { r = runtime; }
-            j.put("state", state);
-            if (r != null) {
-                j.put("simulatedSeconds", r.stat(0, 3) / 1e9);
-                j.put("broadcaster0Tx", r.stat(0, 0));
-                j.put("broadcaster0Rx", r.stat(0, 1));
-                j.put("broadcaster1Tx", r.stat(1, 0));
-                j.put("broadcaster1Rx", r.stat(1, 1));
-                j.put("scannerEdScans", r.stat(2, 7));
-                j.put("scannerPeakDbm", r.stat(2, 8));
-                j.put("packetEdScans", r.stat(2, 9));
-                j.put("packetPeakDbm", r.stat(2, 10));
-                j.put("rfInjections", r.stat(2, 27));
-                j.put("channel26Injections", r.stat(2, 43));
-                j.put("channel26Tx", r.stat(0, 59) + r.stat(1, 59));
-                j.put("overlapTicks", r.stat(2, 64));
+            synchronized (lock) {
+                C6SimulationRuntime r = runtime;
+                j.put("state", state);
+                if (r != null) {
+                    j.put("simulatedSeconds", r.stat(0, 3) / 1e9);
+                    j.put("broadcaster0Tx", r.stat(0, 0));
+                    j.put("broadcaster0Rx", r.stat(0, 1));
+                    j.put("broadcaster1Tx", r.stat(1, 0));
+                    j.put("broadcaster1Rx", r.stat(1, 1));
+                    j.put("scannerEdScans", r.stat(2, 7));
+                    j.put("scannerPeakDbm", r.stat(2, 8));
+                    j.put("packetEdScans", r.stat(2, 9));
+                    j.put("packetPeakDbm", r.stat(2, 10));
+                    j.put("rfInjections", r.stat(2, 27));
+                    j.put("channel26Injections", r.stat(2, 43));
+                    j.put("channel26Tx", r.stat(0, 59) + r.stat(1, 59));
+                    j.put("overlapTicks", r.stat(2, 64));
+                }
             }
         } catch (Exception e) { /* publish best-effort diagnostic snapshot */ }
         Intent event = new Intent(EVENT_STATUS).setPackage("com.ghosttap").putExtra("data", j.toString());
