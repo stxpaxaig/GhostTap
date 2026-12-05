@@ -28,6 +28,8 @@ public final class C6SimulationService extends Service {
     private final Object lock = new Object();
     private C6SimulationRuntime runtime;
     private Thread worker;
+    private Thread idleWorker;
+    private volatile boolean idleEnabled;
     private volatile boolean stopping;
 
     @Override public void onCreate() { super.onCreate(); createChannel(); }
@@ -37,6 +39,8 @@ public final class C6SimulationService extends Service {
         String action = intent == null ? ACTION_START : intent.getAction();
         if (ACTION_STOP.equals(action)) {
             stopping = true;
+            idleEnabled = false;
+            if (idleWorker != null) idleWorker.interrupt();
             synchronized (lock) { if (runtime != null) { runtime.close(); runtime = null; } }
             publish("STOPPED", "Simulation stopped");
             stopForeground(true); stopSelf(); return START_NOT_STICKY;
@@ -81,6 +85,8 @@ public final class C6SimulationService extends Service {
 
     /** Create a clean, general-purpose multi-node C6 network (before adding firmware). */
     private void createNetwork() {
+        idleEnabled = false;
+        if (idleWorker != null) idleWorker.interrupt();
         runWorker("ghosttap-c6-create", () -> {
             synchronized (lock) { if (runtime != null) { runtime.close(); runtime = null; } }
             C6SimulationRuntime created = new C6SimulationRuntime();
@@ -129,7 +135,12 @@ public final class C6SimulationService extends Service {
     }
 
     private void bootNetwork() {
-        runWorker("ghosttap-c6-boot", () -> { requireRuntime().boot(); publishStats("READY"); });
+        runWorker("ghosttap-c6-boot", () -> {
+            requireRuntime().boot();
+            idleEnabled = true;
+            startIdlePump();
+            publishStats("READY");
+        });
     }
 
     private void setGpio(Intent intent) {
@@ -185,6 +196,8 @@ public final class C6SimulationService extends Service {
                     runtime = created;
                     created = null;
                 }
+                idleEnabled = true;
+                startIdlePump();
                 publishStats("READY");
             } catch (Throwable t) {
                 if (created != null) created.close();
@@ -192,6 +205,40 @@ public final class C6SimulationService extends Service {
             }
         }, "ghosttap-c6-setup");
         worker.start();
+    }
+
+    /**
+     * Keep the simulated radio and firmware alive after startup. One hundred
+     * milliseconds of virtual time is advanced per one hundred milliseconds
+     * of wall time; the worker sleeps between slices instead of busy-spinning.
+     * Custom networks pause this pump until their firmware is booted.
+     */
+    private void startIdlePump() {
+        idleEnabled = true;
+        if (idleWorker != null && idleWorker.isAlive()) return;
+        idleWorker = new Thread(() -> {
+            int ticks = 0;
+            while (!stopping && idleEnabled) {
+                try {
+                    synchronized (lock) {
+                        C6SimulationRuntime r = runtime;
+                        if (r != null) {
+                            double now = r.nowNs();
+                            r.runUntil(now + 100_000_000.0);
+                        }
+                    }
+                    if (++ticks % 10 == 0) publishStats("READY");
+                    Thread.sleep(100);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                } catch (Throwable t) {
+                    publish("ERROR", "ESP32-C6 background execution failed: " + t.getMessage());
+                    break;
+                }
+            }
+        }, "ghosttap-c6-idle");
+        idleWorker.start();
     }
 
     private void runTo(double targetNs) {
@@ -263,6 +310,8 @@ public final class C6SimulationService extends Service {
     }
     @Override public void onDestroy() {
         stopping = true;
+        idleEnabled = false;
+        if (idleWorker != null) idleWorker.interrupt();
         synchronized (lock) { if (runtime != null) { runtime.close(); runtime = null; } }
         super.onDestroy();
     }
