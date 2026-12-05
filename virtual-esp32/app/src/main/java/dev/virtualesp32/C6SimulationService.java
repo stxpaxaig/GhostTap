@@ -54,17 +54,23 @@ public final class C6SimulationService extends Service {
         if (worker != null && worker.isAlive()) return;
         stopping = false;
         worker = new Thread(() -> {
+            C6SimulationRuntime created = null;
             try {
-                C6SimulationRuntime created = new C6SimulationRuntime();
+                created = new C6SimulationRuntime();
                 created.loadEnergyDetectionDemo(getApplicationContext());
                 created.selectChannel26();
                 String scannerBoot = new String(created.takeConsole(2), java.nio.charset.StandardCharsets.UTF_8);
                 if (!scannerBoot.contains("libbtbb version")) {
                     throw new IllegalStateException("Energy-scanner firmware boot marker was not observed; refusing to report READY");
                 }
-                synchronized (lock) { if (stopping) { created.close(); return; } runtime = created; }
+                synchronized (lock) {
+                    if (stopping) { created.close(); return; }
+                    runtime = created;
+                    created = null;
+                }
                 publishStats("READY");
             } catch (Throwable t) {
+                if (created != null) created.close();
                 publish("ERROR", "ESP32-C6 startup failed: " + t.getMessage());
             }
         }, "ghosttap-c6-setup");
