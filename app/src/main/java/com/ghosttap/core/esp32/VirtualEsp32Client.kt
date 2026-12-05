@@ -318,7 +318,6 @@ class VirtualEsp32Client(private val context: Context) {
         _connectionState.value = ConnectionState.Connected
         // The C6 engine is built into Ghost Tap. The Classic ESP32/QEMU
         // bridge remains an optional companion integration.
-        queryC6Simulation()
         if (isInstalled()) {
             queryStatus()
             readGpio2()
