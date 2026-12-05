@@ -31,6 +31,7 @@ import com.ghosttap.core.esp32.VirtualEsp32Client
 import com.ghosttap.core.esp32.loadBundledFirmware
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import com.ghosttap.core.investigate.FindingsReport
 import com.ghosttap.core.investigate.InvestigatedControl
@@ -88,6 +89,13 @@ fun VirtualEsp32Screen(
     val firmwareInfo by client.firmwareInfo.collectAsState()
     val answeredCommand by client.answeredCommand.collectAsState()
     val c6Status by client.c6Status.collectAsState()
+    var c6Clock by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1_000)
+            c6Clock = System.currentTimeMillis()
+        }
+    }
     var uartInput by remember { mutableStateOf("") }
     // Autonomous investigation: the latest virtual-device report for this
     // screen, plus the state signatures already investigated this session.
@@ -319,7 +327,7 @@ fun VirtualEsp32Screen(
                 style = MaterialTheme.typography.bodySmall
             )
             c6Status?.let { status ->
-                val ageMs = (System.currentTimeMillis() - status.receivedAtMs).coerceAtLeast(0L)
+                val ageMs = (c6Clock - status.receivedAtMs).coerceAtLeast(0L)
                 val live = ageMs <= 15_000L
                 val operational = status.state in setOf("READY", "RUNNING", "PAUSED", "COMPLETE")
                 Text(
