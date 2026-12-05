@@ -48,6 +48,10 @@ public final class C6SimulationService extends Service {
                 C6SimulationRuntime created = new C6SimulationRuntime();
                 created.loadEnergyDetectionDemo(getApplicationContext());
                 created.selectChannel26();
+                String scannerBoot = new String(created.takeConsole(2), java.nio.charset.StandardCharsets.UTF_8);
+                if (!scannerBoot.contains("libbtbb version")) {
+                    throw new IllegalStateException("Energy-scanner firmware boot marker was not observed; refusing to report READY");
+                }
                 synchronized (lock) { if (stopping) { created.close(); return; } runtime = created; }
                 publishStats("READY");
             } catch (Throwable t) {
