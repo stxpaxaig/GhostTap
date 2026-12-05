@@ -345,6 +345,8 @@ fun GhostTapApp(
         for (step in plan) {
             val result = try {
                 intelVm.engine.run(step.capabilityId, step.args)
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
             } catch (e: Exception) {
                 OpResult(false, "That step failed: ${e.message ?: "unknown problem"}")
             }
@@ -495,6 +497,8 @@ fun GhostTapApp(
                     .joinToString(" ")
                     .ifBlank { "Ghost Tap finished the command without producing a result line." }
                 intelVm.noteCommandResult(text.take(120), outcome.take(600))
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
             } catch (e: Exception) {
                 val failure = "Command execution failed: ${e.message ?: "unknown problem"}"
                 addDoItLine(failure)
@@ -514,6 +518,17 @@ fun GhostTapApp(
         opScope.launch {
             try {
                 if (isTvCommand(text)) executeTvCommand(text) else runIntelligentCommand(text)
+                val outcome = homeDoItLinesState.value
+                    .filter { it.isNotBlank() }
+                    .joinToString(" ")
+                    .ifBlank { "Ghost Tap finished the command without producing a result line." }
+                intelVm.noteCommandResult(text.take(120), outcome.take(600))
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (e: Exception) {
+                val failure = "Command execution failed: ${e.message ?: "unknown problem"}"
+                addDoItLine(failure)
+                intelVm.noteCommandResult(text.take(120), failure)
             } finally {
                 homeDoItBusyState.value = false
             }
