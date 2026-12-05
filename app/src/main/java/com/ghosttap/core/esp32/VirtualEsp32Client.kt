@@ -78,6 +78,8 @@ class VirtualEsp32Client(private val context: Context) {
     data class C6Status(
         val state: String, val simulatedSeconds: Double, val packetEdScans: Int,
         val packetPeakDbm: Int, val channel26Injections: Int, val overlapTicks: Int,
+        val broadcasterTx: Int = 0, val broadcasterRx: Int = 0,
+        val scannerEdScans: Int = 0, val rfInjections: Int = 0, val channel26Tx: Int = 0,
         val message: String = "", val receivedAtMs: Long = System.currentTimeMillis()
     )
 
@@ -194,6 +196,11 @@ class VirtualEsp32Client(private val context: Context) {
                             packetPeakDbm = j.optInt("packetPeakDbm", -127),
                             channel26Injections = j.optInt("channel26Injections", 0),
                             overlapTicks = j.optInt("overlapTicks", 0),
+                            broadcasterTx = j.optInt("broadcaster0Tx", 0) + j.optInt("broadcaster1Tx", 0),
+                            broadcasterRx = j.optInt("broadcaster0Rx", 0) + j.optInt("broadcaster1Rx", 0),
+                            scannerEdScans = j.optInt("scannerEdScans", 0),
+                            rfInjections = j.optInt("rfInjections", 0),
+                            channel26Tx = j.optInt("channel26Tx", 0),
                             message = j.optString("message", ""),
                             receivedAtMs = System.currentTimeMillis()
                         )
