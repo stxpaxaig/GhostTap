@@ -309,40 +309,6 @@ fun GhostTapApp(
             operationContext.pendingChoice = null
         }
     }
-    // UNIVERSAL COMMAND DISPATCH — every plain-English command surface
-    // enters the same intelligence-first execution pipeline. The older
-    // per-screen intent box must not bypass VNIC and use a separate,
-    // weaker one-operation fuzzy matcher. This path runs the same live
-    // capability reasoning, multi-step execution, verification, workspace
-    // handoff, and honest outcome reporting as the home command box.
-    fun runIntent(text: String) {
-        if (text.isBlank() || homeDoItBusyState.value) return
-        homeDoItRequestState.value = text
-        homeDoItLinesState.value = emptyList()
-        homeTvCandidatesState.value = emptyList()
-        homeTryAgainState.value = false
-        homeDoItBusyState.value = true
-        opScope.launch {
-            try {
-                if (isTvCommand(text)) {
-                    executeTvCommand(text)
-                } else {
-                    runIntelligentCommand(text)
-                }
-                val outcome = homeDoItLinesState.value
-                    .filter { it.isNotBlank() }
-                    .joinToString(" ")
-                    .ifBlank { "Ghost Tap finished the command without producing a result line." }
-                intelVm.noteCommandResult(text.take(120), outcome.take(600))
-            } catch (e: Exception) {
-                val failure = "Command execution failed: ${e.message ?: "unknown problem"}"
-                addDoItLine(failure)
-                intelVm.noteCommandResult(text.take(120), failure)
-            } finally {
-                homeDoItBusyState.value = false
-            }
-        }
-    }
     // v3.2 — home command box: DO-IT. Typing a command RUNS it — the
     // box shows what actually happened, line by line, right under
     // it. The old tap-per-step plan is gone. A step that changes
@@ -501,6 +467,40 @@ fun GhostTapApp(
             else -> {
                 addDoItLine("Found ${candidates.size} TVs nearby — tap the one you want:")
                 homeTvCandidatesState.value = candidates
+            }
+        }
+    }
+    // UNIVERSAL COMMAND DISPATCH — every plain-English command surface
+    // enters the same intelligence-first execution pipeline. The older
+    // per-screen intent box must not bypass VNIC and use a separate,
+    // weaker one-operation fuzzy matcher. This path runs the same live
+    // capability reasoning, multi-step execution, verification, workspace
+    // handoff, and honest outcome reporting as the home command box.
+    fun runIntent(text: String) {
+        if (text.isBlank() || homeDoItBusyState.value) return
+        homeDoItRequestState.value = text
+        homeDoItLinesState.value = emptyList()
+        homeTvCandidatesState.value = emptyList()
+        homeTryAgainState.value = false
+        homeDoItBusyState.value = true
+        opScope.launch {
+            try {
+                if (isTvCommand(text)) {
+                    executeTvCommand(text)
+                } else {
+                    runIntelligentCommand(text)
+                }
+                val outcome = homeDoItLinesState.value
+                    .filter { it.isNotBlank() }
+                    .joinToString(" ")
+                    .ifBlank { "Ghost Tap finished the command without producing a result line." }
+                intelVm.noteCommandResult(text.take(120), outcome.take(600))
+            } catch (e: Exception) {
+                val failure = "Command execution failed: ${e.message ?: "unknown problem"}"
+                addDoItLine(failure)
+                intelVm.noteCommandResult(text.take(120), failure)
+            } finally {
+                homeDoItBusyState.value = false
             }
         }
     }
