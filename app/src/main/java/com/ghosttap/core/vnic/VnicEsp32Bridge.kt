@@ -394,7 +394,7 @@ class VnicEsp32Bridge(
     private suspend fun awaitC6Operation(sinceMs: Long, label: String): OpResult {
         val status = client.awaitC6Update(sinceMs)
             ?: return OpResult(false, "$label timed out waiting for the embedded ESP32-C6 runtime.")
-        if (status.state == "ERROR" || status.state == "STOPPED") {
+        if (status.state == "ERROR" || status.state == "STOPPED" || status.state == "BUSY") {
             return OpResult(false, "$label failed: ${status.message.ifBlank { status.state }}")
         }
         return OpResult(true, "$label completed in the embedded ESP32-C6 runtime.", status.message)
