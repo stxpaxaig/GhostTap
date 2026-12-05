@@ -50,6 +50,7 @@ class VirtualEsp32Client(private val context: Context) {
         const val EVENT_STATUS = "dev.virtualesp32.event.STATUS"
         const val ACTION_C6_START = "dev.virtualesp32.action.C6_START"
         const val ACTION_C6_RUN = "dev.virtualesp32.action.C6_RUN"
+        const val ACTION_C6_ADVANCE = "dev.virtualesp32.action.C6_ADVANCE"
         const val ACTION_C6_QUERY = "dev.virtualesp32.action.C6_QUERY"
         const val ACTION_C6_STOP = "dev.virtualesp32.action.C6_STOP"
         const val ACTION_C6_CREATE = "dev.virtualesp32.action.C6_CREATE"
@@ -353,7 +354,7 @@ class VirtualEsp32Client(private val context: Context) {
 
     private fun sendCommand(action: String, build: (Intent) -> Unit = {}) {
         val intent = Intent(action).apply { build(this) }
-        val c6Actions = setOf(ACTION_C6_START, ACTION_C6_RUN, ACTION_C6_QUERY, ACTION_C6_STOP, ACTION_C6_CREATE, ACTION_C6_ADD_NODE, ACTION_C6_LOAD_IMAGE, ACTION_C6_BOOT, ACTION_C6_GPIO, ACTION_C6_CONSOLE)
+        val c6Actions = setOf(ACTION_C6_START, ACTION_C6_RUN, ACTION_C6_ADVANCE, ACTION_C6_QUERY, ACTION_C6_STOP, ACTION_C6_CREATE, ACTION_C6_ADD_NODE, ACTION_C6_LOAD_IMAGE, ACTION_C6_BOOT, ACTION_C6_GPIO, ACTION_C6_CONSOLE)
         try {
             if (action in c6Actions) {
                 // C6 is an in-process Ghost Tap component; no separate package,
@@ -410,6 +411,8 @@ class VirtualEsp32Client(private val context: Context) {
     fun startC6Simulation() = sendCommand(ACTION_C6_START)
     fun runC6Simulation(seconds: Double = 600.0) =
         sendCommand(ACTION_C6_RUN) { it.putExtra("seconds", seconds) }
+    fun advanceC6Simulation(seconds: Double = 10.0) =
+        sendCommand(ACTION_C6_ADVANCE) { it.putExtra("seconds", seconds) }
     fun queryC6Simulation() = sendCommand(ACTION_C6_QUERY)
     fun stopC6Simulation() = sendCommand(ACTION_C6_STOP)
 
