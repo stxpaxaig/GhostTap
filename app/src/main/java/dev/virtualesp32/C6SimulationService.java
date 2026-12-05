@@ -76,7 +76,7 @@ public final class C6SimulationService extends Service {
             synchronized (lock) { if (runtime != null) { runtime.close(); runtime = null; } }
             C6SimulationRuntime created = new C6SimulationRuntime();
             synchronized (lock) { if (stopping) { created.close(); return; } runtime = created; }
-            publish("CREATED", "Embedded ESP32-C6 network created; ready for nodes and firmware.");
+            publishStats("READY");
         });
     }
 
@@ -94,7 +94,7 @@ public final class C6SimulationService extends Service {
             C6SimulationRuntime r = requireRuntime();
             int node = r.addNode(mac, flashMb, startNs, x, y, board);
             if (node < 0) throw new IllegalStateException("ESP32sim rejected the node configuration");
-            publish("CONFIGURING", "Created C6 node " + node + " (" + board + ")");
+            publishStats("READY");
         });
     }
 
@@ -115,7 +115,7 @@ public final class C6SimulationService extends Service {
             }
             int rc = requireRuntime().load(node, kind, bytes);
             if (rc != 0) throw new IllegalStateException("ESP32sim rejected firmware image (code " + rc + ")");
-            publish("CONFIGURING", "Loaded firmware image kind " + kind + " into C6 node " + node + " (" + bytes.length + " bytes)");
+            publishStats("READY");
         });
     }
 
@@ -128,7 +128,7 @@ public final class C6SimulationService extends Service {
         boolean high = intent.getBooleanExtra("high", false);
         runWorker("ghosttap-c6-gpio", () -> {
             requireRuntime().setGpioInput(node, pin, high);
-            publish("READY", "C6 node " + node + " GPIO" + pin + " input set " + (high ? "HIGH" : "LOW"));
+            publishStats("READY");
         });
     }
 
@@ -139,6 +139,7 @@ public final class C6SimulationService extends Service {
             String output = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
             sendBroadcast(new Intent(EVENT_CONSOLE).setPackage("com.ghosttap")
                 .putExtra("node", node).putExtra("data", output));
+            publishStats("READY");
         });
     }
 
