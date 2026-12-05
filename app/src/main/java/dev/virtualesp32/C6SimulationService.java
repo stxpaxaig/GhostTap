@@ -34,7 +34,7 @@ public final class C6SimulationService extends Service {
     @Override public IBinder onBind(Intent intent) { return null; }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        String action = intent == null ? ACTION_QUERY : intent.getAction();
+        String action = intent == null ? ACTION_START : intent.getAction();
         if (ACTION_STOP.equals(action)) {
             stopping = true;
             synchronized (lock) { if (runtime != null) { runtime.close(); runtime = null; } }
