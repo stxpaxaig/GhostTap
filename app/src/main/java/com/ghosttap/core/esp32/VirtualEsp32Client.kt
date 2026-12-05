@@ -416,7 +416,7 @@ class VirtualEsp32Client(private val context: Context) {
     /** Wait for a fresh service result so sequential VNIC operations cannot race. */
     suspend fun awaitC6Update(sinceMs: Long, timeoutMs: Long = 8_000L): C6Status? =
         withTimeoutOrNull(timeoutMs) {
-            c6Status.first { it.receivedAtMs >= sinceMs }
+            c6Status.first { it.receivedAtMs >= sinceMs && it.state !in setOf("BUSY", "INITIALIZING") }
         }
 
     /** Start a clean general-purpose C6 network for custom firmware/protocol work. */
