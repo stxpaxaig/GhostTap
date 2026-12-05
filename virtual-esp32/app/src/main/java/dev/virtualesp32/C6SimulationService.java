@@ -40,6 +40,7 @@ public final class C6SimulationService extends Service {
     }
 
     private void startDemo() {
+        synchronized (lock) { if (runtime != null) { publishStats("READY"); return; } }
         if (worker != null && worker.isAlive()) return;
         stopping = false;
         worker = new Thread(() -> {
@@ -64,9 +65,13 @@ public final class C6SimulationService extends Service {
                 synchronized (lock) { r = runtime; }
                 if (r == null) { publish("ERROR", "Start the C6 simulation before running it"); return; }
                 while (!stopping) {
-                    double now = r.stat(0, 3);
+                    double now;
+                    synchronized (lock) {
+                        if (runtime != r) return;
+                        now = r.stat(0, 3);
+                        if (now < targetNs) r.runUntil(Math.min(targetNs, now + 10_000_000_000.0));
+                    }
                     if (now >= targetNs) break;
-                    r.runUntil(Math.min(targetNs, now + 10_000_000_000.0));
                     publishStats("RUNNING");
                 }
                 if (!stopping) publishStats(targetNs >= 600_000_000_000.0 ? "COMPLETE" : "PAUSED");
