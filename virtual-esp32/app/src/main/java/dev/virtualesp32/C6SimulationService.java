@@ -35,7 +35,17 @@ public final class C6SimulationService extends Service {
         else if (ACTION_RUN.equals(action)) {
             double seconds = intent.getDoubleExtra("seconds", 10.0);
             runTo(Math.max(0.0, Math.min(600.0, seconds)) * 1_000_000_000.0);
-        } else publishStats("READY");
+        } else if (ACTION_QUERY.equals(action)) {
+            boolean hasRuntime;
+            synchronized (lock) { hasRuntime = runtime != null; }
+            if (hasRuntime) publishStats("READY");
+            else {
+                publish("STOPPED", "No ESP32-C6 simulation session is active");
+                stopForeground(true);
+                stopSelf(startId);
+                return START_NOT_STICKY;
+            }
+        }
         return START_STICKY;
     }
 
