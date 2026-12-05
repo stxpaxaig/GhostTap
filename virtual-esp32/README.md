@@ -112,3 +112,8 @@ The project has a Gradle wrapper pinned to Gradle 8.9 and Android Gradle Plugin 
 - The project has an explicit `ClassicEsp32QemuBackend` JNI boundary and refuses to report a firmware guest running until a native QEMU machine starts successfully.
 - The build downloads the ARM64 QEMU library from a pinned release and verifies its SHA-256 before packaging; the bundled MicroPython image is also checked for its merged 4 MiB flash layout.
 - No APK was built and no live Android device/client tests ran in this environment.
+
+
+## Ghost Tap embedded ESP32-C6 runtime
+
+Ghost Tap now builds the ESP32sim ARM64 runtime, C6 ROM and bundled firmware directly into the Ghost Tap APK. The C6 execution service starts automatically when Ghost Tap launches; the standalone VirtualESP32 package remains available for the existing Classic ESP32/QEMU companion workflow. C6 firmware, multi-node simulation, GPIO, console and radio statistics are handled by the embedded runtime without requiring this companion package.
