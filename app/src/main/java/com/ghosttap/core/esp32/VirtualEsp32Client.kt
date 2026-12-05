@@ -13,6 +13,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import org.json.JSONObject
@@ -75,7 +77,7 @@ class VirtualEsp32Client(private val context: Context) {
     data class C6Status(
         val state: String, val simulatedSeconds: Double, val packetEdScans: Int,
         val packetPeakDbm: Int, val channel26Injections: Int, val overlapTicks: Int,
-        val message: String = ""
+        val message: String = "", val receivedAtMs: Long = System.currentTimeMillis()
     )
 
     data class FirmwareInfo(
@@ -191,7 +193,8 @@ class VirtualEsp32Client(private val context: Context) {
                             packetPeakDbm = j.optInt("packetPeakDbm", -127),
                             channel26Injections = j.optInt("channel26Injections", 0),
                             overlapTicks = j.optInt("overlapTicks", 0),
-                            message = j.optString("message", "")
+                            message = j.optString("message", ""),
+                            receivedAtMs = System.currentTimeMillis()
                         )
                     } catch (_: Exception) {}
                 }
@@ -409,6 +412,12 @@ class VirtualEsp32Client(private val context: Context) {
         sendCommand(ACTION_C6_RUN) { it.putExtra("seconds", seconds) }
     fun queryC6Simulation() = sendCommand(ACTION_C6_QUERY)
     fun stopC6Simulation() = sendCommand(ACTION_C6_STOP)
+
+    /** Wait for a fresh service result so sequential VNIC operations cannot race. */
+    suspend fun awaitC6Update(sinceMs: Long, timeoutMs: Long = 8_000L): C6Status? =
+        withTimeoutOrNull(timeoutMs) {
+            c6Status.first { it.receivedAtMs >= sinceMs }
+        }
 
     /** Start a clean general-purpose C6 network for custom firmware/protocol work. */
     fun createC6Network() = sendCommand(ACTION_C6_CREATE)
