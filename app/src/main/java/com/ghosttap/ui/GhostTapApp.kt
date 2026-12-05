@@ -304,51 +304,38 @@ fun GhostTapApp(
             operationContext.pendingChoice = null
         }
     }
-    // ZERO-CONFIG — the intent box (2026-11-06): "what I'm tryna do"
-    // in plain words. The words are matched against the REAL
-    // registered operations only (IntentRouter — never an invented
-    // id) and the match runs through the same OperationRunner as
-    // every other command, with the outcome reported in plain words
-    // on the screen the user is on. An intent that matches nothing
-    // says so honestly instead of running something wrong. This is
-    // intent ("do X"), not configuration — it never asks for a host,
-    // port, address, or password.
+    // UNIVERSAL COMMAND DISPATCH — every plain-English command surface
+    // enters the same intelligence-first execution pipeline. The older
+    // per-screen intent box must not bypass VNIC and use a separate,
+    // weaker one-operation fuzzy matcher. This path runs the same live
+    // capability reasoning, multi-step execution, verification, workspace
+    // handoff, and honest outcome reporting as the home command box.
     fun runIntent(text: String) {
-        val caps = OperationRegistry.all().map { op ->
-            IntentRouter.CapabilityRef(op.id, op.title, op.description, op.area.name)
-        }
-        val match = IntentRouter.resolve(text, caps)
+        if (text.isBlank() || homeDoItBusyState.value) return
+        homeDoItRequestState.value = text
+        homeDoItLinesState.value = emptyList()
+        homeTvCandidatesState.value = emptyList()
+        homeTryAgainState.value = false
+        homeDoItBusyState.value = true
         opScope.launch {
-            if (match == null) {
-                intelVm.noteCommandResult(
-                    "You asked: \"$text\"",
-                    "I couldn't match that to anything Ghost Tap can do — try different words, or tap one of the buttons on this screen."
-                )
-                return@launch
+            try {
+                if (isTvCommand(text)) {
+                    executeTvCommand(text)
+                } else {
+                    runIntelligentCommand(text)
+                }
+                val outcome = homeDoItLinesState.value
+                    .filter { it.isNotBlank() }
+                    .joinToString(" ")
+                    .ifBlank { "Ghost Tap finished the command without producing a result line." }
+                intelVm.noteCommandResult(text.take(120), outcome.take(600))
+            } catch (e: Exception) {
+                val failure = "Command execution failed: ${e.message ?: "unknown problem"}"
+                addDoItLine(failure)
+                intelVm.noteCommandResult(text.take(120), failure)
+            } finally {
+                homeDoItBusyState.value = false
             }
-            val op = OperationRegistry.get(match)
-            if (op == null) {
-                intelVm.noteCommandResult(
-                    "You asked: \"$text\"",
-                    "That matched something that isn't there any more — nothing ran."
-                )
-                return@launch
-            }
-            val outcome = operationRunner.run(op)
-            intelVm.noteCommandResult(
-                op.title,
-                when (outcome) {
-                    is OperationResult.Done ->
-                        outcome.reason + " " + outcome.evidence
-                    is OperationResult.Failed ->
-                        "It didn't work: " + outcome.reason +
-                            if (outcome.evidence.isNotBlank()) " " + outcome.evidence else ""
-                    is OperationResult.NeedsUserAction -> outcome.prompt
-                    is OperationResult.NeedsUserChoice ->
-                        outcome.reason + " — pick one: " + outcome.choices.joinToString(", ")
-                }.trim().take(600)
-            )
-            operationRunner.clearResult()
         }
     }
     // v3.2 — home command box: DO-IT. Typing a command RUNS it — the
