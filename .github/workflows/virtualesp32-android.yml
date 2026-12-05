@@ -31,7 +31,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1
+          packages: platform-tools platforms;android-34 platforms;android-35 build-tools;34.0.0 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1
 
       - name: Check out ESP32sim source
         uses: actions/checkout@v4
@@ -85,4 +85,16 @@ jobs:
         with:
           name: virtualesp32-debug
           path: virtual-esp32/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Build Ghost Tap debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Upload Ghost Tap APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghosttap-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
