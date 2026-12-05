@@ -50,7 +50,14 @@ class VirtualEsp32Client(private val context: Context) {
         const val ACTION_C6_RUN = "dev.virtualesp32.action.C6_RUN"
         const val ACTION_C6_QUERY = "dev.virtualesp32.action.C6_QUERY"
         const val ACTION_C6_STOP = "dev.virtualesp32.action.C6_STOP"
+        const val ACTION_C6_CREATE = "dev.virtualesp32.action.C6_CREATE"
+        const val ACTION_C6_ADD_NODE = "dev.virtualesp32.action.C6_ADD_NODE"
+        const val ACTION_C6_LOAD_IMAGE = "dev.virtualesp32.action.C6_LOAD_IMAGE"
+        const val ACTION_C6_BOOT = "dev.virtualesp32.action.C6_BOOT"
+        const val ACTION_C6_GPIO = "dev.virtualesp32.action.C6_GPIO"
+        const val ACTION_C6_CONSOLE = "dev.virtualesp32.action.C6_CONSOLE"
         const val EVENT_C6_STATUS = "dev.virtualesp32.event.C6_STATUS"
+        const val EVENT_C6_CONSOLE = "dev.virtualesp32.event.C6_CONSOLE"
         const val EVENT_GPIO_VALUE = "dev.virtualesp32.event.GPIO_VALUE"
         const val EVENT_FIRMWARE_LOADED = "dev.virtualesp32.event.FIRMWARE_LOADED"
         const val EVENT_FIRMWARE_EJECTED = "dev.virtualesp32.event.FIRMWARE_EJECTED"
@@ -167,6 +174,11 @@ class VirtualEsp32Client(private val context: Context) {
                         IntelEventBus.publish(IntelEvent.IntelError("VirtualESP32", msg.take(500)))
                     } catch (_: Exception) {
                     }
+                }
+                EVENT_C6_CONSOLE -> {
+                    val node = intent.getIntExtra("node", -1)
+                    val data = intent.getStringExtra("data").orEmpty()
+                    if (data.isNotBlank()) appendUart("C6[$node]: $data")
                 }
                 EVENT_C6_STATUS -> {
                     val json = intent.getStringExtra("data") ?: return
@@ -290,6 +302,7 @@ class VirtualEsp32Client(private val context: Context) {
                 addAction(EVENT_ERROR)
                 addAction(EVENT_STATUS)
                 addAction(EVENT_C6_STATUS)
+                addAction(EVENT_C6_CONSOLE)
                 addAction(EVENT_GPIO_VALUE)
                 addAction(EVENT_FIRMWARE_LOADED)
                 addAction(EVENT_FIRMWARE_EJECTED)
@@ -338,7 +351,7 @@ class VirtualEsp32Client(private val context: Context) {
 
     private fun sendCommand(action: String, build: (Intent) -> Unit = {}) {
         val intent = Intent(action).apply { build(this) }
-        val c6Actions = setOf(ACTION_C6_START, ACTION_C6_RUN, ACTION_C6_QUERY, ACTION_C6_STOP)
+        val c6Actions = setOf(ACTION_C6_START, ACTION_C6_RUN, ACTION_C6_QUERY, ACTION_C6_STOP, ACTION_C6_CREATE, ACTION_C6_ADD_NODE, ACTION_C6_LOAD_IMAGE, ACTION_C6_BOOT, ACTION_C6_GPIO, ACTION_C6_CONSOLE)
         try {
             if (action in c6Actions) {
                 // C6 is an in-process Ghost Tap component; no separate package,
@@ -397,6 +410,31 @@ class VirtualEsp32Client(private val context: Context) {
         sendCommand(ACTION_C6_RUN) { it.putExtra("seconds", seconds) }
     fun queryC6Simulation() = sendCommand(ACTION_C6_QUERY)
     fun stopC6Simulation() = sendCommand(ACTION_C6_STOP)
+
+    /** Start a clean general-purpose C6 network for custom firmware/protocol work. */
+    fun createC6Network() = sendCommand(ACTION_C6_CREATE)
+
+    /** Add a simulated C6 node before booting the network. */
+    fun addC6Node(mac: ByteArray, flashMb: Int = 4, startNs: Double = 0.0,
+                  x: Double = 0.0, y: Double = 0.0, board: String = "esp32-c6") =
+        sendCommand(ACTION_C6_ADD_NODE) {
+            it.putExtra("mac", mac); it.putExtra("flashMb", flashMb)
+            it.putExtra("startNs", startNs); it.putExtra("x", x); it.putExtra("y", y)
+            it.putExtra("board", board)
+        }
+
+    /** Load ROM/bootloader/partition/app/symbol/flash image into a node (kind 0..5). */
+    fun loadC6Image(node: Int, kind: Int, uri: android.net.Uri) =
+        sendCommand(ACTION_C6_LOAD_IMAGE) {
+            it.putExtra("node", node); it.putExtra("kind", kind); it.putExtra("uri", uri.toString())
+        }
+
+    fun bootC6Network() = sendCommand(ACTION_C6_BOOT)
+    fun setC6GpioInput(node: Int, pin: Int, high: Boolean) =
+        sendCommand(ACTION_C6_GPIO) {
+            it.putExtra("node", node); it.putExtra("pin", pin); it.putExtra("high", high)
+        }
+    fun readC6Console(node: Int) = sendCommand(ACTION_C6_CONSOLE) { it.putExtra("node", node) }
 
     fun readGpio2() { if (isInstalled()) sendCommand(ACTION_READ_GPIO) { it.putExtra("pin", 2) } }
 
