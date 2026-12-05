@@ -4,6 +4,7 @@ import com.ghosttap.core.CapabilityRegistry
 import com.ghosttap.core.IntelCapability
 import com.ghosttap.core.OpResult
 import com.ghosttap.core.esp32.VirtualEsp32Client
+import android.net.Uri
 import kotlinx.coroutines.delay
 
 /**
@@ -31,6 +32,129 @@ class VnicEsp32Bridge(
 
     /** Register all vesp32.* capabilities. Safe to call once; re-registering replaces the same ids. */
     fun register() {
+        // Embedded ESP32-C6 execution engine. These capabilities work inside
+        // Ghost Tap itself; the Classic ESP32/QEMU companion is not required.
+        reg(
+            id = "esp32c6.status", title = "ESP32-C6 engine status",
+            detail = "Checks Ghost Tap's embedded ESP32-C6 emulator, current simulation time and radio energy-detection metrics.",
+            category = "ESP32-C6", riskLevel = "READ",
+            sourceMethod = "VirtualEsp32Client.queryC6Simulation",
+            effects = "Reads the local C6 simulation state; it does not change firmware or hardware.",
+            run = {
+                client.queryC6Simulation()
+                delay(900)
+                val s = client.c6Status.value
+                if (s == null) OpResult(false, "The embedded ESP32-C6 engine has not reported yet.")
+                else OpResult(
+                    s.state in setOf("READY", "RUNNING", "PAUSED", "COMPLETE"),
+                    "Embedded ESP32-C6: ${s.state}; simulation ${"%.2f".format(s.simulatedSeconds)} s; " +
+                        "${s.packetEdScans} packet-correlated energy detections; peak ${s.packetPeakDbm} dBm.",
+                    s.message
+                )
+            }
+        )
+        reg(
+            id = "esp32c6.create_network", title = "Create ESP32-C6 simulation network",
+            detail = "Creates a clean local multi-node ESP32-C6 network for loading firmware and testing protocols.",
+            category = "ESP32-C6", riskLevel = "CONFIGURE",
+            sourceMethod = "VirtualEsp32Client.createC6Network",
+            effects = "Replaces the current C6 simulation session with a new empty network.",
+            run = {
+                client.createC6Network(); delay(500)
+                OpResult(true, "A clean embedded ESP32-C6 network was requested. Add nodes and load firmware before booting.")
+            }
+        )
+        reg(
+            id = "esp32c6.add_node", title = "Add ESP32-C6 node",
+            detail = "Adds a C6 device to the current simulated shared-medium network.",
+            category = "ESP32-C6", riskLevel = "CONFIGURE",
+            inputs = listOf("mac", "board", "flash_mb", "start_ns", "x", "y"),
+            sourceMethod = "VirtualEsp32Client.addC6Node",
+            effects = "Adds a simulated node with the requested MAC, flash size, start time, board model and position.",
+            run = { args ->
+                val mac = args["mac"].orEmpty().split(":", "-", " ").filter { it.isNotBlank() }
+                    .mapNotNull { it.toIntOrNull(16)?.takeIf { n -> n in 0..255 } }
+                if (mac.size != 6) OpResult(false, "Provide a six-byte MAC address, for example 02:00:00:00:00:01.")
+                else {
+                    client.addC6Node(mac.map { it.toByte() }.toByteArray(),
+                        args["flash_mb"]?.toIntOrNull() ?: 4,
+                        args["start_ns"]?.toDoubleOrNull() ?: 0.0,
+                        args["x"]?.toDoubleOrNull() ?: 0.0,
+                        args["y"]?.toDoubleOrNull() ?: 0.0,
+                        args["board"]?.takeIf { it.isNotBlank() } ?: "esp32-c6")
+                    OpResult(true, "ESP32-C6 node configuration submitted to the embedded runtime.")
+                }
+            }
+        )
+        reg(
+            id = "esp32c6.load_firmware", title = "Load ESP32-C6 firmware image",
+            detail = "Loads a selected ROM, bootloader, partition table, application, symbols or flash image into a C6 node.",
+            category = "ESP32-C6", riskLevel = "WRITE",
+            inputs = listOf("node", "kind", "uri"),
+            sourceMethod = "VirtualEsp32Client.loadC6Image",
+            effects = "Writes the selected image into the chosen simulated node's firmware state.",
+            run = { args ->
+                val node = args["node"]?.toIntOrNull()
+                val kind = args["kind"]?.toIntOrNull()
+                val uri = args["uri"]?.takeIf { it.isNotBlank() }
+                if (node == null || kind !in 0..5 || uri == null) {
+                    OpResult(false, "Provide node, image kind 0–5, and a readable content URI.")
+                } else {
+                    client.loadC6Image(node, kind, Uri.parse(uri))
+                    OpResult(true, "Firmware image load submitted for C6 node $node (kind $kind).")
+                }
+            }
+        )
+        reg(
+            id = "esp32c6.boot_network", title = "Boot ESP32-C6 network",
+            detail = "Starts all configured C6 nodes after their firmware images have been loaded.",
+            category = "ESP32-C6", riskLevel = "CONTROL",
+            sourceMethod = "VirtualEsp32Client.bootC6Network",
+            effects = "Boots the simulated C6 network and begins firmware execution.",
+            run = { client.bootC6Network(); OpResult(true, "ESP32-C6 network boot submitted.") }
+        )
+        reg(
+            id = "esp32c6.run", title = "Advance ESP32-C6 execution",
+            detail = "Advances the shared C6 simulation clock so firmware, timers, GPIO and radio events execute.",
+            category = "ESP32-C6", riskLevel = "CONTROL",
+            inputs = listOf("seconds"),
+            sourceMethod = "VirtualEsp32Client.runC6Simulation",
+            effects = "Runs the local simulated network to the requested simulation time (maximum 600 seconds per call).",
+            run = { args ->
+                val seconds = (args["seconds"]?.toDoubleOrNull() ?: 10.0).coerceIn(0.01, 600.0)
+                client.runC6Simulation(seconds)
+                OpResult(true, "ESP32-C6 simulation advanced toward $seconds simulated seconds.")
+            }
+        )
+        reg(
+            id = "esp32c6.gpio_input", title = "Set ESP32-C6 GPIO input",
+            detail = "Changes an input pin on a selected simulated C6 node.",
+            category = "ESP32-C6", riskLevel = "CONTROL",
+            inputs = listOf("node", "pin", "high"),
+            sourceMethod = "VirtualEsp32Client.setC6GpioInput",
+            effects = "Sets the selected simulated GPIO input HIGH or LOW.",
+            run = { args ->
+                val node = args["node"]?.toIntOrNull()
+                val pin = args["pin"]?.toIntOrNull()
+                val high = args["high"]?.toBooleanStrictOrNull()
+                if (node == null || pin == null || high == null) OpResult(false, "Provide integer node/pin and high=true or false.")
+                else { client.setC6GpioInput(node, pin, high); OpResult(true, "GPIO input command submitted.") }
+            }
+        )
+        reg(
+            id = "esp32c6.read_console", title = "Read ESP32-C6 console",
+            detail = "Collects console output from a simulated C6 node.",
+            category = "ESP32-C6", riskLevel = "READ",
+            inputs = listOf("node"),
+            sourceMethod = "VirtualEsp32Client.readC6Console",
+            effects = "Reads buffered firmware console output from the selected C6 node.",
+            run = { args ->
+                val node = args["node"]?.toIntOrNull()
+                if (node == null) OpResult(false, "Provide the C6 node index.")
+                else { client.readC6Console(node); delay(300); OpResult(true, "C6 node $node console read requested.") }
+            }
+        )
+
         reg(
             id = "vesp32.status", title = "VirtualESP32 status",
             detail = "Queries the Virtual ESP32 guest status and reports the real target info (status, CPU, backend, firmware).",
