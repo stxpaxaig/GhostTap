@@ -228,7 +228,7 @@ public final class C6SimulationService extends Service {
                                 r.runUntil(now + 100_000_000.0);
                             }
                         }
-                        if (++ticks % 10 == 0) publishStats("READY");
+                        if (++ticks % 50 == 0 && (worker == null || !worker.isAlive())) publishStats("READY");
                     }
                     Thread.sleep(100);
                 } catch (InterruptedException e) {
