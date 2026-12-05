@@ -383,7 +383,7 @@ fun GhostTapApp(
             addDoItLine("SYSTEM STATUS — Ghost Tap app-level diagnostic")
             addDoItLine("Command dispatcher: active")
             addDoItLine("Capability catalog: ${if (operationCatalogReady.value) "ready" else "not ready"}")
-            addDoItLine("Runtime status: $commandStatusLine")
+            addDoItLine("Runtime checks: not run by this command; see the Home status indicators.")
             addDoItLine("No USB/UART connection was requested or started.")
             return
         }
