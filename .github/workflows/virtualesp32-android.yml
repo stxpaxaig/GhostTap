@@ -80,6 +80,7 @@ jobs:
           cp esp32sim-src/web/wasm/fw/public/c6-contiki-bootloader.bin app/src/main/assets/c6-sim/
           cp esp32sim-src/web/wasm/fw/public/c6-contiki-ptable.bin app/src/main/assets/c6-sim/
           cp esp32sim-src/web/wasm/fw/public/c6-contiki.bin app/src/main/assets/c6-sim/
+          cp -R virtual-esp32/app/src/main/assets/c6-sim/licenses app/src/main/assets/c6-sim/
 
       - name: Run protocol and firmware-image conformance vectors
         working-directory: virtual-esp32
