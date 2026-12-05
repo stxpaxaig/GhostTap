@@ -248,6 +248,9 @@ class VnicEngine(
         vesp32Bridge = b
         runCatching { b.register() }
         scope.launch { runCatching { refreshStatus() } }
+        // Keep the VNIC transport inventory synchronized with the embedded
+        // C6 service as it moves from startup to READY/RUNNING/COMPLETE.
+        scope.launch { client.c6Status.collect { runCatching { refreshStatus() } } }
     }
 
     /** Runtime inventory distinguishes registered tools from actual live connections. */
@@ -256,13 +259,20 @@ class VnicEngine(
         val lines = mutableListOf<String>()
         val esp = vesp32Client
         when {
-            esp == null -> lines += "VirtualESP32: client not attached"
-            !esp.isInstalled() -> lines += "VirtualESP32: companion app not installed"
+            esp == null -> lines += "ESP32-C6: embedded client not attached"
+            esp.c6Status.value?.state in setOf("READY", "RUNNING", "PAUSED", "COMPLETE") -> {
+                val s = esp.c6Status.value!!
+                lines += "ESP32-C6: embedded runtime ${s.state}; ${s.packetEdScans} packet-correlated energy detections; peak ${s.packetPeakDbm} dBm"
+            }
+            else -> lines += "ESP32-C6: embedded runtime starting or awaiting status"
+        }
+        when {
+            esp == null || !esp.isInstalled() -> lines += "Classic ESP32/QEMU: optional companion not installed"
             esp.connectionState.value == VirtualEsp32Client.ConnectionState.Connected -> {
                 val info = esp.targetInfo.value
-                lines += "VirtualESP32: IPC connected; guest=${info?.status ?: "status pending"}; firmware=${info?.firmware ?: "unknown"}"
+                lines += "Classic ESP32/QEMU: IPC connected; guest=${info?.status ?: "status pending"}; firmware=${info?.firmware ?: "unknown"}"
             }
-            else -> lines += "VirtualESP32: companion installed; IPC disconnected"
+            else -> lines += "Classic ESP32/QEMU: companion installed; IPC disconnected"
         }
         val termux = TermuxPlanSelection.currentGate()
         lines += when {
