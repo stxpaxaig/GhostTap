@@ -31,7 +31,41 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools platforms;android-35 build-tools;35.0.0
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1
+
+      - name: Check out ESP32sim source
+        uses: actions/checkout@v4
+        with:
+          repository: stxpaxaig/esp32sim
+          ref: ee3617a5f83cc0b4b296782333e864b74137879a
+          path: esp32sim-src
+
+      - name: Set up Rust Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Build ESP32sim native Android runtime and stage C6 firmware
+        run: |
+          NDK="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
+          TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN/aarch64-linux-android24-clang"
+          export CC_aarch64_linux_android="$TOOLCHAIN/aarch64-linux-android24-clang"
+          export AR_aarch64_linux_android="$TOOLCHAIN/llvm-ar"
+          cd esp32sim-src
+          cargo build --release -p esp32sim-wasm --target aarch64-linux-android
+          tools/fetch-rom-elfs.sh roms
+          cd ..
+          mkdir -p virtual-esp32/app/src/main/jniLibs/arm64-v8a
+          mkdir -p virtual-esp32/app/src/main/assets/c6-sim
+          cp esp32sim-src/target/aarch64-linux-android/release/libesp32sim_wasm.so virtual-esp32/app/src/main/jniLibs/arm64-v8a/
+          cp esp32sim-src/roms/esp32c6_rev0_rom.elf virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-energy-bootloader.bin virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-energy-ptable.bin virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-energy_scan.bin virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-contiki-bootloader.bin virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-contiki-ptable.bin virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-contiki.bin virtual-esp32/app/src/main/assets/c6-sim/
 
       - name: Run protocol and firmware-image conformance vectors
         working-directory: virtual-esp32
