@@ -86,7 +86,7 @@ fun VirtualEsp32Screen(
     val gpio4 by client.gpio4State.collectAsState()
     val lastError by client.lastError.collectAsState()
     val firmwareInfo by client.firmwareInfo.collectAsState()
-    val answeredCommand by client.answeredCommand.collectAsState()
+    val answeredCommand by client.answeredCommand.collectAsState()\n    val c6Status by client.c6Status.collectAsState()
     var uartInput by remember { mutableStateOf("") }
     // Autonomous investigation: the latest virtual-device report for this
     // screen, plus the state signatures already investigated this session.
@@ -511,6 +511,41 @@ fun VirtualEsp32Screen(
                 color = Dim, fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.bodySmall
             )
+        }
+
+        // ESP32-C6 802.15.4 shared-medium simulation. This is an emulator,
+        // not a claim that the phone has a physical 802.15.4 radio.
+        PanelBox(title = "ESP32-C6 RADIO SIMULATION") {
+            Text(
+                "Three emulated C6 devices: two Contiki-NG broadcasters and the actual Waveshare energy-scanner firmware. The simulation runs locally; it does not use the phone as a physical radio.",
+                color = Dim, fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall
+            )
+            c6Status?.let { status ->
+                Text("State: ${status.state}", color = Accent, fontFamily = FontFamily.Monospace)
+                Text("Simulated time: ${"%.1f".format(status.simulatedSeconds)} s", color = Dim, fontFamily = FontFamily.Monospace)
+                Text("Packet-correlated ED detections: ${status.packetEdScans}", color = Dim, fontFamily = FontFamily.Monospace)
+                Text("Peak packet energy: ${status.packetPeakDbm} dBm", color = Dim, fontFamily = FontFamily.Monospace)
+                Text("Channel 26 RF injections: ${status.channel26Injections}", color = Dim, fontFamily = FontFamily.Monospace)
+                Text("RF/ED overlap ticks: ${status.overlapTicks}", color = Dim, fontFamily = FontFamily.Monospace)
+                if (status.message.isNotBlank()) Text(status.message, color = Color(0xFFFF8A80))
+            } ?: Text("C6 simulation not started.", color = Dim, fontFamily = FontFamily.Monospace)
+            GhostActionCard(
+                "START C6 RADIO SIM",
+                "Loads the three-node C6 fixture, boots the real scanner firmware, and selects channel 26.",
+                "START C6 RADIO SIM",
+                onClick = client::startC6Simulation
+            )
+            GhostActionCard(
+                "RUN 600-SECOND RF TEST",
+                "Runs the same ten-minute simulated observation window used by the passing ESP32sim acceptance test. This can take longer than ten minutes on a phone.",
+                "RUN 600-SECOND RF TEST",
+                onClick = { client.runC6Simulation(600.0) }
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TerminalButton("REFRESH", client::queryC6Simulation)
+                TerminalButton("STOP", client::stopC6Simulation)
+            }
         }
 
         // EXECUTE BUILD (2026-11-17) — REAL BOARD: the board on this
