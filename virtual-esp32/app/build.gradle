@@ -98,6 +98,7 @@ tasks.register("prepareVirtualEsp32RuntimeAssets") {
 
 android {
     namespace 'dev.virtualesp32'
+    ndkVersion '27.2.12479018'
     compileSdk 35
     defaultConfig {
         applicationId 'dev.virtualesp32'
