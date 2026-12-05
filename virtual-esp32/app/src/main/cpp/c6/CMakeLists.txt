@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(ghosttap_c6_jni LANGUAGES C CXX)
-set(ESP32SIM_LIB "${CMAKE_CURRENT_SOURCE_DIR}/../../../jniLibs/${ANDROID_ABI}/libesp32sim_wasm.so")
+set(ESP32SIM_LIB "${CMAKE_CURRENT_SOURCE_DIR}/../../jniLibs/${ANDROID_ABI}/libesp32sim_wasm.so")
 if(NOT EXISTS "${ESP32SIM_LIB}")
     message(FATAL_ERROR "Missing ESP32sim Android runtime: ${ESP32SIM_LIB}")
 endif()
