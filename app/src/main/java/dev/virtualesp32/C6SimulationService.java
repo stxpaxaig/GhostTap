@@ -4,6 +4,9 @@ import android.app.*;
 import android.content.*;
 import android.os.Build;
 import android.os.IBinder;
+import android.net.Uri;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import org.json.JSONObject;
 
 /** Foreground owner for the ESP32-C6 shared-medium simulation. */
@@ -12,7 +15,14 @@ public final class C6SimulationService extends Service {
     public static final String ACTION_RUN = "dev.virtualesp32.action.C6_RUN";
     public static final String ACTION_QUERY = "dev.virtualesp32.action.C6_QUERY";
     public static final String ACTION_STOP = "dev.virtualesp32.action.C6_STOP";
+    public static final String ACTION_CREATE = "dev.virtualesp32.action.C6_CREATE";
+    public static final String ACTION_ADD_NODE = "dev.virtualesp32.action.C6_ADD_NODE";
+    public static final String ACTION_LOAD_IMAGE = "dev.virtualesp32.action.C6_LOAD_IMAGE";
+    public static final String ACTION_BOOT = "dev.virtualesp32.action.C6_BOOT";
+    public static final String ACTION_GPIO = "dev.virtualesp32.action.C6_GPIO";
+    public static final String ACTION_CONSOLE = "dev.virtualesp32.action.C6_CONSOLE";
     public static final String EVENT_STATUS = "dev.virtualesp32.event.C6_STATUS";
+    public static final String EVENT_CONSOLE = "dev.virtualesp32.event.C6_CONSOLE";
     private static final String CHANNEL = "c6_simulation";
     private final Object lock = new Object();
     private C6SimulationRuntime runtime;
@@ -35,7 +45,13 @@ public final class C6SimulationService extends Service {
         else if (ACTION_RUN.equals(action)) {
             double seconds = intent.getDoubleExtra("seconds", 10.0);
             runTo(Math.max(0.0, Math.min(600.0, seconds)) * 1_000_000_000.0);
-        } else if (ACTION_QUERY.equals(action)) {
+        } else if (ACTION_CREATE.equals(action)) createNetwork();
+        else if (ACTION_ADD_NODE.equals(action)) addNode(intent);
+        else if (ACTION_LOAD_IMAGE.equals(action)) loadImage(intent);
+        else if (ACTION_BOOT.equals(action)) bootNetwork();
+        else if (ACTION_GPIO.equals(action)) setGpio(intent);
+        else if (ACTION_CONSOLE.equals(action)) readConsole(intent);
+        else if (ACTION_QUERY.equals(action)) {
             boolean hasRuntime;
             synchronized (lock) { hasRuntime = runtime != null; }
             if (hasRuntime) publishStats("READY");
@@ -47,6 +63,93 @@ public final class C6SimulationService extends Service {
             }
         }
         return START_STICKY;
+    }
+
+
+    /** Create a clean, general-purpose multi-node C6 network (before adding firmware). */
+    private void createNetwork() {
+        runWorker("ghosttap-c6-create", () -> {
+            synchronized (lock) { if (runtime != null) { runtime.close(); runtime = null; } }
+            C6SimulationRuntime created = new C6SimulationRuntime();
+            synchronized (lock) { if (stopping) { created.close(); return; } runtime = created; }
+            publish("CREATED", "Embedded ESP32-C6 network created; ready for nodes and firmware.");
+        });
+    }
+
+    private void addNode(Intent intent) {
+        byte[] mac = intent.getByteArrayExtra("mac");
+        int flashMb = intent.getIntExtra("flashMb", 4);
+        double startNs = intent.getDoubleExtra("startNs", 0.0);
+        double x = intent.getDoubleExtra("x", 0.0);
+        double y = intent.getDoubleExtra("y", 0.0);
+        String board = intent.getStringExtra("board");
+        if (mac == null || mac.length != 6 || board == null || board.trim().isEmpty()) {
+            publish("ERROR", "C6_ADD_NODE requires a six-byte MAC and board name"); return;
+        }
+        runWorker("ghosttap-c6-add-node", () -> {
+            C6SimulationRuntime r = requireRuntime();
+            int node = r.addNode(mac, flashMb, startNs, x, y, board);
+            if (node < 0) throw new IllegalStateException("ESP32sim rejected the node configuration");
+            publish("CONFIGURING", "Created C6 node " + node + " (" + board + ")");
+        });
+    }
+
+    private void loadImage(Intent intent) {
+        int node = intent.getIntExtra("node", -1);
+        int kind = intent.getIntExtra("kind", -1);
+        String uriText = intent.getStringExtra("uri");
+        if (node < 0 || kind < 0 || uriText == null) { publish("ERROR", "C6_LOAD_IMAGE requires node, image kind and content URI"); return; }
+        runWorker("ghosttap-c6-load-image", () -> {
+            Uri uri = Uri.parse(uriText);
+            byte[] bytes;
+            try (InputStream in = getContentResolver().openInputStream(uri);
+                 ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                if (in == null) throw new IllegalStateException("Could not open firmware URI");
+                byte[] buffer = new byte[16384]; int n;
+                while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                bytes = out.toByteArray();
+            }
+            int rc = requireRuntime().load(node, kind, bytes);
+            if (rc != 0) throw new IllegalStateException("ESP32sim rejected firmware image (code " + rc + ")");
+            publish("CONFIGURING", "Loaded firmware image kind " + kind + " into C6 node " + node + " (" + bytes.length + " bytes)");
+        });
+    }
+
+    private void bootNetwork() {
+        runWorker("ghosttap-c6-boot", () -> { requireRuntime().boot(); publishStats("READY"); });
+    }
+
+    private void setGpio(Intent intent) {
+        int node = intent.getIntExtra("node", -1), pin = intent.getIntExtra("pin", -1);
+        boolean high = intent.getBooleanExtra("high", false);
+        runWorker("ghosttap-c6-gpio", () -> {
+            requireRuntime().setGpioInput(node, pin, high);
+            publish("READY", "C6 node " + node + " GPIO" + pin + " input set " + (high ? "HIGH" : "LOW"));
+        });
+    }
+
+    private void readConsole(Intent intent) {
+        int node = intent.getIntExtra("node", -1);
+        runWorker("ghosttap-c6-console", () -> {
+            byte[] bytes = requireRuntime().takeConsole(node);
+            String output = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+            sendBroadcast(new Intent(EVENT_CONSOLE).setPackage("com.ghosttap")
+                .putExtra("node", node).putExtra("data", output));
+        });
+    }
+
+    private C6SimulationRuntime requireRuntime() {
+        synchronized (lock) { if (runtime == null) throw new IllegalStateException("C6 network is not initialized"); return runtime; }
+    }
+
+    private void runWorker(String name, Runnable work) {
+        if (worker != null && worker.isAlive()) { publish("BUSY", "ESP32-C6 is finishing another operation"); return; }
+        stopping = false;
+        worker = new Thread(() -> {
+            try { work.run(); }
+            catch (Throwable t) { publish("ERROR", "ESP32-C6 operation failed: " + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage())); }
+        }, name);
+        worker.start();
     }
 
     private void startDemo() {
