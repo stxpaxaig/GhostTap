@@ -13,6 +13,7 @@ uint32_t esp32sim_net_load(void* net, uint32_t node, uint32_t kind,
                            const uint8_t* data, size_t len);
 uint32_t esp32sim_net_boot(void* net);
 void esp32sim_net_run(void* net, double until_ns);
+double esp32sim_net_now_ns(void* net);
 uint32_t esp32sim_net_gpio_set_input(void* net, uint32_t node, uint32_t pin, uint32_t level);
 double esp32sim_net_stat(void* net, uint32_t node, uint32_t which);
 size_t esp32sim_net_console_take(void* net, uint32_t node);
@@ -80,4 +81,9 @@ Java_dev_virtualesp32_C6SimulationRuntime_nativeGpioSetInput(JNIEnv*, jclass, jl
     if (!handle || node < 0 || pin < 0) return 1;
     return static_cast<jint>(esp32sim_net_gpio_set_input(reinterpret_cast<void*>(handle),
         static_cast<uint32_t>(node), static_cast<uint32_t>(pin), high ? 1u : 0u));
+}
+
+extern "C" JNIEXPORT jdouble JNICALL
+Java_dev_virtualesp32_C6SimulationRuntime_nativeNowNs(JNIEnv*, jclass, jlong handle) {
+    return handle ? esp32sim_net_now_ns(reinterpret_cast<void*>(handle)) : 0.0;
 }
