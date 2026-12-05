@@ -319,14 +319,25 @@ fun VirtualEsp32Screen(
                 style = MaterialTheme.typography.bodySmall
             )
             c6Status?.let { status ->
-                Text("State: ${status.state}", color = Accent, fontFamily = FontFamily.Monospace)
+                val ageMs = (System.currentTimeMillis() - status.receivedAtMs).coerceAtLeast(0L)
+                val live = ageMs <= 15_000L
+                val operational = status.state in setOf("READY", "RUNNING", "PAUSED", "COMPLETE")
+                Text(
+                    "ENGINE: ${if (!live) "STALE — NO RECENT REPLY" else if (operational) "LIVE / ${status.state}" else status.state}",
+                    color = if (live && operational) Color(0xFF75E0A5) else Color(0xFFFF8A80),
+                    fontFamily = FontFamily.Monospace
+                )
+                Text("Last engine reply: ${ageMs / 1000}s ago", color = Dim, fontFamily = FontFamily.Monospace)
                 Text("Simulated time: ${"%.1f".format(status.simulatedSeconds)} s", color = Dim, fontFamily = FontFamily.Monospace)
+                Text("Broadcaster TX / RX: ${status.broadcasterTx} / ${status.broadcasterRx}", color = Dim, fontFamily = FontFamily.Monospace)
+                Text("Scanner energy scans: ${status.scannerEdScans}", color = Dim, fontFamily = FontFamily.Monospace)
                 Text("Packet-correlated ED detections: ${status.packetEdScans}", color = Dim, fontFamily = FontFamily.Monospace)
                 Text("Peak packet energy: ${status.packetPeakDbm} dBm", color = Dim, fontFamily = FontFamily.Monospace)
-                Text("Channel 26 RF injections: ${status.channel26Injections}", color = Dim, fontFamily = FontFamily.Monospace)
+                Text("RF injections / channel 26 TX: ${status.rfInjections} / ${status.channel26Tx}", color = Dim, fontFamily = FontFamily.Monospace)
+                Text("Channel 26 RF detections: ${status.channel26Injections}", color = Dim, fontFamily = FontFamily.Monospace)
                 Text("RF/ED overlap ticks: ${status.overlapTicks}", color = Dim, fontFamily = FontFamily.Monospace)
                 if (status.message.isNotBlank()) Text(status.message, color = Color(0xFFFF8A80))
-            } ?: Text("C6 engine initializing automatically…", color = Dim, fontFamily = FontFamily.Monospace)
+            } ?: Text("WAITING — no ESP32-C6 engine reply received yet.", color = Color(0xFFFF8A80), fontFamily = FontFamily.Monospace)
             GhostActionCard(
                 "REINITIALIZE C6 ENGINE",
                 "Recovery control only. Ghost Tap initializes the embedded engine automatically on startup.",
