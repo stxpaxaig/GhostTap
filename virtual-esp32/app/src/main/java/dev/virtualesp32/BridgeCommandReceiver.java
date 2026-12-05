@@ -3,6 +3,7 @@ package dev.virtualesp32;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 import android.net.Uri;
 import org.json.JSONObject;
 import java.io.File;
@@ -295,6 +296,17 @@ public class BridgeCommandReceiver extends BroadcastReceiver {
                         sendError(context, "READ_GPIO failed: GPIO " + pin + " is not supported by this bridge");
                     }
                     log(context, "READ_GPIO pin=" + pin);
+                    break;
+                }
+                case C6SimulationService.ACTION_START:
+                case C6SimulationService.ACTION_RUN:
+                case C6SimulationService.ACTION_QUERY:
+                case C6SimulationService.ACTION_STOP: {
+                    Intent service = new Intent(context, C6SimulationService.class).setAction(action);
+                    if (intent.hasExtra("seconds")) service.putExtra("seconds", intent.getDoubleExtra("seconds", 10.0));
+                    if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(service);
+                    else context.startService(service);
+                    log(context, "C6 simulation command forwarded: " + action);
                     break;
                 }
                 default:
