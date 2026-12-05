@@ -518,7 +518,7 @@ fun VirtualEsp32Screen(
         // not a claim that the phone has a physical 802.15.4 radio.
         PanelBox(title = "ESP32-C6 RADIO SIMULATION") {
             Text(
-                "Three emulated C6 devices: two Contiki-NG broadcasters and the actual Waveshare energy-scanner firmware. The simulation runs locally; it does not use the phone as a physical radio.",
+                "ESP32sim is built into Ghost Tap and initializes automatically at launch. Its C6 firmware, multi-node radio model and execution runtime are local; physical radio access still uses real phone hardware or an external adapter.",
                 color = Dim, fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -530,11 +530,11 @@ fun VirtualEsp32Screen(
                 Text("Channel 26 RF injections: ${status.channel26Injections}", color = Dim, fontFamily = FontFamily.Monospace)
                 Text("RF/ED overlap ticks: ${status.overlapTicks}", color = Dim, fontFamily = FontFamily.Monospace)
                 if (status.message.isNotBlank()) Text(status.message, color = Color(0xFFFF8A80))
-            } ?: Text("C6 simulation not started.", color = Dim, fontFamily = FontFamily.Monospace)
+            } ?: Text("C6 engine initializing automatically…", color = Dim, fontFamily = FontFamily.Monospace)
             GhostActionCard(
-                "START C6 RADIO SIM",
-                "Loads the three-node C6 fixture, boots the real scanner firmware, and selects channel 26.",
-                "START C6 RADIO SIM",
+                "REINITIALIZE C6 ENGINE",
+                "Recovery control only. Ghost Tap initializes the embedded engine automatically on startup.",
+                "REINITIALIZE C6 ENGINE",
                 onClick = client::startC6Simulation
             )
             GhostActionCard(
@@ -545,7 +545,6 @@ fun VirtualEsp32Screen(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TerminalButton("REFRESH", client::queryC6Simulation)
-                TerminalButton("STOP", client::stopC6Simulation)
             }
         }
 
@@ -600,7 +599,7 @@ fun VirtualEsp32Screen(
                 style = MaterialTheme.typography.bodySmall
             )
             Text(
-                "Nothing here runs on its own — you press the buttons.",
+                "Ghost Tap starts its embedded ESP32-C6 engine automatically. Commands are dispatched through the ready runtime.",
                 color = Dim, fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.bodySmall
             )
