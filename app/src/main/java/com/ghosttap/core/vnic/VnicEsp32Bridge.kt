@@ -120,12 +120,12 @@ class VnicEsp32Bridge(
             detail = "Advances the shared C6 simulation clock so firmware, timers, GPIO and radio events execute.",
             category = "ESP32-C6", riskLevel = "CONTROL",
             inputs = listOf("seconds"),
-            sourceMethod = "VirtualEsp32Client.runC6Simulation",
+            sourceMethod = "VirtualEsp32Client.advanceC6Simulation",
             effects = "Runs the local simulated network to the requested simulation time (maximum 600 seconds per call).",
             run = { args ->
                 val seconds = (args["seconds"]?.toDoubleOrNull() ?: 10.0).coerceIn(0.01, 600.0)
                 val since = System.currentTimeMillis()
-                client.runC6Simulation(seconds)
+                client.advanceC6Simulation(seconds)
                 awaitC6Operation(since, "Run C6 simulation")
             }
         )
