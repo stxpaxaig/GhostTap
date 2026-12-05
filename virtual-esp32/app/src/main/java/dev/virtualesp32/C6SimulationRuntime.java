@@ -35,6 +35,7 @@ public final class C6SimulationRuntime implements AutoCloseable {
     }
     public void boot() { ensureOpen(); check(nativeBoot(handle), "boot"); }
     public void runUntil(double untilNs) { ensureOpen(); nativeRun(handle, untilNs); }
+    public double nowNs() { ensureOpen(); return nativeNowNs(handle); }
     public void setGpioInput(int node, int pin, boolean high) {
         ensureOpen();
         check(nativeGpioSetInput(handle, node, pin, high), "GPIO input");
@@ -127,6 +128,7 @@ public final class C6SimulationRuntime implements AutoCloseable {
     private static native int nativeLoad(long handle, int node, int kind, byte[] bytes);
     private static native int nativeBoot(long handle);
     private static native void nativeRun(long handle, double untilNs);
+    private static native double nativeNowNs(long handle);
     private static native int nativeGpioSetInput(long handle, int node, int pin, boolean high);
     private static native double nativeStat(long handle, int node, int which);
     private static native byte[] nativeTakeConsole(long handle, int node);
