@@ -1,0 +1,21 @@
+ESP32-C6 simulation runtime notices
+
+ESP32sim engine:
+  https://github.com/stxpaxaig/esp32sim
+  MIT License; see ESP32SIM-MIT-LICENSE.txt.
+
+ESP32-C6 mask ROM ELF:
+  https://github.com/espressif/esp-rom-elfs
+  esp-rom-elfs release 20260528; Apache License 2.0; see
+  ESPRESSIF-ROM-APACHE-2.0.txt.
+
+Contiki-NG ESP32-C6 broadcaster firmware:
+  https://github.com/joakimeriksson/contiki-ng-esp32
+  BSD 3-Clause; see CONTIKI-NG-ESP32-BSD-3-CLAUSE.txt.
+
+Energy-scanner firmware:
+  https://github.com/joakimeriksson/esp32/tree/main/energy_scan
+  The upstream repository does not currently declare a license for this
+  project. This fixture is included solely for private development/testing.
+  Do not publish or redistribute the APK containing this firmware until
+  the copyright holder grants permission or supplies a suitable license.

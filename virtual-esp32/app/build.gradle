@@ -98,6 +98,7 @@ tasks.register("prepareVirtualEsp32RuntimeAssets") {
 
 android {
     namespace 'dev.virtualesp32'
+    ndkVersion '27.2.12479018'
     compileSdk 35
     defaultConfig {
         applicationId 'dev.virtualesp32'
@@ -109,10 +110,17 @@ android {
             abiFilters 'arm64-v8a'
         }
     }
+    externalNativeBuild {
+        cmake {
+            path file('src/main/cpp/c6/CMakeLists.txt')
+            version '3.22.1'
+        }
+    }
     sourceSets {
         main {
             assets.srcDir(bundledFirmware.get().asFile.parentFile)
             jniLibs.srcDir(qemuNativeLibrary.get().asFile.parentFile.parentFile)
+            jniLibs.srcDir('src/main/jniLibs')
         }
     }
 }

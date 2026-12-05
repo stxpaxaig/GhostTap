@@ -50,6 +50,6 @@ assert 'firmwareSha256 = "7adfc0b15179a8d242ac856bce15516472f046df67c61c836a70bd
 assert 'actualFirmwareSha256' in gradle and 'SHA-256 mismatch' in gradle
 assert "abiFilters 'arm64-v8a'" in gradle
 assert 'if(!ClassicEsp32QemuBackend.available())' in emu_runtime
-assert 'new ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))' in uart_bridge
+assert 'new ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))' in uart_bridge
 assert 'FirmwareEmulatorRuntime.writeUart(tx)' in activity
 print("PASS: Android runtime/provisioning panels plus honest QEMU availability gate, merged-image screening, and loopback UART bridge source contracts")
