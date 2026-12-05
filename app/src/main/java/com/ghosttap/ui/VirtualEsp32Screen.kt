@@ -86,7 +86,8 @@ fun VirtualEsp32Screen(
     val gpio4 by client.gpio4State.collectAsState()
     val lastError by client.lastError.collectAsState()
     val firmwareInfo by client.firmwareInfo.collectAsState()
-    val answeredCommand by client.answeredCommand.collectAsState()\n    val c6Status by client.c6Status.collectAsState()
+    val answeredCommand by client.answeredCommand.collectAsState()
+    val c6Status by client.c6Status.collectAsState()
     var uartInput by remember { mutableStateOf("") }
     // Autonomous investigation: the latest virtual-device report for this
     // screen, plus the state signatures already investigated this session.
