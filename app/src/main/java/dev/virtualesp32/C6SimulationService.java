@@ -55,7 +55,11 @@ public final class C6SimulationService extends Service {
             boolean hasRuntime;
             synchronized (lock) { hasRuntime = runtime != null; }
             if (hasRuntime) publishStats("READY");
-            else {
+            else if (worker != null && worker.isAlive()) {
+                // A status poll during native boot must not tear down the
+                // foreground service while ROM and firmware are loading.
+                publish("INITIALIZING", "Embedded ESP32-C6 runtime is starting");
+            } else {
                 publish("STOPPED", "No ESP32-C6 simulation session is active");
                 stopForeground(true);
                 stopSelf(startId);
