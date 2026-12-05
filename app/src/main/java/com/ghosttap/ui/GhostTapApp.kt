@@ -183,6 +183,10 @@ fun GhostTapApp(
         )
     }
     val operationRunner = remember(operationContext) { OperationRunner(operationContext) }
+    // The UI can appear before the one-time operation catalog is populated.
+    // Commands wait for the real catalog instead of racing startup and
+    // incorrectly reporting that Ghost Tap has no matching capability.
+    val operationCatalogReady = remember(operationContext) { mutableStateOf(false) }
     // v3.2 — home command box state (DO-IT): the box runs the command
     // itself and reports what actually happened, line by line, right
     // under the box. No plan is ever shown, no step ever waits for a
@@ -245,6 +249,7 @@ fun GhostTapApp(
             )
         }
         OperationRegistry.publishToCapabilityRegistry(operationContext)
+        operationCatalogReady.value = OperationRegistry.all().isNotEmpty()
     }
     // EXECUTE FIX (2026-11-17) — the tile opens its page FIRST, always.
     // Navigation used to wait on the screen op finishing (refresh, checks);
@@ -392,6 +397,18 @@ fun GhostTapApp(
     }
     /** Intelligence-first dispatch: VNIC reasons over the live capability registry before legacy direct matching. */
     suspend fun runIntelligentCommand(text: String) {
+        // Wait briefly for the app's complete operation catalog. This
+        // closes the cold-start race where a fast first command could
+        // arrive before the registration LaunchedEffect had finished.
+        var waitedMs = 0
+        while (!operationCatalogReady.value && waitedMs < 5_000) {
+            delay(50)
+            waitedMs += 50
+        }
+        if (!operationCatalogReady.value) {
+            addDoItLine("Ghost Tap is still bringing its capabilities online. Nothing was run — try again in a moment.")
+            return
+        }
         val cycle = try {
             intelVm.vnicObserve(text.take(100), text)
         } catch (e: Exception) {
