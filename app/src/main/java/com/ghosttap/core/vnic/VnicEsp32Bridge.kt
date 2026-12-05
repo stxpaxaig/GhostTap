@@ -55,8 +55,9 @@ class VnicEsp32Bridge(
             sourceMethod = "VirtualEsp32Client.createC6Network",
             effects = "Replaces the current C6 simulation session with a new empty network.",
             run = {
-                client.createC6Network(); delay(500)
-                OpResult(true, "A clean embedded ESP32-C6 network was requested. Add nodes and load firmware before booting.")
+                val since = System.currentTimeMillis()
+                client.createC6Network()
+                awaitC6Operation(since, "Create C6 network")
             }
         )
         reg(
@@ -71,13 +72,14 @@ class VnicEsp32Bridge(
                     .mapNotNull { it.toIntOrNull(16)?.takeIf { n -> n in 0..255 } }
                 if (mac.size != 6) OpResult(false, "Provide a six-byte MAC address, for example 02:00:00:00:00:01.")
                 else {
+                    val since = System.currentTimeMillis()
                     client.addC6Node(mac.map { it.toByte() }.toByteArray(),
                         args["flash_mb"]?.toIntOrNull() ?: 4,
                         args["start_ns"]?.toDoubleOrNull() ?: 0.0,
                         args["x"]?.toDoubleOrNull() ?: 0.0,
                         args["y"]?.toDoubleOrNull() ?: 0.0,
                         args["board"]?.takeIf { it.isNotBlank() } ?: "esp32-c6")
-                    OpResult(true, "ESP32-C6 node configuration submitted to the embedded runtime.")
+                    awaitC6Operation(since, "Add C6 node")
                 }
             }
         )
@@ -95,8 +97,9 @@ class VnicEsp32Bridge(
                 if (node == null || kind == null || kind !in 0..5 || uri == null) {
                     OpResult(false, "Provide node, image kind 0–5, and a readable content URI.")
                 } else {
+                    val since = System.currentTimeMillis()
                     client.loadC6Image(node, kind, Uri.parse(uri))
-                    OpResult(true, "Firmware image load submitted for C6 node $node (kind $kind).")
+                    awaitC6Operation(since, "Load C6 firmware image")
                 }
             }
         )
@@ -106,7 +109,11 @@ class VnicEsp32Bridge(
             category = "ESP32-C6", riskLevel = "CONTROL",
             sourceMethod = "VirtualEsp32Client.bootC6Network",
             effects = "Boots the simulated C6 network and begins firmware execution.",
-            run = { client.bootC6Network(); OpResult(true, "ESP32-C6 network boot submitted.") }
+            run = {
+                val since = System.currentTimeMillis()
+                client.bootC6Network()
+                awaitC6Operation(since, "Boot C6 network")
+            }
         )
         reg(
             id = "esp32c6.run", title = "Advance ESP32-C6 execution",
@@ -117,8 +124,9 @@ class VnicEsp32Bridge(
             effects = "Runs the local simulated network to the requested simulation time (maximum 600 seconds per call).",
             run = { args ->
                 val seconds = (args["seconds"]?.toDoubleOrNull() ?: 10.0).coerceIn(0.01, 600.0)
+                val since = System.currentTimeMillis()
                 client.runC6Simulation(seconds)
-                OpResult(true, "ESP32-C6 simulation advanced toward $seconds simulated seconds.")
+                awaitC6Operation(since, "Run C6 simulation")
             }
         )
         reg(
@@ -133,7 +141,11 @@ class VnicEsp32Bridge(
                 val pin = args["pin"]?.toIntOrNull()
                 val high = args["high"]?.toBooleanStrictOrNull()
                 if (node == null || pin == null || high == null) OpResult(false, "Provide integer node/pin and high=true or false.")
-                else { client.setC6GpioInput(node, pin, high); OpResult(true, "GPIO input command submitted.") }
+                else {
+                    val since = System.currentTimeMillis()
+                    client.setC6GpioInput(node, pin, high)
+                    awaitC6Operation(since, "Set C6 GPIO input")
+                }
             }
         )
         reg(
@@ -146,7 +158,11 @@ class VnicEsp32Bridge(
             run = { args ->
                 val node = args["node"]?.toIntOrNull()
                 if (node == null) OpResult(false, "Provide the C6 node index.")
-                else { client.readC6Console(node); delay(300); OpResult(true, "C6 node $node console read requested.") }
+                else {
+                    val since = System.currentTimeMillis()
+                    client.readC6Console(node)
+                    awaitC6Operation(since, "Read C6 console")
+                }
             }
         )
 
@@ -373,6 +389,15 @@ class VnicEsp32Bridge(
             connectionHeld = true,
             failReason = null
         )
+    }
+
+    private suspend fun awaitC6Operation(sinceMs: Long, label: String): OpResult {
+        val status = client.awaitC6Update(sinceMs)
+            ?: return OpResult(false, "$label timed out waiting for the embedded ESP32-C6 runtime.")
+        if (status.state == "ERROR" || status.state == "STOPPED") {
+            return OpResult(false, "$label failed: ${status.message.ifBlank { status.state }}")
+        }
+        return OpResult(true, "$label completed in the embedded ESP32-C6 runtime.", status.message)
     }
 
     private fun reg(
