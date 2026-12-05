@@ -308,6 +308,7 @@ public final class C6SimulationService extends Service {
     private Notification notification(String text) {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
         return b.setContentTitle("Ghost Tap · ESP32-C6").setContentText(text)
+            .setCategory(Notification.CATEGORY_SERVICE).setOngoing(true)
             .setSmallIcon(android.R.drawable.stat_sys_upload_done).build();
     }
     @Override public void onDestroy() {
