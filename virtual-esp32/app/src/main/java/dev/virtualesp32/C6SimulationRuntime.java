@@ -55,8 +55,8 @@ public final class C6SimulationRuntime implements AutoCloseable {
         byte[] scanPtable = readAsset(context, "c6-sim/c6-energy-ptable.bin");
         byte[] scanApp = readAsset(context, "c6-sim/c6-energy_scan.bin");
 
-        int n0 = addNode(new byte[]{2,0,0,0,0,1}, 4, 0, 0, 0, "none");
-        int n1 = addNode(new byte[]{2,0,0,0,0,2}, 4, 26_337_000_000.0, 2, 0, "none");
+        int n0 = addNode(new byte[]{2,0,0,0,0,1}, 4, 0, 0, 0, "waveshare-c6-lcd147");
+        int n1 = addNode(new byte[]{2,0,0,0,0,2}, 4, 26_337_000_000.0, 2, 0, "waveshare-c6-lcd147");
         int n2 = addNode(new byte[]{2,0,0,0,0,3}, 4, 0, 1, 1, "waveshare-c6-lcd147");
         if (n0 != 0 || n1 != 1 || n2 != 2) throw new IOException("Could not create all three ESP32-C6 nodes");
         for (int node : new int[]{n0, n1}) {
