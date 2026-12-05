@@ -117,3 +117,6 @@ The project has a Gradle wrapper pinned to Gradle 8.9 and Android Gradle Plugin 
 ## Ghost Tap embedded ESP32-C6 runtime
 
 Ghost Tap now builds the ESP32sim ARM64 runtime, C6 ROM and bundled firmware directly into the Ghost Tap APK. The C6 execution service starts automatically when Ghost Tap launches; the standalone VirtualESP32 package remains available for the existing Classic ESP32/QEMU companion workflow. C6 firmware, multi-node simulation, GPIO, console and radio statistics are handled by the embedded runtime without requiring this companion package.
+
+
+Ghost Tap's VNIC now exposes the embedded ESP32-C6 runtime for network creation, node configuration, firmware loading, GPIO input, simulated execution and console reads. These are local simulator operations and do not require the separate companion package.
