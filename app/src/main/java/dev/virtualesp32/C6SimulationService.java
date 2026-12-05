@@ -53,8 +53,9 @@ public final class C6SimulationService extends Service {
         } else if (ACTION_ADVANCE.equals(action)) {
             try {
                 double seconds = Math.max(0.0, Math.min(600.0, intent.getDoubleExtra("seconds", 10.0)));
-                C6SimulationRuntime r = requireRuntime();
-                runTo(Math.min(3_600_000_000_000.0, r.nowNs() + seconds * 1_000_000_000.0));
+                double targetNs;
+                synchronized (lock) { C6SimulationRuntime r = requireRuntime(); targetNs = Math.min(3_600_000_000_000.0, r.nowNs() + seconds * 1_000_000_000.0); }
+                runTo(targetNs);
             } catch (Throwable t) { publish("ERROR", "C6 advance failed: " + t.getMessage()); }
         } else if (ACTION_CREATE.equals(action)) createNetwork();
         else if (ACTION_ADD_NODE.equals(action)) addNode(intent);
@@ -86,7 +87,6 @@ public final class C6SimulationService extends Service {
     /** Create a clean, general-purpose multi-node C6 network (before adding firmware). */
     private void createNetwork() {
         idleEnabled = false;
-        if (idleWorker != null) idleWorker.interrupt();
         runWorker("ghosttap-c6-create", () -> {
             synchronized (lock) { if (runtime != null) { runtime.close(); runtime = null; } }
             C6SimulationRuntime created = new C6SimulationRuntime();
@@ -218,16 +218,18 @@ public final class C6SimulationService extends Service {
         if (idleWorker != null && idleWorker.isAlive()) return;
         idleWorker = new Thread(() -> {
             int ticks = 0;
-            while (!stopping && idleEnabled) {
+            while (!stopping) {
                 try {
-                    synchronized (lock) {
-                        C6SimulationRuntime r = runtime;
-                        if (r != null) {
-                            double now = r.nowNs();
-                            r.runUntil(now + 100_000_000.0);
+                    if (idleEnabled) {
+                        synchronized (lock) {
+                            C6SimulationRuntime r = runtime;
+                            if (r != null) {
+                                double now = r.nowNs();
+                                r.runUntil(now + 100_000_000.0);
+                            }
                         }
+                        if (++ticks % 10 == 0) publishStats("READY");
                     }
-                    if (++ticks % 10 == 0) publishStats("READY");
                     Thread.sleep(100);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
