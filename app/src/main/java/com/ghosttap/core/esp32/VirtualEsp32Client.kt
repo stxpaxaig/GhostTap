@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -279,7 +280,6 @@ class VirtualEsp32Client(private val context: Context) {
     }
 
     fun connect() {
-        if (!isInstalled()) return
         if (!receiverRegistered) {
             val filter = IntentFilter().apply {
                 addAction(EVENT_GUEST_STARTED)
@@ -303,13 +303,21 @@ class VirtualEsp32Client(private val context: Context) {
             receiverRegistered = true
         }
         _connectionState.value = ConnectionState.Connected
-        queryStatus()
-        readGpio2()
+        // The C6 engine is built into Ghost Tap. The Classic ESP32/QEMU
+        // bridge remains an optional companion integration.
+        queryC6Simulation()
+        if (isInstalled()) {
+            queryStatus()
+            readGpio2()
+        }
         if (heartbeatJob?.isActive != true) {
             heartbeatJob = scope.launch {
                 while (receiverRegistered) {
                     delay(5_000)
-                    if (receiverRegistered) queryStatus()
+                    if (receiverRegistered) {
+                        queryC6Simulation()
+                        if (isInstalled()) queryStatus()
+                    }
                 }
             }
         }
@@ -329,18 +337,31 @@ class VirtualEsp32Client(private val context: Context) {
     }
 
     private fun sendCommand(action: String, build: (Intent) -> Unit = {}) {
-        val intent = Intent(action).apply {
-            // Explicit broadcast to VirtualESP32's command receiver.
-            // (Cross-app startService is blocked on Android 15+; explicit broadcasts work.)
-            setClassName(PKG, "$PKG.BridgeCommandReceiver")
-            build(this)
-        }
+        val intent = Intent(action).apply { build(this) }
+        val c6Actions = setOf(ACTION_C6_START, ACTION_C6_RUN, ACTION_C6_QUERY, ACTION_C6_STOP)
         try {
+            if (action in c6Actions) {
+                // C6 is an in-process Ghost Tap component; no separate package,
+                // app launch, or user configuration is required.
+                intent.setClassName(context, "dev.virtualesp32.C6SimulationService")
+                if (action == ACTION_C6_STOP) context.startService(intent)
+                else ContextCompat.startForegroundService(context, intent)
+                return
+            }
+            if (!isInstalled()) {
+                _lastError.value = "Classic ESP32/QEMU companion is not installed. The embedded ESP32-C6 engine remains available."
+                return
+            }
+            // Optional legacy bridge for Classic ESP32/QEMU only.
+            intent.setClassName(PKG, "$PKG.BridgeCommandReceiver")
             context.sendBroadcast(intent)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            _lastError.value = "ESP32 command failed: ${e.message ?: "unknown error"}"
+        }
     }
 
     fun startGuest() {
+        if (!isInstalled()) { _lastError.value = "Classic ESP32/QEMU companion is not installed."; return }
         appendUart("TX: START command sent")
         sendCommand(ACTION_START_GUEST)
         scope.launch {
@@ -369,7 +390,7 @@ class VirtualEsp32Client(private val context: Context) {
         _gpio4State.value = high
     }
 
-    fun queryStatus() = sendCommand(ACTION_QUERY_STATUS)
+    fun queryStatus() { if (isInstalled()) sendCommand(ACTION_QUERY_STATUS) }
 
     fun startC6Simulation() = sendCommand(ACTION_C6_START)
     fun runC6Simulation(seconds: Double = 600.0) =
@@ -377,7 +398,7 @@ class VirtualEsp32Client(private val context: Context) {
     fun queryC6Simulation() = sendCommand(ACTION_C6_QUERY)
     fun stopC6Simulation() = sendCommand(ACTION_C6_STOP)
 
-    fun readGpio2() = sendCommand(ACTION_READ_GPIO) { it.putExtra("pin", 2) }
+    fun readGpio2() { if (isInstalled()) sendCommand(ACTION_READ_GPIO) { it.putExtra("pin", 2) } }
 
     fun loadFirmware(uri: android.net.Uri) {
         appendUart("TX: LOAD_FIRMWARE $uri")
@@ -386,6 +407,7 @@ class VirtualEsp32Client(private val context: Context) {
         // NOT reach a BroadcastReceiver, so without this the board's
         // ContentResolver cannot open our FileProvider URI at all.
         revokeFirmwareGrant()
+        if (!isInstalled()) { _lastError.value = "Classic ESP32 firmware import requires the optional VirtualESP32 companion. C6 simulation is built in."; return }
         try {
             context.grantUriPermission(PKG, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             pendingFirmwareGrantUri = uri
