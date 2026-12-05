@@ -88,7 +88,7 @@ public final class C6SimulationService extends Service {
                     double now;
                     synchronized (lock) {
                         if (runtime != r) return;
-                        now = r.stat(0, 3);
+                        now = r.nowNs();
                         if (now < targetNs) r.runUntil(Math.min(targetNs, now + 10_000_000_000.0));
                     }
                     if (now >= targetNs) break;
@@ -107,7 +107,7 @@ public final class C6SimulationService extends Service {
                 C6SimulationRuntime r = runtime;
                 j.put("state", state);
                 if (r != null) {
-                    j.put("simulatedSeconds", r.stat(0, 3) / 1e9);
+                    j.put("simulatedSeconds", r.nowNs() / 1e9);
                     j.put("broadcaster0Tx", r.stat(0, 0));
                     j.put("broadcaster0Rx", r.stat(0, 1));
                     j.put("broadcaster1Tx", r.stat(1, 0));
