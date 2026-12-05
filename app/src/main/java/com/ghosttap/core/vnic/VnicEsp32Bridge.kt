@@ -8,22 +8,17 @@ import android.net.Uri
 import kotlinx.coroutines.delay
 
 /**
- * VirtualESP32 bridge — the VNIC's view of the Virtual ESP32 app.
+ * ESP32 bridge — the VNIC's view of Ghost Tap's embedded ESP32-C6 engine
+ * plus the optional Classic ESP32/QEMU companion.
  *
- * Registers the vesp32.* capabilities into [CapabilityRegistry] so the
- * planner, the investigations UI and the VNIC all see them, and implements
- * the ESP32 bring-up ([VnicBringUpPort]) through the REAL
- * [VirtualEsp32Client] IPC: every run calls a real client method and
- * builds its [OpResult] from REAL state (uartLog tail, targetInfo, GPIO
- * states). Nothing is simulated here — the UART/GPIO operations reach
- * the actual executing Xtensa firmware in the Virtual ESP32 app.
+ * Registers embedded esp32c6.* capabilities and optional vesp32.* companion
+ * capabilities into [CapabilityRegistry]. C6 operations run through the
+ * native ESP32sim engine packaged in Ghost Tap; Classic ESP32 UART/GPIO
+ * operations continue through the separate companion when it is installed.
  *
- * `verified` is false on every capability (registry contract: true only
- * after a real-hardware test) and stays false until the ESP32 bring-up
- * is proven on a device with dev.virtualesp32 installed.
- *
- * The QEMU backend inside VirtualESP32 is NOT built (the JNI boundary is
- * deliberately unavailable) — this bridge never claims QEMU execution.
+ * `verified` remains false for simulated C6 capabilities; successful emulation
+ * is not represented as proof of physical-radio behavior. The legacy QEMU path
+ * remains an optional companion integration.
  */
 class VnicEsp32Bridge(
     private val client: VirtualEsp32Client,
