@@ -45,6 +45,11 @@ class VirtualEsp32Client(private val context: Context) {
         const val EVENT_GPIO_CHANGED = "dev.virtualesp32.event.GPIO_CHANGED"
         const val EVENT_ERROR = "dev.virtualesp32.event.ERROR"
         const val EVENT_STATUS = "dev.virtualesp32.event.STATUS"
+        const val ACTION_C6_START = "dev.virtualesp32.action.C6_START"
+        const val ACTION_C6_RUN = "dev.virtualesp32.action.C6_RUN"
+        const val ACTION_C6_QUERY = "dev.virtualesp32.action.C6_QUERY"
+        const val ACTION_C6_STOP = "dev.virtualesp32.action.C6_STOP"
+        const val EVENT_C6_STATUS = "dev.virtualesp32.event.C6_STATUS"
         const val EVENT_GPIO_VALUE = "dev.virtualesp32.event.GPIO_VALUE"
         const val EVENT_FIRMWARE_LOADED = "dev.virtualesp32.event.FIRMWARE_LOADED"
         const val EVENT_FIRMWARE_EJECTED = "dev.virtualesp32.event.FIRMWARE_EJECTED"
@@ -57,6 +62,12 @@ class VirtualEsp32Client(private val context: Context) {
         val firmware: String,
         /** Time of the latest real STATUS reply. */
         val receivedAtMs: Long = System.currentTimeMillis()
+    )
+
+    data class C6Status(
+        val state: String, val simulatedSeconds: Double, val packetEdScans: Int,
+        val packetPeakDbm: Int, val channel26Injections: Int, val overlapTicks: Int,
+        val message: String = ""
     )
 
     data class FirmwareInfo(
@@ -94,6 +105,8 @@ class VirtualEsp32Client(private val context: Context) {
     val lastError: StateFlow<String?> = _lastError
 
     private val _firmwareInfo = MutableStateFlow<FirmwareInfo?>(null)
+    private val _c6Status = MutableStateFlow<C6Status?>(null)
+    val c6Status: StateFlow<C6Status?> = _c6Status
     val firmwareInfo: StateFlow<FirmwareInfo?> = _firmwareInfo
 
     // Autonomous-investigation support (additive, no existing behavior
@@ -153,6 +166,21 @@ class VirtualEsp32Client(private val context: Context) {
                         IntelEventBus.publish(IntelEvent.IntelError("VirtualESP32", msg.take(500)))
                     } catch (_: Exception) {
                     }
+                }
+                EVENT_C6_STATUS -> {
+                    val json = intent.getStringExtra("data") ?: return
+                    try {
+                        val j = JSONObject(json)
+                        _c6Status.value = C6Status(
+                            state = j.optString("state", "UNKNOWN"),
+                            simulatedSeconds = j.optDouble("simulatedSeconds", 0.0),
+                            packetEdScans = j.optInt("packetEdScans", 0),
+                            packetPeakDbm = j.optInt("packetPeakDbm", -127),
+                            channel26Injections = j.optInt("channel26Injections", 0),
+                            overlapTicks = j.optInt("overlapTicks", 0),
+                            message = j.optString("message", "")
+                        )
+                    } catch (_: Exception) {}
                 }
                 EVENT_STATUS -> {
                     val json = intent.getStringExtra("data") ?: return
@@ -261,6 +289,7 @@ class VirtualEsp32Client(private val context: Context) {
                 addAction(EVENT_GPIO_CHANGED)
                 addAction(EVENT_ERROR)
                 addAction(EVENT_STATUS)
+                addAction(EVENT_C6_STATUS)
                 addAction(EVENT_GPIO_VALUE)
                 addAction(EVENT_FIRMWARE_LOADED)
                 addAction(EVENT_FIRMWARE_EJECTED)
@@ -341,6 +370,12 @@ class VirtualEsp32Client(private val context: Context) {
     }
 
     fun queryStatus() = sendCommand(ACTION_QUERY_STATUS)
+
+    fun startC6Simulation() = sendCommand(ACTION_C6_START)
+    fun runC6Simulation(seconds: Double = 600.0) =
+        sendCommand(ACTION_C6_RUN) { it.putExtra("seconds", seconds) }
+    fun queryC6Simulation() = sendCommand(ACTION_C6_QUERY)
+    fun stopC6Simulation() = sendCommand(ACTION_C6_STOP)
 
     fun readGpio2() = sendCommand(ACTION_READ_GPIO) { it.putExtra("pin", 2) }
 
