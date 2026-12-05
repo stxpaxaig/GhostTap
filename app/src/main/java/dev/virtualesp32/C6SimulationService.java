@@ -13,6 +13,7 @@ import org.json.JSONObject;
 public final class C6SimulationService extends Service {
     public static final String ACTION_START = "dev.virtualesp32.action.C6_START";
     public static final String ACTION_RUN = "dev.virtualesp32.action.C6_RUN";
+    public static final String ACTION_ADVANCE = "dev.virtualesp32.action.C6_ADVANCE";
     public static final String ACTION_QUERY = "dev.virtualesp32.action.C6_QUERY";
     public static final String ACTION_STOP = "dev.virtualesp32.action.C6_STOP";
     public static final String ACTION_CREATE = "dev.virtualesp32.action.C6_CREATE";
@@ -45,6 +46,10 @@ public final class C6SimulationService extends Service {
         else if (ACTION_RUN.equals(action)) {
             double seconds = intent.getDoubleExtra("seconds", 10.0);
             runTo(Math.max(0.0, Math.min(600.0, seconds)) * 1_000_000_000.0);
+        } else if (ACTION_ADVANCE.equals(action)) {
+            double seconds = Math.max(0.0, Math.min(600.0, intent.getDoubleExtra("seconds", 10.0)));
+            C6SimulationRuntime r = requireRuntime();
+            runTo(Math.min(3_600_000_000_000.0, r.nowNs() + seconds * 1_000_000_000.0));
         } else if (ACTION_CREATE.equals(action)) createNetwork();
         else if (ACTION_ADD_NODE.equals(action)) addNode(intent);
         else if (ACTION_LOAD_IMAGE.equals(action)) loadImage(intent);
