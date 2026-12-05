@@ -109,6 +109,10 @@ class MainActivity : ComponentActivity() {
         // Bring the companion IPC online as the app opens; VNIC and the
         // operation registry receive the same live client immediately.
         vesp32Client.connect()
+        // ESP32sim is embedded: bring the C6 execution engine online on every
+        // Ghost Tap launch. The service owns its native runtime and stays ready
+        // while Android allows the foreground service to run.
+        vesp32Client.startC6Simulation()
         intelVm.attachVesp32(vesp32Client)
 
         setContent {
