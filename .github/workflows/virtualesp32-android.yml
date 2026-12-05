@@ -70,6 +70,16 @@ jobs:
           cp esp32sim-src/web/wasm/fw/public/c6-contiki-bootloader.bin virtual-esp32/app/src/main/assets/c6-sim/
           cp esp32sim-src/web/wasm/fw/public/c6-contiki-ptable.bin virtual-esp32/app/src/main/assets/c6-sim/
           cp esp32sim-src/web/wasm/fw/public/c6-contiki.bin virtual-esp32/app/src/main/assets/c6-sim/
+          # Ghost Tap embeds the same native runtime and firmware assets directly.
+          mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/assets/c6-sim
+          cp esp32sim-src/target/aarch64-linux-android/release/libesp32sim_wasm.so app/src/main/jniLibs/arm64-v8a/
+          cp esp32sim-src/roms/esp32c6_rev0_rom.elf app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-energy-bootloader.bin app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-energy-ptable.bin app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-energy_scan.bin app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-contiki-bootloader.bin app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-contiki-ptable.bin app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-contiki.bin app/src/main/assets/c6-sim/
 
       - name: Run protocol and firmware-image conformance vectors
         working-directory: virtual-esp32
