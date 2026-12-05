@@ -365,6 +365,34 @@ fun GhostTapApp(
     }
     /** Intelligence-first dispatch: VNIC reasons over the live capability registry before legacy direct matching. */
     suspend fun runIntelligentCommand(text: String) {
+        // Deterministic app-level intents must not fall through to device matching.
+        val normalizedCommand = text.trim().lowercase()
+            .replace(Regex("[^a-z0-9 ]"), " ")
+            .replace(Regex("\\s+"), " ")
+        val asksSystemStatus = normalizedCommand in setOf(
+            "check system", "check the system", "system check",
+            "check system status", "check the system status",
+            "run a system diagnostic", "diagnose the system"
+        )
+        val asksC6Simulation = listOf(
+            "esp32 simulation", "esp32 sim", "c6 simulation",
+            "esp32 c6", "energy scanner simulation", "802 15 4 simulation"
+        ).any { normalizedCommand.contains(it) }
+
+        if (asksSystemStatus) {
+            addDoItLine("SYSTEM STATUS — Ghost Tap app-level diagnostic")
+            addDoItLine("Command dispatcher: active")
+            addDoItLine("Capability catalog: ${if (operationCatalogReady.value) "ready" else "not ready"}")
+            addDoItLine("Runtime status: $commandStatusLine")
+            addDoItLine("No USB/UART connection was requested or started.")
+            return
+        }
+        if (asksC6Simulation) {
+            addDoItLine("Opening the embedded ESP32-C6 simulation workspace.")
+            nav.navigate("vesp32") { launchSingleTop = true }
+            return
+        }
+
         // Wait briefly for the app's complete operation catalog. This
         // closes the cold-start race where a fast first command could
         // arrive before the registration LaunchedEffect had finished.
@@ -1367,6 +1395,7 @@ private fun HomeScreen(
             // timeline; nothing connects until you tap a device.
             TerminalButton("Investigate the unfamiliar", onDiscoverBluetooth)
             TerminalButton("Stop finding", onStop)
+            TerminalButton("ESP32-C6 Simulation", onOpenVesp32)
             TerminalButton("Activity log", onOpenLogs)
         }
 
