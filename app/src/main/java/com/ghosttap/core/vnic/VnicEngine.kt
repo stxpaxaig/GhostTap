@@ -286,7 +286,8 @@ class VnicEngine(
             "BLE" to caps.count { it.id.contains("ble", true) || it.id.contains("bluetooth", true) },
             "NFC" to caps.count { it.id.contains("nfc", true) },
             "NETWORK" to caps.count { it.id.contains("net.", true) || it.id.contains("network", true) || it.id.contains("wifi", true) },
-            "USB/UART" to caps.count { it.id.contains("usb", true) || it.id.contains("uart", true) || it.id.contains("serial", true) }
+            "USB/UART" to caps.count { it.id.contains("usb", true) || it.id.contains("uart", true) || it.id.contains("serial", true) },
+            "ESP32-C6" to caps.count { it.id.startsWith("esp32c6.") }
         )
         groups.forEach { (name, count) -> lines += "$name: $count registered operation(s); live connection is target-dependent" }
         lines += "Capability registry: ${caps.size} live operation(s) across all registered subsystems"
