@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application android:theme="@android:style/Theme.Material.NoActionBar" android:label="Virtual ESP32" android:allowBackup="false" android:supportsRtl="true">
@@ -20,6 +21,7 @@
         <service android:name=".VirtualDeviceService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <!-- IPC bridge for controller apps (e.g. GHOST TAP). Exported so an
              external app can send commands. -->
+        <service android:name=".C6SimulationService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".VirtualEsp32BridgeService" android:exported="true">
             <intent-filter>
                 <action android:name="dev.virtualesp32.action.BRIDGE" />
@@ -40,6 +42,10 @@
                 <action android:name="dev.virtualesp32.action.WRITE_GPIO" />
                 <action android:name="dev.virtualesp32.action.QUERY_STATUS" />
                 <action android:name="dev.virtualesp32.action.READ_GPIO" />
+                <action android:name="dev.virtualesp32.action.C6_START" />
+                <action android:name="dev.virtualesp32.action.C6_RUN" />
+                <action android:name="dev.virtualesp32.action.C6_QUERY" />
+                <action android:name="dev.virtualesp32.action.C6_STOP" />
             </intent-filter>
         </receiver>
     </application>
