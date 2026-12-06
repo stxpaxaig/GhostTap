@@ -39,7 +39,8 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 val engine = IntelEngine(
                     vm, netVm, usbVm, visualIntelVm, IntelDb.get(application),
-                    additionalViewModels = listOf(termuxVm)
+                    shizuku = shizukuVm,
+                    additionalViewModels = listOf(termuxVm, shizukuVm)
                 )
                 return IntelViewModel(application, engine) as T
             }
