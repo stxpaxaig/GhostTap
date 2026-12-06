@@ -33,6 +33,7 @@ class IntelEngine(
     private val visual: VisualIntelViewModel,
     /** Optional: when present, proposed extensions are persisted for restore. */
     private val db: IntelDatabase? = null,
+    private val shizuku: com.ghosttap.ShizukuViewModel? = null,
     /** Additional live ViewModels whose public operations must be included in capability audits. */
     private val additionalViewModels: List<Any> = emptyList()
 ) {
@@ -55,6 +56,7 @@ class IntelEngine(
         registerUsb()
         registerNfc()
         registerSystem()
+        registerShizuku()
     }
 
     /** Runs one registered capability by id. Unknown ids come back as ok=false, never crash. */
@@ -198,6 +200,33 @@ class IntelEngine(
      */
     fun usbEsp32Status(): String = usb.esp32Status
 
+    // ---------- SHIZUKU / SUI ----------
+    /** Optional privileged backend; only fixed read-only diagnostics are exposed. */
+    private fun registerShizuku() {
+        val backend = shizuku ?: return
+        val diagnostics = listOf(
+            Triple("identity", "Check Shizuku execution identity", "Reports whether the approved backend runs as Android shell or root."),
+            Triple("device", "Read Android device information", "Reads basic manufacturer, model and Android version properties."),
+            Triple("third_party_apps", "List user-installed applications", "Reads the package list for user-installed apps."),
+            Triple("battery", "Read Android battery state", "Reads the current battery service snapshot."),
+            Triple("wifi_state", "Read Android Wi-Fi state", "Reads the Wi-Fi service status when the Android version exposes it."),
+        )
+        diagnostics.forEach { (commandId, title, detail) ->
+            reg(
+                id = "system.shizuku.$commandId",
+                title = title,
+                detail = detail,
+                category = "SYSTEM",
+                riskLevel = "READ",
+                outputs = listOf("diagnostic output"),
+                preconditions = listOf("Shizuku or Sui must be running and Ghost Tap must have explicit permission."),
+                effects = "Runs one fixed, read-only diagnostic in Ghost Tap's Shizuku UserService. It does not change device settings.",
+                verified = false,
+                sourceMethod = "ShizukuViewModel.runReadOnlyDiagnostic",
+                run = { backend.runReadOnlyDiagnostic(commandId) }
+            )
+        }
+    }
     // ---------- helpers ----------
 
     /** Wait for the network-tools log to grow, then return the new lines. */
