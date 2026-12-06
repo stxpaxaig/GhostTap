@@ -15,6 +15,7 @@ import com.ghosttap.core.OpResult
  * the user recognises where they are going.
  */
 fun registerSeedOperations() {
+    registerShizukuOperations()
     OperationRegistry.register(
         screenOperation(
             id = "screen.usb_uart",
@@ -97,3 +98,41 @@ private fun screenOperation(
     verified = false,
     route = route
 )
+
+
+/** Publish real Shizuku read-only tools into the shared operation picker. */
+private fun registerShizukuOperations() {
+    val tools = listOf(
+        "identity" to "Check Android execution identity",
+        "device" to "Read Android device information",
+        "third_party_apps" to "List installed applications",
+        "battery" to "Inspect battery state",
+        "wifi_state" to "Inspect Wi-Fi state",
+        "processes" to "Inspect running processes",
+        "storage" to "Inspect device storage",
+        "memory" to "Inspect system memory",
+        "network_interfaces" to "Inspect network interfaces",
+        "app_permissions" to "Inspect app permission declarations"
+    )
+    tools.forEach { (commandId, title) ->
+        OperationRegistry.register(
+            Operation(
+                id = "system.shizuku.$commandId",
+                title = title,
+                description = "Runs a fixed read-only Android command through Shizuku/Sui and returns its actual output.",
+                area = OperationArea.SYSTEM,
+                execute = { context ->
+                    val backend = context.shizuku
+                    if (backend == null) {
+                        OpResult(false, "Shizuku/Sui backend is not attached to this session.")
+                    } else {
+                        backend.runReadOnlyDiagnostic(commandId)
+                    }
+                },
+                riskLevel = "READ",
+                verified = false,
+                sourceMethods = listOf("ShizukuViewModel.runReadOnlyDiagnostic")
+            )
+        )
+    }
+}

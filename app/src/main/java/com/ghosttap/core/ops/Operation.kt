@@ -5,6 +5,7 @@ import com.ghosttap.IntelViewModel
 import com.ghosttap.NetworkToolsViewModel
 import com.ghosttap.TermuxViewModel
 import com.ghosttap.UsbUartViewModel
+import com.ghosttap.ShizukuViewModel
 import com.ghosttap.VisualIntelViewModel
 import com.ghosttap.core.IntelEngine
 import com.ghosttap.core.OpResult
@@ -92,6 +93,8 @@ class OperationContext(
     val vesp32: VirtualEsp32Client? = null,
     /** The Termux ViewModel, for the Termux operations. Null = Termux unavailable. */
     val termux: TermuxViewModel? = null,
+    /** Authorized Shizuku/Sui backend for phone-only system operations. */
+    val shizuku: ShizukuViewModel? = null,
     /** The app's application context, for reading a bundled file (the
      * Virtual ESP32 software that ships inside Ghost Tap). Null = unavailable. */
     val appContext: android.content.Context? = null,

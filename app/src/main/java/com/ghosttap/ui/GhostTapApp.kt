@@ -163,7 +163,7 @@ fun GhostTapApp(
     // call, so it must run here, outside the remember calculation
     // below; the remembered context just receives the plain value.
     val bundledAppContext = LocalContext.current.applicationContext
-    val operationContext = remember(viewModel, usbViewModel, netViewModel, visualIntelVm, intelVm, termuxViewModel) {
+    val operationContext = remember(viewModel, usbViewModel, netViewModel, visualIntelVm, intelVm, termuxViewModel, shizukuViewModel) {
         OperationContext(
             ble = viewModel,
             usb = usbViewModel,
@@ -173,6 +173,7 @@ fun GhostTapApp(
             engine = intelVm.engine,
             vesp32 = vesp32Client,
             termux = termuxViewModel,
+            shizuku = shizukuViewModel,
             navigate = { route -> opScope.launch { nav.navigate(route) { launchSingleTop = true } } },
             requestPermissions = onNeedPermissions,
             selectFirmware = onSelectFirmware,
