@@ -1221,6 +1221,55 @@ fun GhostTapApp(
     }
 }
 
+@Composable
+private fun DiscoveryHomeHeader(findingCount: Int, unidentifiedCount: Int, scanning: Boolean, onDiscover: () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Color(0xFF091510), RoundedCornerShape(14.dp))
+        .border(1.dp, Accent.copy(alpha = 0.55f), RoundedCornerShape(14.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("GHOST TAP", color = Accent, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleLarge)
+        Text("REAL-WORLD DISCOVERY", color = Dim, fontFamily = FontFamily.Monospace)
+        Text(if (findingCount == 0) "Nothing observed yet. Start an investigation to see what is actually around you."
+            else "$findingCount things observed · $unidentifiedCount still unidentified", color = Color.White,
+            style = MaterialTheme.typography.bodyLarge)
+        TerminalButton(if (scanning) "Searching nearby…" else "Discover nearby devices", onDiscover, enabled = !scanning)
+    }
+}
+
+@Composable
+private fun DiscoveryFeedPanel(findings: List<com.ghosttap.core.investigate.LiveTarget>, onOpen: (com.ghosttap.core.investigate.LiveTarget) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("DISCOVERIES", color = Accent, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleMedium)
+        if (findings.isEmpty()) {
+            Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(10.dp)).padding(14.dp)) {
+                Text("Your discovery feed is empty.", color = Color.White)
+                Text("When Ghost Tap observes a real device, tag, host, or visual clue, it will appear here with an explanation.",
+                    color = Dim, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        findings.take(6).forEach { item ->
+            val report = item.report
+            Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(10.dp))
+                .border(1.dp, if (report.believedIdentity == "UNKNOWN") Cyan.copy(alpha = 0.55f) else Accent.copy(alpha = 0.28f), RoundedCornerShape(10.dp)).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (report.believedIdentity == "UNKNOWN") "UNIDENTIFIED FINDING" else "OBSERVED",
+                        color = if (report.believedIdentity == "UNKNOWN") Cyan else Accent, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
+                    Text(report.confidence.name.lowercase().replaceFirstChar { it.uppercase() }, color = Dim, style = MaterialTheme.typography.bodySmall)
+                }
+                Text(report.targetLabel, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Text(if (report.believedIdentity == "UNKNOWN") "Ghost Tap has not identified this ${report.targetKind.lowercase()} yet."
+                    else "Identified as ${report.believedIdentity}.", color = Dim)
+                report.evidence.take(2).forEach { evidence -> Text("• $evidence", color = Color.LightGray, style = MaterialTheme.typography.bodySmall) }
+                item.aiText?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, color = Cyan, style = MaterialTheme.typography.bodySmall, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                }
+                if (report.capabilities.isNotEmpty()) Text("Can do: " + report.capabilities.take(3).joinToString { it.label },
+                    color = Accent, style = MaterialTheme.typography.bodySmall)
+                TerminalButton("Explore this finding") { onOpen(item) }
+            }
+        }
+    }
+}
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HomeScreen(
@@ -1307,17 +1356,24 @@ private fun HomeScreen(
             .background(Bg),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        GhostCommandCenterHeader(
-            status = status,
-            bluetoothEnabled = btEnabled,
+        DiscoveryHomeHeader(
+            findingCount = LiveTargetStore.all().size,
+            unidentifiedCount = LiveTargetStore.all().count { it.report.believedIdentity == "UNKNOWN" },
             scanning = isScanning,
-            targetCount = targets.size,
-            activeTaskTitle = activeTaskSession?.targetTitle,
-            activeTaskState = activeTaskSession?.let { workspaceConnectionLabel(it) },
-            activeTaskRoute = activeTaskSession?.route
+            onDiscover = onDiscoverBluetooth
+        )
+        DiscoveryFeedPanel(
+            findings = LiveTargetStore.all(),
+            onOpen = { finding ->
+                val route = finding.route
+                if (route != null) onOpenRoute?.invoke(route)
+                else if (finding.source == InvestigationSource.BLE) {
+                    finding.report.targetId?.removePrefix("ble:")?.let(onOpenTarget)
+                }
+            }
         )
 
-        // The home command box is the primary entry point. The engine
+        // The command box remains available, but discoveries lead Home.
         // routes successful bring-up into the matching function workspace.
         // buttons. Type what you want, Ghost Tap does it and shows
         // what happened, right there.
