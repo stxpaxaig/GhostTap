@@ -31,6 +31,9 @@ public final class C6SimulationService extends Service {
     private Thread idleWorker;
     private volatile boolean idleEnabled;
     private volatile boolean stopping;
+    // Preserve the real startup failure across heartbeat/status queries. A query
+    // must never replace an actionable native/asset error with a generic STOPPED.
+    private volatile String lastStartupFailure = "";
 
     @Override public void onCreate() { super.onCreate(); createChannel(); }
     @Override public IBinder onBind(Intent intent) { return null; }
@@ -74,10 +77,14 @@ public final class C6SimulationService extends Service {
                 // foreground service while ROM and firmware are loading.
                 publish("INITIALIZING", "Embedded ESP32-C6 runtime is starting");
             } else {
-                publish("STOPPED", "No ESP32-C6 simulation session is active");
-                stopForeground(true);
-                stopSelf(startId);
-                return START_NOT_STICKY;
+                String failure = lastStartupFailure;
+                if (!failure.isEmpty()) {
+                    publish("ERROR", failure);
+                } else {
+                    publish("STOPPED", "No ESP32-C6 simulation session is active; startup has not completed");
+                }
+                // Keep the foreground service alive so the user can reinitialize
+                // and so a later query cannot erase the original failure.
             }
         }
         return START_STICKY;
@@ -185,6 +192,8 @@ public final class C6SimulationService extends Service {
         synchronized (lock) { if (runtime != null) { publishStats("READY"); return; } }
         if (worker != null && worker.isAlive()) return;
         stopping = false;
+        lastStartupFailure = "";
+        publish("INITIALIZING", "Loading embedded ESP32-C6 native runtime and firmware");
         worker = new Thread(() -> {
             C6SimulationRuntime created = null;
             try {
@@ -205,7 +214,12 @@ public final class C6SimulationService extends Service {
                 publishStats("READY");
             } catch (Throwable t) {
                 if (created != null) created.close();
-                publish("ERROR", "ESP32-C6 startup failed: " + t.getMessage());
+                String detail = t.getMessage();
+                if (detail == null || detail.trim().isEmpty()) detail = t.getClass().getName();
+                else detail = t.getClass().getSimpleName() + ": " + detail;
+                lastStartupFailure = "ESP32-C6 startup failed — " + detail;
+                android.util.Log.e("GhostTap-C6", lastStartupFailure, t);
+                publish("ERROR", lastStartupFailure);
             }
         }, "ghosttap-c6-setup");
         worker.start();
