@@ -118,3 +118,16 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 3. Keep a strict implementation state per feature: planned, source-implemented, fixture-tested, adapter-connected, hardware-tested.
 4. For the Levoit experiment, first identify the exact VSync app and board revision and map the OTA topology. Do not assume a packet capture from the phone will include the purifier's firmware download.
 5. Preserve the user's existing working functions; no removal or replacement without explicit instruction.
+
+
+## 10. Shizuku / Sui backend (2026-12-06)
+
+- Reviewed https://github.com/krishna3163/OmniShizuku, including its Shizuku Connectors guide, ADB startup state-machine documentation, and PorterShell UserService implementation.
+- OmniShizuku is GPL-3.0. No OmniShizuku source code has been copied into Ghost Tap; its documented patterns were used as engineering reference only.
+- Added the official MIT-licensed Shizuku API and provider dependencies at version 13.1.5, plus the required `ShizukuProvider` manifest entry.
+- Added a Shizuku UserService AIDL contract and a dedicated service implementation. Its interface exposes five fixed read-only diagnostics only; arbitrary shell text is not accepted.
+- Added ShizukuClient lifecycle/permission handling, ShizukuViewModel, and a dedicated Android privileged-backend workspace.
+- Registered Shizuku/Sui as a peer engine alongside Termux and published its read-only diagnostics into the capability registry.
+- Current diagnostics: execution identity, device properties, third-party package list, battery state, and Wi-Fi state.
+- All Shizuku operations remain `verified=false` until exercised on a physical phone. CI compilation does not prove binder acquisition, permission grant, UserService startup, or command results.
+- Full design, source links, allowlist, privilege boundaries and deferred work: `docs/SHIZUKU-INTEGRATION.md`.
