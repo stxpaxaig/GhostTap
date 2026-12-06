@@ -20,6 +20,7 @@ class ShizukuClient(private val context: Context) {
         const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
         private const val SERVICE_TAG = "ghosttap.readonly.diagnostics"
         private const val SERVICE_VERSION = 1
+        private val ALLOWED_DIAGNOSTICS = setOf("identity", "device", "third_party_apps", "battery", "wifi_state")
     }
 
     @Volatile private var remote: IShizukuShellService? = null
@@ -117,9 +118,4 @@ class ShizukuClient(private val context: Context) {
 
     fun isServiceConnected(): Boolean = remote != null
 
-    companion object {
-        private val ALLOWED_DIAGNOSTICS = setOf(
-            "identity", "device", "third_party_apps", "battery", "wifi_state"
-        )
-    }
 }
