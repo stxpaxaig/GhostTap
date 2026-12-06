@@ -14,8 +14,15 @@ import java.io.InputStream;
  */
 public final class C6SimulationRuntime implements AutoCloseable {
     static {
-        System.loadLibrary("esp32sim_wasm");
-        System.loadLibrary("ghosttap_c6_jni");
+        try {
+            System.loadLibrary("esp32sim_wasm");
+            System.loadLibrary("ghosttap_c6_jni");
+        } catch (Throwable error) {
+            throw new ExceptionInInitializerError(
+                "C6 native runtime load failed; process64=" + android.os.Process.is64Bit() +
+                "; supportedAbis=" + java.util.Arrays.toString(android.os.Build.SUPPORTED_ABIS) +
+                "; cause=" + error.getClass().getName() + ": " + error.getMessage());
+        }
     }
 
     private long handle;
