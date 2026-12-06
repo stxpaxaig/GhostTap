@@ -234,6 +234,8 @@ fun GhostTapApp(
         // Termux as a peer engine (v2, 2026-11-16): registered once;
         // the registry ignores a second registration.
         EngineRegistry.register(TermuxEngine(termuxViewModel))
+        // Shizuku/Sui is a separate, explicitly authorized Android execution backend.
+        EngineRegistry.register(com.ghosttap.core.engines.ShizukuEngine(shizukuViewModel))
         // Termux in plans (v3 piece 3): the planner and the reasoners
         // ask this gate before offering any Termux step — setting on,
         // Termux installed + permission on, and the last real probe
