@@ -33,6 +33,11 @@ android {
     }
 
     ndkVersion = "27.2.12479018"
+    // The embedded C6 simulator ships native libraries for both supported
+    // Android ARM process ABIs; avoid packaging incompatible partial ABIs.
+    defaultConfig {
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+    }
 
     externalNativeBuild {
         cmake {
