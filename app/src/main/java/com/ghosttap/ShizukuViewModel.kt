@@ -100,30 +100,48 @@ class ShizukuViewModel(application: Application) : AndroidViewModel(application)
         if (serviceConnected) status = "Connected. Read-only diagnostics are available."
     }
 
-    fun runDiagnostic(commandId: String, title: String) {
+    suspend fun runReadOnlyDiagnostic(commandId: String): com.ghosttap.core.OpResult {
         if (!client.hasPermission()) {
-            status = "Grant Shizuku permission before running diagnostics."
             refresh()
-            return
+            return com.ghosttap.core.OpResult(false, "Shizuku is not authorized for Ghost Tap.")
         }
         if (!client.isServiceConnected()) {
             connect()
-            status = "Connecting the privileged service. Tap the diagnostic again once connected."
-            return
+            return com.ghosttap.core.OpResult(false, "Shizuku execution service is still connecting. Retry after it connects.")
         }
-        busy = true
-        result = ""
-        viewModelScope.launch {
-            val output = withContext(Dispatchers.IO) {
-                runCatching { client.runReadOnly(commandId) }
-                    .getOrElse { "Diagnostic failed: ${it.javaClass.simpleName}: ${it.message.orEmpty()}" }
-            }
-            result = "$title\n$output"
-            busy = false
-            status = "Diagnostic finished. No device settings or data were changed."
+        return withContext(Dispatchers.IO) {
+            runCatching { client.runReadOnly(commandId) }.fold(
+                onSuccess = { output ->
+                    result = output
+                    status = "Diagnostic finished. No device settings or data were changed."
+                    com.ghosttap.core.OpResult(true, "Read-only diagnostic completed.", output)
+                },
+                onFailure = { error ->
+                    com.ghosttap.core.OpResult(false, "Diagnostic failed: ${error.javaClass.simpleName}: ${error.message.orEmpty()}")
+                }
+            )
         }
     }
 
+    fun runDiagnostic(commandId: String, title: String) {
+        busy = true
+        result = ""
+        viewModelScope.launch {
+            val outcome = runReadOnlyDiagnostic(commandId)
+            result = title + "\n" + if (outcome.ok) outcome.data else outcome.summary
+            busy = false
+        }
+    }
+
+    suspend fun healthCheck(): com.ghosttap.core.OpResult {
+        refresh()
+        return when {
+            !binderConnected -> com.ghosttap.core.OpResult(false, "Shizuku/Sui binder is not running.")
+            !permissionGranted -> com.ghosttap.core.OpResult(false, "Ghost Tap has not been granted Shizuku permission.")
+            serviceConnected -> com.ghosttap.core.OpResult(true, "Shizuku UserService is connected.", privilege)
+            else -> com.ghosttap.core.OpResult(false, "Shizuku is available but the Ghost Tap UserService is not connected.")
+        }
+    }
     fun openShizuku() {
         val app = getApplication<Application>()
         val opened = runCatching {
