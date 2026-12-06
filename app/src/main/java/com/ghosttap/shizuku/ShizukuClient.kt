@@ -1,0 +1,125 @@
+package com.ghosttap.shizuku
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.os.IBinder
+import android.os.RemoteException
+import rikka.shizuku.Shizuku
+
+/**
+ * Official Shizuku/Sui API adapter.
+ *
+ * The UserService is intentionally limited to a fixed read-only diagnostic
+ * allowlist. Ghost Tap does not accept arbitrary shell text through this API.
+ */
+class ShizukuClient(private val context: Context) {
+    companion object {
+        const val REQUEST_PERMISSION_CODE = 0x4754
+        const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
+        private const val SERVICE_TAG = "ghosttap.readonly.diagnostics"
+        private const val SERVICE_VERSION = 1
+    }
+
+    @Volatile private var remote: IShizukuShellService? = null
+    @Volatile private var bindRequested = false
+
+    private val args by lazy {
+        Shizuku.UserServiceArgs(
+            ComponentName(context, GhostTapShizukuUserService::class.java)
+        )
+            .daemon(false)
+            .processNameSuffix("ghosttap_shizuku")
+            .tag(SERVICE_TAG)
+            .version(SERVICE_VERSION)
+    }
+
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            remote = IShizukuShellService.Stub.asInterface(service)
+            bindRequested = true
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            remote = null
+            bindRequested = false
+        }
+    }
+
+    fun isManagerInstalled(): Boolean = try {
+        @Suppress("DEPRECATION")
+        context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0)
+        true
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    } catch (_: Exception) {
+        false
+    }
+
+    fun binderAlive(): Boolean = try {
+        Shizuku.pingBinder()
+    } catch (_: Throwable) {
+        false
+    }
+
+    fun hasPermission(): Boolean = try {
+        binderAlive() && !Shizuku.isPreV11() &&
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    } catch (_: Throwable) {
+        false
+    }
+
+    fun privilegeLabel(): String = try {
+        when (Shizuku.getUid()) {
+            0 -> "ROOT"
+            2000 -> "ADB / SHELL"
+            else -> "UID ${Shizuku.getUid()}"
+        }
+    } catch (_: Throwable) {
+        "UNKNOWN"
+    }
+
+    fun requestPermission() {
+        if (!binderAlive()) return
+        if (Shizuku.isPreV11()) return
+        if (!hasPermission()) Shizuku.requestPermission(REQUEST_PERMISSION_CODE)
+    }
+
+    fun bindIfAllowed(): Boolean {
+        if (!binderAlive() || !hasPermission()) return false
+        if (remote != null || bindRequested) return true
+        return try {
+            bindRequested = true
+            Shizuku.bindUserService(args, connection)
+            true
+        } catch (_: Throwable) {
+            bindRequested = false
+            remote = null
+            false
+        }
+    }
+
+    @Throws(RemoteException::class)
+    fun runReadOnly(commandId: String): String {
+        require(commandId in ALLOWED_DIAGNOSTICS) { "Diagnostic is not allowlisted" }
+        val service = remote ?: throw IllegalStateException("Shizuku execution service is not connected")
+        return service.runReadOnly(commandId)
+    }
+
+    fun unbind() {
+        remote = null
+        if (bindRequested) {
+            runCatching { Shizuku.unbindUserService(args, connection, true) }
+        }
+        bindRequested = false
+    }
+
+    fun isServiceConnected(): Boolean = remote != null
+
+    companion object {
+        private val ALLOWED_DIAGNOSTICS = setOf(
+            "identity", "device", "third_party_apps", "battery", "wifi_state"
+        )
+    }
+}
