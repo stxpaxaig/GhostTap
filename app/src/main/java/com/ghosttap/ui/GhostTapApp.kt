@@ -1416,6 +1416,10 @@ private fun HomeScreen(
             onOpenRoute?.invoke("termux")
         }
 
+        TerminalButton("SHIZUKU / SUI · ANDROID PRIVILEGED BACKEND") {
+            onOpenRoute?.invoke("shizuku")
+        }
+
         TaskWorkspacePanel(
             session = activeTaskSession,
             onContinue = { instruction ->
