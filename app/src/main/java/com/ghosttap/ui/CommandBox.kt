@@ -16,6 +16,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,7 @@ fun CommandBox(
     onTermuxSetup: (() -> Unit)? = null
 ) {
     var text by remember { mutableStateOf("") }
+    var detailsExpanded by remember { mutableStateOf(false) }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
@@ -64,10 +66,8 @@ fun CommandBox(
                 color = ComposerMuted,
                 style = MaterialTheme.typography.bodySmall
             )
-            if (statusLine.isNotBlank()) {
-                Surface(color = Color(0xFF0B1118), shape = RoundedCornerShape(12.dp)) {
-                    Text(statusLine, modifier = Modifier.padding(11.dp), color = ComposerMuted, style = MaterialTheme.typography.bodySmall)
-                }
+            if (busy) {
+                Text("Ghost Tap is working on your request…", color = ComposerAccent, style = MaterialTheme.typography.bodySmall)
             }
             if (showTermuxSetup) {
                 Button(
@@ -104,11 +104,15 @@ fun CommandBox(
                 Text(if (busy) "Investigating and connecting…" else "Start task")
             }
             if (lines.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text("TASK ACTIVITY", color = ComposerAccent, style = MaterialTheme.typography.labelLarge)
-                Text(request, color = ComposerText, style = MaterialTheme.typography.bodySmall)
-                lines.forEach { line ->
-                    Text("• $line", color = ComposerMuted, style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { detailsExpanded = !detailsExpanded }) {
+                    Text(if (detailsExpanded) "Hide task details" else "View task details",
+                        color = ComposerMuted, style = MaterialTheme.typography.bodySmall)
+                }
+                if (detailsExpanded) {
+                    Text(request, color = ComposerText, style = MaterialTheme.typography.bodySmall)
+                    lines.forEach { line ->
+                        Text("• $line", color = ComposerMuted, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
             if (tvCandidates.isNotEmpty()) {
