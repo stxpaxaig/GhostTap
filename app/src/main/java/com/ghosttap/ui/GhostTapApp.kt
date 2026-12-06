@@ -5069,8 +5069,16 @@ private fun LiveTranslatorFeed(viewModel: GhostTapViewModel, target: ScanTarget)
     val tick = viewModel.uiTick
     val feed = remember(tick) { viewModel.packetFeedFor(target.id).takeLast(30).reversed() }
     var sendNote by remember { mutableStateOf("") }
+    // Keep prepared actions and learned controls ahead of the live stream.
+    // The stream can grow into a long scroll, so it stays tucked away until
+    // the user explicitly opens it.
+    var expanded by remember(target.id) { mutableStateOf(false) }
 
-    Text("LIVE TRANSLATOR", color = Accent, fontFamily = FontFamily.Monospace)
+    Text("LIVE BLUETOOTH READINGS (${feed.size})", color = Accent, fontFamily = FontFamily.Monospace)
+    TerminalButton(if (expanded) "Hide live readings" else "Show live readings") {
+        expanded = !expanded
+    }
+    if (!expanded) return
     if (feed.isEmpty()) {
         Text("Nothing yet — tap Listen on a connection or use the device.",
             color = Color.Gray, fontFamily = FontFamily.Monospace)
