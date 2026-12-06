@@ -131,3 +131,13 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Current diagnostics: execution identity, device properties, third-party package list, battery state, and Wi-Fi state.
 - All Shizuku operations remain `verified=false` until exercised on a physical phone. CI compilation does not prove binder acquisition, permission grant, UserService startup, or command results.
 - Full design, source links, allowlist, privilege boundaries and deferred work: `docs/SHIZUKU-INTEGRATION.md`.
+
+
+## 11. Phone-only Shizuku execution expansion (2026-12-06)
+
+- Commit `afabd19d57a0875ae6986c923cedfe8c3673f679` expands the fixed Shizuku UserService allowlist with five additional read-only operations: process table, storage usage, kernel memory snapshot, network interfaces, and package permission declarations.
+- These operations use fixed argv definitions; no arbitrary user-provided shell strings are accepted.
+- Commit `20172dbee8b30acb22d77cb5cfc22f6499e2e64b` attaches `ShizukuViewModel` to the shared `OperationContext` and publishes all ten Shizuku read-only tools into the same operation registry/picker used by other phone-only capabilities.
+- The operations require Shizuku/Sui to be running, Ghost Tap permission to be granted, and the UserService to connect. They are source-implemented but remain `verified=false` until run on a physical phone.
+- GitHub Actions build run 712 (commit `afabd19...`) and run 713 (commit `20172db...`) were queued/in progress at checkpoint update time; do not claim build success until terminal success is observed.
+- This is a real expansion of phone-only system inspection and shared-operation routing. It is not yet a general Shizuku mutation executor; settings changes and other higher-impact actions still need structured allowlisted operations, permission/risk checks, and explicit confirmation.
