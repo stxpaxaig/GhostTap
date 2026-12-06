@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
     private val visualIntelVm: VisualIntelViewModel by viewModels()
     // Termux (additive 2026-11-15): same by-viewModels pattern as the others.
     private val termuxVm: TermuxViewModel by viewModels()
+    private val shizukuVm: ShizukuViewModel by viewModels()
     // IntelViewModel takes constructor args, so it needs a small factory.
     // Built after the other VMs exist; the engine registers every capability once.
     private val intelVm: IntelViewModel by viewModels {
@@ -126,7 +127,8 @@ class MainActivity : ComponentActivity() {
                 onSelectFirmware = { firmwarePickerLauncher.launch("application/octet-stream") },
                 onPickImage = { galleryPickerLauncher.launch("image/*") },
                 intelVm = intelVm,
-                termuxViewModel = termuxVm
+                termuxViewModel = termuxVm,
+                shizukuViewModel = shizukuVm
             )
         }
 
