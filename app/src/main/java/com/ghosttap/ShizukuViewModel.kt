@@ -1,0 +1,147 @@
+package com.ghosttap
+
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import android.content.pm.PackageManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.ghosttap.shizuku.ShizukuClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import rikka.shizuku.Shizuku
+
+class ShizukuViewModel(application: Application) : AndroidViewModel(application) {
+    private val client = ShizukuClient(application.applicationContext)
+
+    var managerInstalled by mutableStateOf(false)
+        private set
+    var binderConnected by mutableStateOf(false)
+        private set
+    var permissionGranted by mutableStateOf(false)
+        private set
+    var serviceConnected by mutableStateOf(false)
+        private set
+    var privilege by mutableStateOf("UNKNOWN")
+        private set
+    var status by mutableStateOf("Checking for Shizuku or Sui…")
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var result by mutableStateOf("")
+        private set
+
+    private val binderReceived = Shizuku.OnBinderReceivedListener { refresh() }
+    private val binderDead = Shizuku.OnBinderDeadListener {
+        binderConnected = false
+        permissionGranted = false
+        serviceConnected = false
+        status = "Shizuku service stopped. Start it in Shizuku or Sui, then check again."
+    }
+    private val permissionResult = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+        if (requestCode == ShizukuClient.REQUEST_PERMISSION_CODE) {
+            permissionGranted = grantResult == PackageManager.PERMISSION_GRANTED
+            status = if (permissionGranted) "Permission granted. Connecting Ghost Tap's read-only service…" else "Permission was not granted."
+            if (permissionGranted) connect()
+        }
+    }
+
+    init {
+        client.onConnectionChanged = { refreshServiceState() }
+        runCatching {
+            Shizuku.addBinderReceivedListenerSticky(binderReceived)
+            Shizuku.addBinderDeadListener(binderDead)
+            Shizuku.addRequestPermissionResultListener(permissionResult)
+        }
+        refresh()
+    }
+
+    fun refresh() {
+        managerInstalled = client.isManagerInstalled()
+        binderConnected = client.binderAlive()
+        permissionGranted = client.hasPermission()
+        privilege = if (binderConnected) client.privilegeLabel() else "UNKNOWN"
+        serviceConnected = client.isServiceConnected()
+        status = when {
+            binderConnected && permissionGranted && serviceConnected -> "Connected. Read-only diagnostics are available."
+            binderConnected && permissionGranted -> "Shizuku is running and permission is granted. Connecting the execution service…"
+            binderConnected -> "Shizuku is running. Ghost Tap still needs your permission."
+            managerInstalled -> "Shizuku is installed but its service is not running. Start it in Shizuku."
+            else -> "Shizuku/Sui was not detected. Install Shizuku or configure Sui."
+        }
+        if (binderConnected && permissionGranted && !serviceConnected) connect()
+    }
+
+    fun requestAccess() {
+        if (!client.binderAlive()) {
+            refresh()
+            return
+        }
+        client.requestPermission()
+        refresh()
+    }
+
+    fun connect() {
+        if (!client.binderAlive() || !client.hasPermission()) {
+            refresh()
+            return
+        }
+        val started = client.bindIfAllowed()
+        status = if (started) "Connecting to the authorized Shizuku service…" else "Could not start the Shizuku service. Check permission and service state."
+        refreshServiceState()
+    }
+
+    private fun refreshServiceState() {
+        serviceConnected = client.isServiceConnected()
+        if (serviceConnected) status = "Connected. Read-only diagnostics are available."
+    }
+
+    fun runDiagnostic(commandId: String, title: String) {
+        if (!client.hasPermission()) {
+            status = "Grant Shizuku permission before running diagnostics."
+            refresh()
+            return
+        }
+        if (!client.isServiceConnected()) {
+            connect()
+            status = "Connecting the privileged service. Tap the diagnostic again once connected."
+            return
+        }
+        busy = true
+        result = ""
+        viewModelScope.launch {
+            val output = withContext(Dispatchers.IO) {
+                runCatching { client.runReadOnly(commandId) }
+                    .getOrElse { "Diagnostic failed: ${it.javaClass.simpleName}: ${it.message.orEmpty()}" }
+            }
+            result = "$title\n$output"
+            busy = false
+            status = "Diagnostic finished. No device settings or data were changed."
+        }
+    }
+
+    fun openShizuku() {
+        val app = getApplication<Application>()
+        val opened = runCatching {
+            val intent = app.packageManager.getLaunchIntentForPackage(ShizukuClient.SHIZUKU_PACKAGE)
+                ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/"))
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            app.startActivity(intent)
+            true
+        }.getOrDefault(false)
+        if (!opened) status = "Could not open Shizuku."
+    }
+
+    override fun onCleared() {
+        runCatching { Shizuku.removeBinderReceivedListener(binderReceived) }
+        runCatching { Shizuku.removeBinderDeadListener(binderDead) }
+        runCatching { Shizuku.removeRequestPermissionResultListener(permissionResult) }
+        client.onConnectionChanged = null
+        client.unbind()
+        super.onCleared()
+    }
+}
