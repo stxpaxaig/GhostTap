@@ -34,7 +34,8 @@ import com.ghosttap.termux.TermuxCapabilityState
 @Composable
 fun TermuxScreen(
     viewModel: TermuxViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenShizuku: () -> Unit
 ) {
     var command by remember { mutableStateOf("") }
 
@@ -76,6 +77,12 @@ fun TermuxScreen(
             TerminalButton("TEST BRIDGE") {
                 viewModel.testBridgeNow()
             }
+        }
+
+        PanelBox("ANDROID SYSTEM ACCESS") {
+            Text("Shizuku is a separate, user-authorized Android execution backend. It complements Termux; it does not replace it.",
+                color = Dim, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+            TerminalButton("OPEN SHIZUKU BACKEND") { onOpenShizuku() }
         }
 
         PanelBox("RUN A TERMUX COMMAND") {
