@@ -210,6 +210,11 @@ class IntelEngine(
             Triple("third_party_apps", "List user-installed applications", "Reads the package list for user-installed apps."),
             Triple("battery", "Read Android battery state", "Reads the current battery service snapshot."),
             Triple("wifi_state", "Read Android Wi-Fi state", "Reads the Wi-Fi service status when the Android version exposes it."),
+            Triple("processes", "Inspect running processes", "Reads the process table available to the Shizuku execution identity."),
+            Triple("storage", "Inspect device storage", "Reads free and used space for Android data and shared storage."),
+            Triple("memory", "Inspect system memory", "Reads the kernel memory information snapshot."),
+            Triple("network_interfaces", "Inspect network interfaces", "Reads interface addresses and link state exposed to the Shizuku identity."),
+            Triple("app_permissions", "Inspect declared app permissions", "Lists package permission declarations exposed by Android package manager."),
         )
         diagnostics.forEach { (commandId, title, detail) ->
             reg(

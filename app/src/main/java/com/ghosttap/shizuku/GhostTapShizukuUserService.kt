@@ -19,6 +19,11 @@ class GhostTapShizukuUserService : IShizukuShellService.Stub() {
             "third_party_apps" -> listOf("cmd", "package", "list", "packages", "-3")
             "battery" -> listOf("dumpsys", "battery")
             "wifi_state" -> listOf("cmd", "wifi", "status")
+            "processes" -> listOf("sh", "-c", "ps -A -o USER,PID,PPID,NAME")
+            "storage" -> listOf("df", "-h", "/data", "/sdcard")
+            "memory" -> listOf("cat", "/proc/meminfo")
+            "network_interfaces" -> listOf("ip", "addr")
+            "app_permissions" -> listOf("cmd", "package", "list", "packages", "-g", "-f")
             else -> return "This diagnostic is not in Ghost Tap's read-only allowlist."
         }
 
