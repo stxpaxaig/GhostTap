@@ -150,7 +150,8 @@ fun GhostTapApp(
     onPickImage: () -> Unit,
     intelVm: com.ghosttap.IntelViewModel,
     // Termux (additive 2026-11-15): constructed in MainActivity like the other ViewModels.
-    termuxViewModel: com.ghosttap.TermuxViewModel
+    termuxViewModel: com.ghosttap.TermuxViewModel,
+    shizukuViewModel: com.ghosttap.ShizukuViewModel
 ) {
     val nav = rememberNavController()
     // Package 0 — operation framework: one shared context + runner for
@@ -979,6 +980,14 @@ fun GhostTapApp(
                 composable("termux") {
                     TermuxScreen(
                         viewModel = termuxViewModel,
+                        onBack = { nav.popBackStack() },
+                        onOpenShizuku = { nav.navigate("shizuku") { launchSingleTop = true } }
+                    )
+                }
+
+                composable("shizuku") {
+                    ShizukuScreen(
+                        viewModel = shizukuViewModel,
                         onBack = { nav.popBackStack() }
                     )
                 }
