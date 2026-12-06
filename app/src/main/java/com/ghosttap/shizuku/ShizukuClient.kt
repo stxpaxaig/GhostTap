@@ -25,6 +25,7 @@ class ShizukuClient(private val context: Context) {
 
     @Volatile private var remote: IShizukuShellService? = null
     @Volatile private var bindRequested = false
+    @Volatile var onConnectionChanged: (() -> Unit)? = null
 
     private val args by lazy {
         Shizuku.UserServiceArgs(
@@ -40,11 +41,13 @@ class ShizukuClient(private val context: Context) {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             remote = IShizukuShellService.Stub.asInterface(service)
             bindRequested = true
+            onConnectionChanged?.invoke()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
             remote = null
             bindRequested = false
+            onConnectionChanged?.invoke()
         }
     }
 
