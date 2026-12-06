@@ -109,20 +109,20 @@ class ShizukuViewModel(application: Application) : AndroidViewModel(application)
             connect()
             return com.ghosttap.core.OpResult(false, "Shizuku execution service is still connecting. Retry after it connects.")
         }
-        return withContext(Dispatchers.IO) {
-            runCatching { client.runReadOnly(commandId) }.fold(
-                onSuccess = { output ->
-                    result = output
-                    status = "Diagnostic finished. No device settings or data were changed."
-                    com.ghosttap.core.OpResult(true, "Read-only diagnostic completed.", output)
-                },
-                onFailure = { error ->
-                    com.ghosttap.core.OpResult(false, "Diagnostic failed: ${error.javaClass.simpleName}: ${error.message.orEmpty()}")
-                }
-            )
+        val execution = withContext(Dispatchers.IO) {
+            runCatching { client.runReadOnly(commandId) }
         }
+        return execution.fold(
+            onSuccess = { output ->
+                result = output
+                status = "Diagnostic finished. No device settings or data were changed."
+                com.ghosttap.core.OpResult(true, "Read-only diagnostic completed.", output)
+            },
+            onFailure = { error ->
+                com.ghosttap.core.OpResult(false, "Diagnostic failed: ${error.javaClass.simpleName}: ${error.message.orEmpty()}")
+            }
+        )
     }
-
     fun runDiagnostic(commandId: String, title: String) {
         busy = true
         result = ""
