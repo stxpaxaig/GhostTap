@@ -8,7 +8,7 @@ import org.junit.Test
 class ShizukuCommandResultTest {
     @Test
     fun zeroExitWithOutputIsSuccess() {
-        val result = parseShizukuCommandResult("Exit code: 0\\nuid=2000(shell) gid=2000(shell)")
+        val result = parseShizukuCommandResult("Exit code: 0\nuid=2000(shell) gid=2000(shell)")
         assertTrue(result.ok)
         assertEquals(0, result.exitCode)
     }
@@ -22,14 +22,14 @@ class ShizukuCommandResultTest {
 
     @Test
     fun nonZeroExitIsFailureEvenWhenOutputExists() {
-        val result = parseShizukuCommandResult("Exit code: 127\\n/system/bin/sh: cmd: not found")
+        val result = parseShizukuCommandResult("Exit code: 127\n/system/bin/sh: cmd: not found")
         assertFalse(result.ok)
         assertEquals(127, result.exitCode)
     }
 
     @Test
     fun timeoutIsFailure() {
-        val result = parseShizukuCommandResult("Timed out after 8 seconds.\\npartial output")
+        val result = parseShizukuCommandResult("Timed out after 8 seconds.\npartial output")
         assertFalse(result.ok)
         assertEquals(null, result.exitCode)
     }
