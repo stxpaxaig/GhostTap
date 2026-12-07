@@ -3509,6 +3509,13 @@ private fun TargetScreen(
             PanelAnchor("print", panelRunner) {
                 PrinterPanel(viewModel = viewModel, target = target)
             }
+            // Command-first layout: all prepared device controls stay above
+            // the passive packet stream. Live readings are deliberately last.
+            PanelAnchor("live_readings", panelRunner) {
+                PanelBox("LIVE DEVICE ACTIVITY") {
+                    LiveTranslatorFeed(viewModel = viewModel, target = target)
+                }
+            }
             TerminalButton(if (showAdvanced) "Hide more options" else "Show more options") {
                 showAdvanced = !showAdvanced
             }
@@ -4897,8 +4904,6 @@ private fun GuidePanel(viewModel: GhostTapViewModel, target: ScanTarget) {
         LearnPanel(viewModel = viewModel, target = target)
         Spacer(modifier = Modifier.height(8.dp))
         LearnedControlsList(viewModel = viewModel, target = target)
-        Spacer(modifier = Modifier.height(8.dp))
-        LiveTranslatorFeed(viewModel = viewModel, target = target)
     }
 }
 
