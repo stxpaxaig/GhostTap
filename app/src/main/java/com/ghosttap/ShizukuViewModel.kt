@@ -114,9 +114,14 @@ class ShizukuViewModel(application: Application) : AndroidViewModel(application)
         }
         return execution.fold(
             onSuccess = { output ->
+                val parsed = com.ghosttap.core.parseShizukuCommandResult(output)
                 result = output
-                status = "Diagnostic finished. No device settings or data were changed."
-                com.ghosttap.core.OpResult(true, "Read-only diagnostic completed.", output)
+                status = if (parsed.ok) {
+                    "Diagnostic finished. No device settings or data were changed."
+                } else {
+                    "Diagnostic did not complete successfully: ${parsed.summary}"
+                }
+                com.ghosttap.core.OpResult(parsed.ok, parsed.summary, output)
             },
             onFailure = { error ->
                 com.ghosttap.core.OpResult(false, "Diagnostic failed: ${error.javaClass.simpleName}: ${error.message.orEmpty()}")
