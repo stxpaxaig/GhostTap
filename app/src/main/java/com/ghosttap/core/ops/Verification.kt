@@ -74,7 +74,7 @@ fun verifyContent(expected: String, observed: String): VerificationOutcome {
         )
     }
     if (expected.isBlank()) {
-        return VerificationOutcome.Verified(content.take(300))
+        return VerificationOutcome.Verified(content.take(MAX_VERIFICATION_EVIDENCE_CHARS))
     }
     return if (expected.lowercase() in lower) {
         VerificationOutcome.Verified(content.take(MAX_VERIFICATION_EVIDENCE_CHARS))
