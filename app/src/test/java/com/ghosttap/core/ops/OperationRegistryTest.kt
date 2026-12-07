@@ -305,4 +305,25 @@ class OperationRegistryTest {
         assertTrue(op?.description?.contains("read-only") == true)
     }
 
+    @Test
+    fun nativeNaturalLanguageIntentsResolveToNativeAndroidOperations() {
+        registerSeedOperations()
+        val cases = mapOf(
+            "show device information" to "native.android.device-summary",
+            "how much storage is left" to "native.android.storage",
+            "check battery" to "native.android.battery",
+            "what network am i on" to "native.android.network-state"
+        )
+        cases.forEach { (phrase, expectedId) ->
+            assertEquals(expectedId, OperationRegistry.resolveNativeIntent(phrase)?.id)
+        }
+    }
+
+    @Test
+    fun nativeNaturalLanguageIntentsDoNotResolveShizukuOperations() {
+        registerSeedOperations()
+        assertEquals("native.android.battery", OperationRegistry.resolveNativeIntent("battery")?.id)
+        assertEquals(null, OperationRegistry.resolveNativeIntent("run processes through shizuku"))
+    }
+
 }

@@ -415,6 +415,7 @@ fun GhostTapApp(
         // otherwise an exact native.android.* request can be redirected to
         // an unrelated device/transport capability (for example net.ask-device).
         val explicitOperation = OperationRegistry.resolveExplicitCommand(text)
+            ?: OperationRegistry.resolveNativeIntent(text)
         if (explicitOperation != null) {
             addDoItLine("DIRECT OPERATION: ${explicitOperation.id} · executing its registered backend.")
             val outcome = try {

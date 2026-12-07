@@ -44,6 +44,36 @@ object OperationRegistry {
         return ops[candidate]
     }
 
+
+    /**
+     * Resolve common user language to a native, app-owned Android operation.
+     * These deterministic intents run before VNIC/privileged backend selection,
+     * so basic phone diagnostics never accidentally request Shizuku or Termux.
+     */
+    @Synchronized
+    fun resolveNativeIntent(command: String): Operation? {
+        val normalized = command.trim().lowercase()
+            .replace(Regex("[^a-z0-9 ]"), " ")
+            .replace(Regex("\\s+"), " ")
+        val operationId = when (normalized) {
+            "device info", "device information", "phone info", "phone information",
+            "show device info", "show device information", "show phone details",
+            "what phone is this", "identify this phone", "read device details" ->
+                "native.android.device-summary"
+            "storage", "storage status", "check storage", "show storage",
+            "how much storage is left", "how much phone storage is available",
+            "phone storage" -> "native.android.storage"
+            "battery", "battery status", "check battery", "show battery",
+            "phone battery", "what is my battery level" ->
+                "native.android.battery"
+            "network", "network status", "check network", "check network status",
+            "check network connection", "internet status", "what network am i on",
+            "show active network" -> "native.android.network-state"
+            else -> return null
+        }
+        return ops[operationId]
+    }
+
     /** Every registered operation, in registration order. */
     @Synchronized
     fun all(): List<Operation> = ops.values.toList()
