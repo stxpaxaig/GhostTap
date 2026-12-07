@@ -434,25 +434,26 @@ fun registerAreaTermuxOperations() {
             sourceMethods = listOf("TermuxViewModel.runFreeCommandAndWait"),
             prerequisites = listOf("Termux is connected", "The local network is one you own or are authorized to inspect"),
             execute = { context ->
-                val termux = context.termux
-                    ?: return@Operation OpResult(false, "Termux tools aren't available right now.")
-                val command = """
-                    if ! command -v avahi-browse >/dev/null 2>&1; then
-                      echo "avahi-browse is not installed in Termux."
-                      exit 127
-                    fi
-                    avahi-browse -art
-                """.trimIndent()
-                val result = termux.runFreeCommandAndWait(command, timeoutMs = 30000)
-                if (!result.ok) {
-                    OpResult(false, "Local service discovery did not complete: ${result.summary}", result.data)
-                } else {
-                    OpResult(
-                        true,
-                        "Local mDNS browse completed. These are services actually returned by the local discovery tool.",
-                        result.data.ifBlank { result.summary }
-                    )
+                // Prefer Ghost's native Android NSD; Termux/Avahi is compatibility fallback only.
+                val nativeNetwork = context.net
+                if (nativeNetwork != null) {
+                    nativeNetwork.discoverServices()
+                    val deadline = System.currentTimeMillis() + 15_000L
+                    while (nativeNetwork.isDiscoveringNsd && System.currentTimeMillis() < deadline) {
+                        kotlinx.coroutines.delay(250)
+                    }
+                    val observed = nativeNetwork.nsdServices
+                    if (observed.isNotEmpty()) {
+                        val evidence = observed.joinToString("\n") { "${it.name} | ${it.host}:${it.port} | ${it.type}" }
+                        return@Operation OpResult(true, "Ghost Tap's built-in Android discovery found ${observed.size} advertised service(s). No Termux command was needed.", evidence)
+                    }
                 }
+                val termux = context.termux
+                    ?: return@Operation OpResult(false, "Ghost Tap's native discovery returned no services; the Termux/Avahi fallback is unavailable.")
+                val command = "if ! command -v avahi-browse >/dev/null 2>&1; then echo 'avahi-browse is not installed'; exit 127; fi; avahi-browse -art"
+                val result = termux.runFreeCommandAndWait(command, timeoutMs = 30000)
+                if (!result.ok) OpResult(false, "Native discovery returned no services and the Avahi fallback failed: ${result.summary}", result.data)
+                else OpResult(true, "Native discovery returned no services; the Termux/Avahi compatibility fallback completed.", result.data.ifBlank { result.summary })
             },
             riskLevel = "READ",
             verified = false
