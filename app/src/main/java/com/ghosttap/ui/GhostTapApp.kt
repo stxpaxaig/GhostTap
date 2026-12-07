@@ -723,12 +723,11 @@ fun GhostTapApp(
                     // so the Network word is a real answer, not
                     // "not checked yet".
                     LaunchedEffect(Unit) {
-                        termuxViewModel.checkInstalledNow()
-                        // UNIFIED BUILD (2026-11-18) — the Termux screen
-                        // is gone, so the discovery chain (link + probe)
-                        // runs here instead, once per session: Termux is
-                        // plumbing now, no screen needed to warm it up.
-                        termuxViewModel.autoDiscoverOnce()
+                        // External execution backends are lazy, not app-start
+                        // dependencies. Do not probe or connect to Termux just
+                        // because Home opened; the native Android engine is
+                        // the default and optional backends are selected only
+                        // when a requested capability actually requires them.
                         if (!homeChecksRanState.value) {
                             homeChecksRanState.value = true
                             netViewModel.scanWifiNetworks()
