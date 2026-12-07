@@ -518,9 +518,7 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
                     if (cont.isActive) {
                         cont.resume(
                             OpResult(
-                                run.state == TermuxRunState.DONE,
-                                run.summary,
-                                run.stdout.take(1200)
+                                run.toOperationResult()
                             )
                         )
                     }
@@ -596,6 +594,26 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
      * this. Returns an OpResult in plain words. Cancelling the caller
      * stops the run too.
      */
+    /**
+     * Preserve actual process evidence for the shared operation runner.
+     * stdout alone is insufficient: stderr and the exit code explain failures
+     * and distinguish a clean run from a partial response.
+     */
+    private fun TermuxRun.toOperationResult(): OpResult {
+        val evidence = buildString {
+            append("state=").append(state.name)
+            append("\\nexit_code=").append(exitCode?.toString() ?: "unknown")
+            if (stdout.isNotBlank()) append("\\nSTDOUT:\\n").append(stdout)
+            if (stderr.isNotBlank()) append("\\nSTDERR:\\n").append(stderr)
+            if (state != TermuxRunState.DONE) append("\\n").append(exitWords())
+        }
+        return OpResult(
+            ok = state == TermuxRunState.DONE,
+            summary = summary,
+            data = evidence.take(3000)
+        )
+    }
+
     suspend fun runScriptAndWait(
         scriptId: String,
         args: Map<String, String> = emptyMap(),
@@ -610,9 +628,7 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
                     if (cont.isActive) {
                         cont.resume(
                             OpResult(
-                                run.state == TermuxRunState.DONE,
-                                run.summary,
-                                run.stdout.take(1200)
+                                run.toOperationResult()
                             )
                         )
                     }
