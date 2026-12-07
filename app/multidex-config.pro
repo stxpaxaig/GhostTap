@@ -1,0 +1,2 @@
+ -keep class dev.virtualesp32.C6SimulationService { *; }
+-keep class dev.virtualesp32.C6SimulationRuntime { *; }

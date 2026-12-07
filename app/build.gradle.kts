@@ -16,6 +16,12 @@ android {
         versionCode = 29
         versionName = "1.26"
 
+        // Keep the embedded C6 service/runtime in the primary DEX. They are
+        // manifest-started components and must be loadable before any optional
+        // secondary-DEX feature is touched on OEM Android builds.
+        multiDexEnabled = true
+        multiDexKeepProguard = file("multidex-config.pro")
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
