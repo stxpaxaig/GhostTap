@@ -415,6 +415,18 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
         runApprovedScript(TermuxRegistry.LIST_LIBRARY_SCRIPT_ID)
     }
 
+    /**
+     * Operation-runner variant: wait for Termux's actual script execution
+     * result instead of reporting success immediately after dispatch.
+     * The library list itself is still delivered by the Termux bridge event.
+     */
+    suspend fun refreshLibraryAndWait(
+        timeoutMs: Long = settings.defaultTimeoutMs
+    ): OpResult {
+        setStatus("Checking what scripts are in Termux…")
+        return runScriptAndWait(TermuxRegistry.LIST_LIBRARY_SCRIPT_ID, timeoutMs = timeoutMs)
+    }
+
     fun selectScript(id: String?) {
         selectedScriptId = id
     }

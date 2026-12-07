@@ -26,6 +26,11 @@ class ShizukuEngine(private val viewModel: ShizukuViewModel) : Engine {
             "Read device information",
             "List user-installed apps",
             "Read battery state",
-            "Read Wi-Fi state"
+            "Read Wi-Fi state",
+            "Inspect running processes",
+            "Inspect device storage",
+            "Inspect system memory",
+            "Inspect network interfaces",
+            "Inspect app permission declarations"
         ) else emptyList()
 }

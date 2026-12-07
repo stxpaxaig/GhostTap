@@ -222,8 +222,16 @@ fun registerAreaTermuxOperations() {
             execute = { context ->
                 val termux = context.termux
                     ?: return@Operation OpResult(false, "Termux tools aren't available right now.")
-                termux.refreshLibrary()
-                OpResult(true, "Checking what scripts are in Termux — the list fills in when Termux answers.")
+                val check = termux.refreshLibraryAndWait()
+                if (!check.ok) {
+                    check
+                } else {
+                    OpResult(
+                        true,
+                        "Termux completed the script-library check. Its script list is updated when the bridge's library reply arrives.",
+                        check.data.ifBlank { check.summary }
+                    )
+                }
             },
             riskLevel = "READ",
             verified = false
