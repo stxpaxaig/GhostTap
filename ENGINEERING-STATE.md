@@ -141,3 +141,11 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - The operations require Shizuku/Sui to be running, Ghost Tap permission to be granted, and the UserService to connect. They are source-implemented but remain `verified=false` until run on a physical phone.
 - GitHub Actions build run 712 (commit `afabd19...`) and run 713 (commit `20172db...`) were queued/in progress at checkpoint update time; do not claim build success until terminal success is observed.
 - This is a real expansion of phone-only system inspection and shared-operation routing. It is not yet a general Shizuku mutation executor; settings changes and other higher-impact actions still need structured allowlisted operations, permission/risk checks, and explicit confirmation.
+
+
+## 12. Command-first BLE layout and truthful Termux result handling (2026-12-06)
+
+- Commit `4ba6ed90187807cd733fcedd63d6e768045287a4` moves the passive BLE live-packet feed out of the GUIDE panel and places it after the BLE prepared/action panels (GATT control, map, raw, SPP and printer). Learned controls remain in GUIDE. This implements the requested command-first ordering; passive live readings no longer interrupt the path to hands-on controls.
+- Commit `0fb103fac0b0f7bf5a48bd4d080511829a680a31` changes the Termux script-library refresh operation to await the actual Termux script execution result instead of reporting success immediately after fire-and-forget dispatch. The returned library contents still arrive asynchronously through the Termux bridge's library event.
+- The same commit expands ShizukuEngine's advertised capability titles from five to all ten registered fixed read-only operations.
+- CI run 714 (commit `4ba6ed9...`) and the follow-up run for `0fb103f...` must be checked before claiming build success. Neither UI order nor these source edits have been physically exercised on the user's phone in this checkpoint.
