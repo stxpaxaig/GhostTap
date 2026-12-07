@@ -149,3 +149,12 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Commit `0fb103fac0b0f7bf5a48bd4d080511829a680a31` changes the Termux script-library refresh operation to await the actual Termux script execution result instead of reporting success immediately after fire-and-forget dispatch. The returned library contents still arrive asynchronously through the Termux bridge's library event.
 - The same commit expands ShizukuEngine's advertised capability titles from five to all ten registered fixed read-only operations.
 - CI run 714 (commit `4ba6ed9...`) and the follow-up run for `0fb103f...` must be checked before claiming build success. Neither UI order nor these source edits have been physically exercised on the user's phone in this checkpoint.
+
+## 13. Shizuku execution truthfulness and full backend evidence (2026-12-07)
+
+- Commit `00e277f50f08eb00bc8e292f8e93a7e2774f006f` added `ShizukuCommandResult.kt` and changed `ShizukuViewModel.runReadOnlyDiagnostic` to parse the UserService process status. A returned string is no longer treated as success by itself: only exit code 0 succeeds; non-zero exits, timeouts, and output without a verifiable exit code fail.
+- Commit `bf932158b05f8247b3b770c0a5428285304e8482` completes the evidence path: both branches of shared `verifyContent` retain up to 3,000 characters. This preserves detailed Termux state, exit code, stdout, and stderr through the common operation runner instead of silently truncating evidence to 300 characters.
+- Added JVM tests for Shizuku zero/non-zero exit codes, timeout and unstructured output, plus detailed evidence preservation and the 3,000-character cap.
+- GitHub Actions run 722 for commit `bf932158b05f8247b3b770c0a5428285304e8482` completed successfully: Android APK build and JVM unit-test job both passed. Verified APK: 61,696,471 bytes; SHA-256 `6182b1b3a9b7038eab4b56de3cb9e09039d6d820d2681effbc4f5b05a8f9d1a3`.
+- The shared operation registry publishes Termux, Shizuku, NFC/EMV, BLE, USB/UART, network, visual, and system operations into the common capability engine. This is software integration evidence, not proof of physical runtime on a particular phone or attached adapter.
+- Shizuku, Termux, NFC/EMV and hardware-backed capabilities remain `verified=false` where no real-device or target-hardware test has been completed. Android build/test success does not substitute for phone-side permission, binder, NFC, Bluetooth, USB, or external-adapter validation.
