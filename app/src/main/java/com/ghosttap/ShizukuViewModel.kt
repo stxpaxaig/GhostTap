@@ -76,6 +76,18 @@ class ShizukuViewModel(application: Application) : AndroidViewModel(application)
         if (binderConnected && permissionGranted && !serviceConnected) connect()
     }
 
+    /** Automatically opens the Android authorization prompt when this screen is entered. */
+    fun requestAccessIfNeeded() {
+        refresh()
+        when {
+            binderConnected && !permissionGranted -> {
+                status = "Shizuku is running. Waiting for Android to ask you to authorize Ghost Tap."
+                client.requestPermission()
+            }
+            binderConnected && permissionGranted && !serviceConnected -> connect()
+        }
+    }
+
     fun requestAccess() {
         if (!client.binderAlive()) {
             refresh()

@@ -21,7 +21,10 @@ import com.ghosttap.ShizukuViewModel
 
 @Composable
 fun ShizukuScreen(viewModel: ShizukuViewModel, onBack: () -> Unit) {
-    LaunchedEffect(Unit) { viewModel.refresh() }
+    LaunchedEffect(Unit) {
+        viewModel.refresh()
+        viewModel.requestAccessIfNeeded()
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().background(Bg)

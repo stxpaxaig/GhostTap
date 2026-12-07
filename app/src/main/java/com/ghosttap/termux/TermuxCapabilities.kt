@@ -359,8 +359,8 @@ object TermuxRegistry {
         TermuxCapability(
             id = "termux-api", category = "Phone tools",
             title = "Phone tools",
-            detail = "Extra Termux tools that can read phone details.",
-            probeTools = listOf("termux-battery-status", "termux-info", "termux-clipboard-get")
+            detail = "Termux:API phone tools, including infrared frequency discovery and transmission when Android exposes a physical IR emitter.",
+            probeTools = listOf("termux-battery-status", "termux-info", "termux-clipboard-get", "termux-infrared-frequencies", "termux-infrared-transmit")
         ),
         TermuxCapability(
             id = "firmware-analysis", category = "Firmware intelligence",
@@ -402,13 +402,13 @@ object TermuxRegistry {
             id = "sdr-rf-tools", category = "Software-defined radio",
             title = "SDR and RF diagnostics",
             detail = "Detects SDR and RF inspection utilities. Hardware support, USB access, frequency regulations, and antenna capability are separate requirements.",
-            probeTools = listOf("rtl_test", "rtl_sdr", "hackrf_info", "hackrf_transfer", "ubertooth-util", "ubertooth-rx", "inspectrum")
+            probeTools = listOf("rtl_test", "rtl_sdr", "rtl_tcp", "rtl_fm", "hackrf_info", "hackrf_transfer", "hackrf_sweep", "ubertooth-util", "ubertooth-rx", "inspectrum", "urh_cli")
         ),
         TermuxCapability(
             id = "serial-usb-tools", category = "Serial and USB",
             title = "Serial console and USB inspection",
-            detail = "Detects serial terminal and USB inventory tools for authorized boards and adapters. Android USB host permissions and chipset drivers may still be required.",
-            probeTools = listOf("picocom", "minicom", "tio", "lsusb", "usb-devices")
+            detail = "Detects serial/USB tools, Flipper build and device utilities, and firmware-transfer helpers. A connected Flipper or USB adapter and supported Android host driver are still required.",
+            probeTools = listOf("picocom", "minicom", "tio", "lsusb", "usb-devices", "flipper", "flipperzero", "ufbt", "fbt", "dfu-util")
         ),
         TermuxCapability(
             id = "canbus-tools", category = "CAN and automotive",
