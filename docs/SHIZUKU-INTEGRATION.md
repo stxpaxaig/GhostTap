@@ -30,7 +30,12 @@ Implementation status: native Shizuku/Sui adapter and ten fixed read-only operat
 | `device` | Read manufacturer, model and Android version properties | Read-only |
 | `third_party_apps` | List user-installed package names | Read-only |
 | `battery` | Read battery service state | Read-only |
-| `wifi_state` | Read Wi-Fi service status | Read-only |\n| `processes` | Read the process table | Read-only |\n| `storage` | Read /data and shared-storage usage | Read-only |\n| `memory` | Read kernel memory information | Read-only |\n| `network_interfaces` | Read network interface addresses | Read-only |\n| `app_permissions` | List package permission declarations | Read-only |
+| `wifi_state` | Read Wi-Fi service status | Read-only |
+| `processes` | Read the process table | Read-only |
+| `storage` | Read /data and shared-storage usage | Read-only |
+| `memory` | Read kernel memory information | Read-only |
+| `network_interfaces` | Read network interface addresses | Read-only |
+| `app_permissions` | List package permission declarations | Read-only |
 
 Commands are fixed argument arrays; user-supplied strings are never interpreted as shell syntax. Each process has an eight-second timeout and output cap. A command is reported successful only when the UserService reports exit code 0; timeout, non-zero exit and unstructured status are surfaced as failures. No package installation, permission changes, app-data access, security-setting changes, credential extraction, or arbitrary command execution is included.
 
