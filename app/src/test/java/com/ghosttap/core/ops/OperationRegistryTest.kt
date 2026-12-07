@@ -45,6 +45,23 @@ class OperationRegistryTest {
     }
 
     @Test
+    fun nativeAndroidDiagnosticsAreRegisteredAsReadOnlyOperations() {
+        registerSeedOperations()
+        val expected = listOf(
+            "native.android.device-summary",
+            "native.android.storage",
+            "native.android.battery",
+            "native.android.network-state"
+        )
+        expected.forEach { id ->
+            val operation = OperationRegistry.get(id)
+            assertNotNull("Missing native operation: $id", operation)
+            assertEquals("READ", operation?.riskLevel)
+            assertFalse(operation?.verified ?: true)
+        }
+    }
+
+    @Test
     fun registerAndLookupById() {
         val op = testOp("test.pkg0.lookup")
         OperationRegistry.register(op)
