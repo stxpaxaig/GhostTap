@@ -19,6 +19,9 @@ import kotlinx.coroutines.delay
  * Nothing here throws. Every function returns a sealed outcome.
  */
 
+/** Maximum evidence retained by the shared operation runner. */
+const val MAX_VERIFICATION_EVIDENCE_CHARS = 3_000
+
 /** The outcome of one verification check. */
 sealed class VerificationOutcome {
     /** The check passed. [evidence] is what was actually observed. */
@@ -74,7 +77,7 @@ fun verifyContent(expected: String, observed: String): VerificationOutcome {
         return VerificationOutcome.Verified(content.take(300))
     }
     return if (expected.lowercase() in lower) {
-        VerificationOutcome.Verified(content.take(300))
+        VerificationOutcome.Verified(content.take(MAX_VERIFICATION_EVIDENCE_CHARS))
     } else {
         VerificationOutcome.NotVerified(
             "Expected to see \"$expected\" but got: ${content.take(200)}"

@@ -93,6 +93,22 @@ class VerificationTest {
         assertTrue(result is VerificationOutcome.Verified)
     }
 
+    @Test
+    fun defaultVerificationPreservesDetailedBackendOutput() {
+        val evidence = "x".repeat(2_500)
+        val result = defaultVerify(OpResult(true, "command finished", evidence))
+        assertTrue(result is VerificationOutcome.Verified)
+        assertEquals(evidence, (result as VerificationOutcome.Verified).evidence)
+    }
+
+    @Test
+    fun defaultVerificationCapsOversizedEvidenceAtThreeThousandCharacters() {
+        val evidence = "x".repeat(3_500)
+        val result = defaultVerify(OpResult(true, "command finished", evidence))
+        assertTrue(result is VerificationOutcome.Verified)
+        assertEquals(3_000, (result as VerificationOutcome.Verified).evidence.length)
+    }
+
     // ---- verifyStillConnected (empty context: honest "cannot check") ----
 
     @Test
