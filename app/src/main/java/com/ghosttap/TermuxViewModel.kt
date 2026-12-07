@@ -600,10 +600,10 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
     private fun TermuxRun.toOperationResult(): OpResult {
         val evidence = buildString {
             append("state=").append(state.name)
-            append("\\nexit_code=").append(exitCode?.toString() ?: "unknown")
-            if (stdout.isNotBlank()) append("\\nSTDOUT:\\n").append(stdout)
-            if (stderr.isNotBlank()) append("\\nSTDERR:\\n").append(stderr)
-            if (state != TermuxRunState.DONE) append("\\n").append(exitWords())
+            append("\nexit_code=").append(exitCode?.toString() ?: "unknown")
+            if (stdout.isNotBlank()) append("\nSTDOUT:\n").append(stdout)
+            if (stderr.isNotBlank()) append("\nSTDERR:\n").append(stderr)
+            if (state != TermuxRunState.DONE) append("\n").append(exitWords())
         }
         return OpResult(
             ok = state == TermuxRunState.DONE,
