@@ -18,7 +18,7 @@ Implementation status: native Shizuku/Sui adapter and ten fixed read-only operat
 - `ShizukuClient.kt`: binder detection, permission checks, identity reporting, UserService binding and teardown.
 - `IShizukuShellService.aidl` + `GhostTapShizukuUserService.kt`: a dedicated Shizuku UserService. It accepts only fixed diagnostic IDs; it does not accept arbitrary shell text.
 - `ShizukuViewModel.kt` + `ShizukuScreen.kt`: connection, explicit permission request, service status and read-only diagnostics.
-- `ShizukuEngine.kt`: registers Shizuku/Sui as a peer execution backend alongside Termux.
+- `ShizukuEngine.kt`: supplies the human-readable titles for the ten Shizuku diagnostic operations in the engine workspace.
 - `OperationSeeds.registerShizukuOperations()` registers the ten operations; `OperationRegistry.publishToCapabilityRegistry()` exposes them to the same shared capability engine as Termux, NFC/EMV, BLE, USB/UART, network and visual operations.
 - `ShizukuCommandResult.kt`: interprets the UserService process result. Only exit code 0 is success; non-zero exits, timeouts and unstructured output are failures.
 
