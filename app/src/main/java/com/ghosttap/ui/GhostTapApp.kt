@@ -1312,9 +1312,6 @@ private fun DiscoveryFeedPanel(findings: List<com.ghosttap.core.investigate.Live
         }
     }
 }
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-
 /** Large, tappable capability tile for the unified Ghost control deck. */
 @Composable
 private fun GhostControlTile(
@@ -1342,6 +1339,8 @@ private fun GhostControlTile(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun HomeScreen(
     targets: List<ScanTarget>,
     status: String,
