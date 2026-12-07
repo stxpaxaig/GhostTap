@@ -1315,6 +1315,34 @@ private fun DiscoveryFeedPanel(findings: List<com.ghosttap.core.investigate.Live
 }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+
+/** Large, tappable capability tile for the unified Ghost control deck. */
+@Composable
+private fun GhostControlTile(
+    title: String,
+    detail: String,
+    glyph: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFF101B18),
+        border = BorderStroke(1.dp, Color(0xFF28513F)),
+        tonalElevation = 2.dp
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(glyph, color = Accent, style = MaterialTheme.typography.headlineMedium)
+            Text(title, color = Color.White, style = MaterialTheme.typography.titleSmall)
+            Text(detail, color = Dim, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
 private fun HomeScreen(
     targets: List<ScanTarget>,
     status: String,
@@ -1489,16 +1517,33 @@ private fun HomeScreen(
             }
         }
 
-        // Top bubble buttons — wrap to the next line, never run off-screen.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TerminalButton(if (isScanning) "Finding devices…" else "Find devices", onScan)
-            // DISCOVER (Home / Bluetooth): one tap finds devices AND
-            // checks every one found, including ones already known.
-            // Findings land on the card below and the Investigations
-            // timeline; nothing connects until you tap a device.
-            TerminalButton("Investigate the unfamiliar", onDiscoverBluetooth)
-            TerminalButton("Stop finding", onStop)
-            TerminalButton("ESP32-C6 Simulation", onOpenVesp32)
+        // GHOST CONTROL DECK — primary capabilities are visible as
+        // action tiles, not buried in a legacy tools list.
+        Text("CONTROL DECK", color = Accent, style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Discover nearby hardware, open a real transport, and inspect what it exposes.",
+            color = Dim, style = MaterialTheme.typography.bodySmall
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GhostControlTile("Discover nearby", "Bluetooth discovery and device identification", "⌕", onDiscoverBluetooth, Modifier.weight(1f))
+                GhostControlTile("Wi-Fi & network", "Find local services and reachable devices", "⌁", onOpenNetworkTools, Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GhostControlTile("Bluetooth", "Scan, connect, map services and controls", "◉", onScan, Modifier.weight(1f))
+                GhostControlTile("USB / hardware", "Connect boards, serial devices and adapters", "⌁", onOpenUsbUart, Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GhostControlTile("NFC / smart cards", "Read supported tags and inspect protocols", "▣", onOpenNfcTools, Modifier.weight(1f))
+                GhostControlTile("Camera inspection", "Read labels, chips, barcodes and boards", "◎", onOpenVisualIntel, Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GhostControlTile("ESP32-C6 lab", "Embedded firmware and radio simulation", "⌘", onOpenVesp32, Modifier.weight(1f))
+                GhostControlTile("Investigations", "Review discoveries, evidence and next actions", "◈", onOpenInvestigations, Modifier.weight(1f))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (isScanning) TerminalButton("Stop discovery", onStop)
             TerminalButton("Activity log", onOpenLogs)
         }
 
