@@ -409,6 +409,36 @@ fun GhostTapApp(
             addDoItLine("Ghost Tap is still bringing its capabilities online. Nothing was run — try again in a moment.")
             return
         }
+
+        // Explicit operation IDs are a deterministic command path. Run the
+        // registered Operation itself, not VNIC's inferred capability plan:
+        // otherwise an exact native.android.* request can be redirected to
+        // an unrelated device/transport capability (for example net.ask-device).
+        val explicitOperation = OperationRegistry.resolveExplicitCommand(text)
+        if (explicitOperation != null) {
+            addDoItLine("DIRECT OPERATION: ${explicitOperation.id} · executing its registered backend.")
+            val outcome = try {
+                operationRunner.run(explicitOperation)
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (e: Exception) {
+                OperationResult.Failed("Operation failed: ${e.message ?: "unknown problem"}")
+            }
+            when (outcome) {
+                is OperationResult.Done ->
+                    addDoItLine("PASS: ${outcome.reason} ${outcome.evidence}".trim())
+                is OperationResult.Failed ->
+                    addDoItLine("FAIL: ${outcome.reason} ${outcome.evidence}".trim())
+                is OperationResult.NeedsUserAction ->
+                    addDoItLine("ACTION REQUIRED: ${outcome.prompt}")
+                is OperationResult.NeedsUserChoice ->
+                    addDoItLine("CHOICE REQUIRED: ${outcome.reason}")
+            }
+            operationRunner.clearResult()
+            operationContext.pendingChoice = null
+            return
+        }
+
         val cycle = try {
             intelVm.vnicObserve(text.take(100), text)
         } catch (e: Exception) {

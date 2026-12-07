@@ -62,6 +62,23 @@ class OperationRegistryTest {
     }
 
     @Test
+    fun explicitOperationCommandResolvesExactIdAndRunPrefix() {
+        val op = testOp("native.android.network-state")
+        OperationRegistry.register(op)
+        assertEquals(op, OperationRegistry.resolveExplicitCommand("native.android.network-state"))
+        assertEquals(op, OperationRegistry.resolveExplicitCommand("Run native.android.network-state"))
+        assertEquals(op, OperationRegistry.resolveExplicitCommand("execute native.android.network-state"))
+    }
+
+    @Test
+    fun explicitOperationCommandDoesNotFuzzyMatchOrGuess() {
+        OperationRegistry.register(testOp("native.android.network-state"))
+        assertNull(OperationRegistry.resolveExplicitCommand("check my network"))
+        assertNull(OperationRegistry.resolveExplicitCommand("native.android.network-state now"))
+        assertNull(OperationRegistry.resolveExplicitCommand("net.ask-device"))
+    }
+
+    @Test
     fun registerAndLookupById() {
         val op = testOp("test.pkg0.lookup")
         OperationRegistry.register(op)

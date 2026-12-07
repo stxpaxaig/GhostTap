@@ -28,6 +28,22 @@ object OperationRegistry {
     @Synchronized
     fun get(id: String): Operation? = ops[id]
 
+    /**
+     * Resolve an explicitly named operation command without invoking the
+     * intelligence planner or any transport/device matcher. Only exact
+     * registered IDs are accepted; this is deliberately not fuzzy matching.
+     */
+    @Synchronized
+    fun resolveExplicitCommand(command: String): Operation? {
+        var candidate = command.trim().lowercase()
+        candidate = candidate.removeSurrounding("`", "`").removeSurrounding("\"", "\"")
+        val prefixes = listOf("please run ", "run ", "execute ", "perform ")
+        prefixes.firstOrNull { candidate.startsWith(it) }?.let {
+            candidate = candidate.removePrefix(it).trim()
+        }
+        return ops[candidate]
+    }
+
     /** Every registered operation, in registration order. */
     @Synchronized
     fun all(): List<Operation> = ops.values.toList()
