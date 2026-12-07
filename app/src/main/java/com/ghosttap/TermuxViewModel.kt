@@ -517,9 +517,7 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
                 val runId = runFreeCommand(command, timeoutMs) { run ->
                     if (cont.isActive) {
                         cont.resume(
-                            OpResult(
-                                run.toOperationResult()
-                            )
+                            run.toOperationResult()
                         )
                     }
                 }
@@ -627,9 +625,7 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
                 val runId = runApprovedScript(scriptId, args, timeoutMs) { run ->
                     if (cont.isActive) {
                         cont.resume(
-                            OpResult(
-                                run.toOperationResult()
-                            )
+                            run.toOperationResult()
                         )
                     }
                 }
