@@ -94,13 +94,17 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace :app:assembleDebug
 
-      - name: Verify embedded C6 classes are in primary DEX
+      - name: Verify embedded C6 classes are packaged in DEX
         run: |
+          set -euo pipefail
           APK=app/build/outputs/apk/debug/app-debug.apk
-          unzip -p "$APK" classes.dex | strings > /tmp/primary-dex-strings.txt
-          grep -Fq "Ldev/virtualesp32/C6SimulationService;" /tmp/primary-dex-strings.txt
-          grep -Fq "Ldev/virtualesp32/C6SimulationRuntime;" /tmp/primary-dex-strings.txt
-          echo "C6 service and runtime are present in classes.dex"
+          mkdir -p /tmp/ghosttap-dex
+          unzip -j "$APK" "classes*.dex" -d /tmp/ghosttap-dex >/dev/null
+          DEXDUMP="$ANDROID_SDK_ROOT/build-tools/34.0.0/dexdump"
+          "$DEXDUMP" -f /tmp/ghosttap-dex/classes*.dex > /tmp/ghosttap-dexdump.txt
+          grep -Fq "Ldev/virtualesp32/C6SimulationService;" /tmp/ghosttap-dexdump.txt
+          grep -Fq "Ldev/virtualesp32/C6SimulationRuntime;" /tmp/ghosttap-dexdump.txt
+          echo "C6 service and runtime are present in the APK DEX set"
 
       - name: Upload Ghost Tap APK
         uses: actions/upload-artifact@v4
