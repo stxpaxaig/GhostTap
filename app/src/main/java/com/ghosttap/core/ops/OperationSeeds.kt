@@ -70,6 +70,7 @@ fun registerSeedOperations() {
             route = "investigations"
         )
     )
+    registerNativeAndroidOperations()
 }
 
 /**
@@ -135,4 +136,157 @@ private fun registerShizukuOperations() {
             )
         )
     }
+}
+
+
+/**
+ * Native Android read-only diagnostics. These use Android framework APIs
+ * directly; they do not require Termux, Shizuku, root, or a companion app.
+ * Results describe the app-visible state only (not privileged kernel data).
+ */
+private fun registerNativeAndroidOperations() {
+    OperationRegistry.register(
+        Operation(
+            id = "native.android.device-summary",
+            title = "Read phone and Android details",
+            description = "Reads the phone model, manufacturer, Android release, SDK level, and app package directly through Android.",
+            area = OperationArea.SYSTEM,
+            execute = { context ->
+                val app = context.appContext
+                    ?: return@Operation OpResult(false, "Android app context is unavailable.")
+                val evidence = listOf(
+                    "Manufacturer: ${android.os.Build.MANUFACTURER}",
+                    "Model: ${android.os.Build.MODEL}",
+                    "Device: ${android.os.Build.DEVICE}",
+                    "Android: ${android.os.Build.VERSION.RELEASE}",
+                    "SDK: ${android.os.Build.VERSION.SDK_INT}",
+                    "Package: ${app.packageName}"
+                ).joinToString("\\n")
+                OpResult(true, "Ghost Tap read the device identity using native Android APIs.", evidence)
+            },
+            riskLevel = "READ",
+            verified = false,
+            sourceMethods = listOf("android.os.Build", "Context.packageName")
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "native.android.storage",
+            title = "Check available phone storage",
+            description = "Reads the app-visible data volume's total and available storage using Android's native filesystem statistics.",
+            area = OperationArea.SYSTEM,
+            execute = { context ->
+                val app = context.appContext
+                    ?: return@Operation OpResult(false, "Android app context is unavailable.")
+                try {
+                    val stats = android.os.StatFs(app.filesDir.absolutePath)
+                    val total = stats.totalBytes
+                    val free = stats.availableBytes
+                    val used = (total - free).coerceAtLeast(0L)
+                    fun gib(value: Long) = "%.2f GiB".format(java.util.Locale.US, value / (1024.0 * 1024.0 * 1024.0))
+                    OpResult(
+                        true,
+                        "Ghost Tap read storage statistics for its app data volume.",
+                        "Total: ${gib(total)}\\nAvailable: ${gib(free)}\\nUsed: ${gib(used)}"
+                    )
+                } catch (e: Exception) {
+                    OpResult(false, "Android could not read storage statistics: ${e.message ?: e.javaClass.simpleName}")
+                }
+            },
+            riskLevel = "READ",
+            verified = false,
+            sourceMethods = listOf("android.os.StatFs")
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "native.android.battery",
+            title = "Read battery status",
+            description = "Reads the Android battery status broadcast and reports charge level, charging state, and health when available.",
+            area = OperationArea.SYSTEM,
+            execute = { context ->
+                val app = context.appContext
+                    ?: return@Operation OpResult(false, "Android app context is unavailable.")
+                try {
+                    val intent = app.registerReceiver(
+                        null,
+                        android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)
+                    ) ?: return@Operation OpResult(false, "Android did not provide a battery status snapshot.")
+                    val level = intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+                    val scale = intent.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1)
+                    val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
+                    val status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+                    val health = intent.getIntExtra(android.os.BatteryManager.EXTRA_HEALTH, -1)
+                    val charging = when (status) {
+                        android.os.BatteryManager.BATTERY_STATUS_CHARGING -> "charging"
+                        android.os.BatteryManager.BATTERY_STATUS_FULL -> "full"
+                        android.os.BatteryManager.BATTERY_STATUS_DISCHARGING -> "discharging"
+                        android.os.BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "not charging"
+                        else -> "unknown"
+                    }
+                    val healthText = when (health) {
+                        android.os.BatteryManager.BATTERY_HEALTH_GOOD -> "good"
+                        android.os.BatteryManager.BATTERY_HEALTH_OVERHEAT -> "overheat"
+                        android.os.BatteryManager.BATTERY_HEALTH_DEAD -> "dead"
+                        android.os.BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "over-voltage"
+                        android.os.BatteryManager.BATTERY_HEALTH_COLD -> "cold"
+                        else -> "unknown"
+                    }
+                    OpResult(
+                        true,
+                        "Ghost Tap read the current Android battery snapshot.",
+                        "Charge: ${if (percent >= 0) "$percent%" else "unavailable"}\\nState: $charging\\nHealth: $healthText"
+                    )
+                } catch (e: Exception) {
+                    OpResult(false, "Android could not provide battery status: ${e.message ?: e.javaClass.simpleName}")
+                }
+            },
+            riskLevel = "READ",
+            verified = false,
+            sourceMethods = listOf("BatteryManager", "ACTION_BATTERY_CHANGED")
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "native.android.network-state",
+            title = "Check the active network connection",
+            description = "Reads Android's active network and validated/internet capability flags without scanning or changing the network.",
+            area = OperationArea.NETWORK,
+            execute = { context ->
+                val app = context.appContext
+                    ?: return@Operation OpResult(false, "Android app context is unavailable.")
+                try {
+                    val manager = app.getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
+                        as? android.net.ConnectivityManager
+                        ?: return@Operation OpResult(false, "Android connectivity service is unavailable.")
+                    val active = manager.activeNetwork
+                        ?: return@Operation OpResult(true, "Android reports no active network.", "active_network=none")
+                    val caps = manager.getNetworkCapabilities(active)
+                        ?: return@Operation OpResult(true, "Android has an active network, but its capabilities are unavailable.", "active_network=present")
+                    val transports = buildList {
+                        if (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) add("Wi-Fi")
+                        if (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)) add("cellular")
+                        if (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)) add("Ethernet")
+                        if (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_BLUETOOTH)) add("Bluetooth")
+                        if (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) add("VPN")
+                    }
+                    val validated = caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    val internet = caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    OpResult(
+                        true,
+                        "Ghost Tap read the active network state through Android's ConnectivityManager.",
+                        "Transport: ${transports.joinToString().ifBlank { "other/unknown" }}\\nInternet capability: $internet\\nValidated internet: $validated"
+                    )
+                } catch (e: Exception) {
+                    OpResult(false, "Android could not read network state: ${e.message ?: e.javaClass.simpleName}")
+                }
+            },
+            riskLevel = "READ",
+            verified = false,
+            sourceMethods = listOf("ConnectivityManager.activeNetwork", "NetworkCapabilities")
+        )
+    )
 }
