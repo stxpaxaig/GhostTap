@@ -475,7 +475,7 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
                     grade = WorldEvidenceGrade.OBSERVED,
                     sourceId = "android.wifi.scan",
                     summary = "Android received a Wi-Fi broadcast for SSID '${info.ssid.ifBlank { "unnamed" }}' with ${info.security} security.",
-                    fingerprint = "wifi:${info.bssid}:${info.security}:${info.frequencyMhz}",
+                    fingerprint = "wifi:${info.ssid}:${info.security}:${info.frequencyMhz}",
                     confidence = 0.7,
                     metadata = mapOf(
                         "security" to info.security,
