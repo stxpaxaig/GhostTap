@@ -222,9 +222,8 @@ class WorldEncounterMemory(private val memory: VnicMemoryStore) {
  * Turns current encounter evidence into the observation consumed by VNIC.
  * Additional user context is appended, but never replaces the evidence.
  */
-fun WorldEncounter.toVnicObservation(additionalContext: String? = null): VnicObservation {
-    val subject = if (isIdentityConfirmed) identity
-        else "Unknown ${domain.name.lowercase()} encounter"
+fun WorldEncounter.toVnicObservation(targetId: String, additionalContext: String? = null): VnicObservation {
+    require(targetId.isNotBlank()) { "VNIC needs the real target ID for bring-up routing." }
     val evidenceText = evidence.joinToString("\\n") { item ->
         "- ${item.channel} [${item.grade}] from ${item.sourceId}: ${item.summary}"
     }.ifBlank { "- No observations have been attached yet." }
@@ -248,7 +247,7 @@ fun WorldEncounter.toVnicObservation(additionalContext: String? = null): VnicObs
     }
     val confidence = evidence.filter { it.isPhysicalWorldEvidence }
         .maxOfOrNull { it.confidence } ?: 0.0
-    return VnicObservation(subject, text, "world-encounter:$id", confidence)
+    return VnicObservation(targetId, text, "world-encounter:$id", confidence)
 }
 
 /**
