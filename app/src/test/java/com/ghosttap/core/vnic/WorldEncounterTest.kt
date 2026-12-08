@@ -59,7 +59,7 @@ class WorldEncounterTest {
             model = "P-1",
             protocol = "BLE GATT",
             confidence = 0.9,
-            supportingEvidenceIds = setOf(observed.id),
+            supportingEvidenceIds = setOf(observed.id, verified.id),
             rationale = "Fresh advertisement and target response"
         )
         val encounter = WorldEncounter()
