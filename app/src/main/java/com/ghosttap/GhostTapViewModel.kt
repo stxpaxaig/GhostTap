@@ -61,6 +61,8 @@ import androidx.core.app.ActivityCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghosttap.core.RawProtocolCapture
+import com.ghosttap.core.connection.ConnectionEngine
+import com.ghosttap.core.connection.ConnectionSnapshot
 import com.ghosttap.core.hexToBytes
 import com.ghosttap.core.toHexString
 import com.ghosttap.core.IntelEvent
@@ -166,6 +168,9 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
     fun worldEncounter(targetId: String): WorldEncounter? =
         WorldEncounterRegistry.get(targetId)
 
+    private val connectionEngine = ConnectionEngine()
+    private val bleAutoReconnectTargets = ConcurrentHashMap.newKeySet<String>()
+    private val bleReconnectAttempts = ConcurrentHashMap<String, Int>()
     private val gattMap = ConcurrentHashMap<String, BluetoothGatt>()
     /** In-flight BLE connect timeout watchdogs: targetId -> job. Cancelled on resolve. */
     private val connectTimeoutJobs = ConcurrentHashMap<String, Job>()
@@ -2310,6 +2315,8 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             return
         }
         setGattStatus(targetId, "CONNECTING…")
+        connectionEngine.begin(targetId, "BLE_GATT", "Opening Android BluetoothGatt session to $address")
+        bleAutoReconnectTargets.add(targetId)
         log("BLE", targetId, "Connecting to $address")
         // 15-second watchdog: a device that never answers must not hang the UI forever.
         connectTimeoutJobs[targetId]?.cancel()
@@ -2330,11 +2337,14 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         }
         val gatt = device.connectGatt(appContext, false, object : BluetoothGattCallback() {
             override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+                val hadLiveSession = connectionEngine.get(targetId)?.isLive == true
                 val connected = newState == BluetoothGatt.STATE_CONNECTED
                 if (connected && status == BluetoothGatt.GATT_SUCCESS) {
                     connectTimeoutJobs[targetId]?.cancel()
                     connectTimeoutJobs.remove(targetId)
                     pairingNeeded.remove(targetId)
+                    bleReconnectAttempts.remove(targetId)
+                    connectionEngine.connected(targetId, "BLE GATT link established; service discovery pending")
                     setGattStatus(targetId, "CONNECTED — discovering services…")
                     // Event bus: a real BLE connection actually completed.
                     try {
@@ -2392,6 +2402,10 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                     gattMap.remove(targetId)
                 }
                 updateConnectionState(targetId, connected && status == BluetoothGatt.GATT_SUCCESS)
+                if (!connected && hadLiveSession) {
+                    connectionEngine.disconnected(targetId, "BLE link dropped (GATT status=$status)")
+                    scheduleBleReconnect(targetId)
+                }
                 log("BLE", targetId, "Connection state=$newState status=$status")
             }
 
@@ -2403,6 +2417,11 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                     return
                 }
                 bleServices[targetId] = gatt.services
+                connectionEngine.setCapabilities(targetId, gatt.services.flatMap { service ->
+                    service.characteristics.map { characteristic ->
+                        service.uuid.toString() + "/" + characteristic.uuid.toString() + ":" + decodeGattProperties(characteristic.properties).joinToString("+")
+                    }
+                }.toSet())
                 val discovered = gatt.services.map { service ->
                     DiscoveredService(
                         uuid = service.uuid.toString(),
@@ -2511,6 +2530,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 val old = targets[targetId] ?: return
                 val updatedWatch = old.watchValues + (key to value.toHexString())
                 upsertTarget(old.copy(watchValues = updatedWatch, lastSeenMs = System.currentTimeMillis()))
+                connectionEngine.inbound(targetId)
                 recordPacket(
                     targetId, "RX",
                     characteristic.service.uuid.toString(), characteristic.uuid.toString(), value,
@@ -2533,6 +2553,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 val old = targets[targetId] ?: return
                 val updatedWatch = old.watchValues + (key to value.toHexString())
                 upsertTarget(old.copy(watchValues = updatedWatch, lastSeenMs = System.currentTimeMillis()))
+                connectionEngine.inbound(targetId)
                 recordPacket(
                     targetId, "RX",
                     characteristic.service.uuid.toString(), characteristic.uuid.toString(), value,
@@ -2566,6 +2587,26 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         if (permissions and BluetoothGattCharacteristic.PERMISSION_WRITE_ENCRYPTED != 0) out += "WRITE_ENCRYPTED"
         if (permissions and BluetoothGattCharacteristic.PERMISSION_WRITE_ENCRYPTED_MITM != 0) out += "WRITE_ENCRYPTED_MITM"
         return out
+    }
+
+    private fun scheduleBleReconnect(targetId: String) {
+        if (targetId !in bleAutoReconnectTargets || targets[targetId] == null) return
+        val attempt = (bleReconnectAttempts[targetId] ?: 0) + 1
+        if (attempt > 3) {
+            bleAutoReconnectTargets.remove(targetId)
+            connectionEngine.disconnected(targetId, "Automatic BLE recovery stopped after 3 attempts; manual reconnect remains available")
+            log("BLE", targetId, "Automatic reconnect stopped after 3 attempts")
+            return
+        }
+        bleReconnectAttempts[targetId] = attempt
+        connectionEngine.reconnecting(targetId, "BLE link lost; recovery attempt $attempt/3")
+        viewModelScope.launch(Dispatchers.IO) {
+            delay(1000L * (1 shl (attempt - 1)))
+            if (targetId in bleAutoReconnectTargets && gattMap[targetId] == null) {
+                log("BLE", targetId, "Reconnecting after link loss (attempt $attempt/3)")
+                connectBle(targetId)
+            }
+        }
     }
 
     private fun setGattStatus(targetId: String, status: String) {
@@ -2680,6 +2721,9 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         allTargets.filterNot { isTargetHidden(it.id) }
 
     fun disconnectBle(targetId: String) {
+        bleAutoReconnectTargets.remove(targetId)
+        bleReconnectAttempts.remove(targetId)
+        connectionEngine.closed(targetId, "User requested BLE disconnect")
         rawSelection.remove(targetId)
         val gatt = gattMap[targetId]
         if (gatt == null) {
@@ -2698,6 +2742,8 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
      * watchdog, and says so plainly. Safe to call when nothing is connecting.
      */
     fun cancelBleConnect(targetId: String) {
+        bleAutoReconnectTargets.remove(targetId)
+        connectionEngine.closed(targetId, "User cancelled BLE connection")
         connectTimeoutJobs[targetId]?.cancel()
         connectTimeoutJobs.remove(targetId)
         runCatching { gattMap[targetId]?.close() }
@@ -2831,6 +2877,8 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 // Blocking connect — off the UI thread by design.
                 socket.connect()
                 sppSockets[targetId] = socket
+                connectionEngine.begin(targetId, "BLUETOOTH_RFCOMM", "RFCOMM socket connected")
+                connectionEngine.connected(targetId, "RFCOMM socket isConnected=true; reader active")
                 setSppStatus(targetId, "Connected")
                 updateConnectionState(targetId, true)
                 appendSppLog(targetId, "— Connected to ${target.name} ($address) —")
@@ -2872,6 +2920,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                     }
                     if (n <= 0) break
                     val bytes = buf.copyOf(n)
+                    connectionEngine.inbound(targetId)
                     val hex = bytes.joinToString(" ") { "%02X".format(it) }
                     // Try ASCII, fall back to noting raw bytes.
                     val ascii = try { String(bytes, Charsets.UTF_8) } catch (_: Exception) { "" }
@@ -3108,6 +3157,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun disconnectSpp(targetId: String, reason: String = "USER") {
+        connectionEngine.closed(targetId, "RFCOMM closed: $reason")
         sppReaders[targetId]?.cancel()
         sppReaders.remove(targetId)
         val socket = sppSockets.remove(targetId)
@@ -3116,6 +3166,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             runCatching { socket?.outputStream?.close() }
             runCatching { socket?.close() }
             withContext(Dispatchers.Main) {
+                connectionEngine.disconnected(targetId, "RFCOMM socket closed or remote peer disconnected")
                 setSppStatus(targetId, "Not connected")
                 updateConnectionState(targetId, false)
                 appendSppLog(targetId, "— Disconnected ($reason) —")
@@ -3128,7 +3179,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         val gatt = gattMap[targetId] ?: return
         val service = runCatching { gatt.getService(UUID.fromString(serviceUuid)) }.getOrNull() ?: return
         val characteristic = runCatching { service.getCharacteristic(UUID.fromString(charUuid)) }.getOrNull() ?: return
-        runCatching { gatt.readCharacteristic(characteristic) }
+        if (runCatching { gatt.readCharacteristic(characteristic) }.getOrDefault(false)) connectionEngine.outbound(targetId)
     }
 
     /**
