@@ -14,6 +14,7 @@ import com.ghosttap.core.IntelSettings
 import com.ghosttap.core.TermuxPlanSelection
 import com.ghosttap.core.LoopState
 import com.ghosttap.core.esp32.VirtualEsp32Client
+import com.ghosttap.core.connection.ConnectionEngine
 import com.ghosttap.data.VnicDriveOutcome
 import com.ghosttap.data.VnicDrivePolicyState
 import com.ghosttap.data.VnicSessionStore
@@ -71,6 +72,7 @@ class VnicEngine(
     llmConfig: VnicLlmConfig = VnicLlmConfig()
 ) : VnicAiDiagnosticPort {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val connectionEngine = ConnectionEngine.shared(context.applicationContext)
     private val bridge = VnicCapabilityBridge(engine)
     private val execution = VnicExecution(engine)
     /**
@@ -348,6 +350,12 @@ class VnicEngine(
             "ESP32-C6" to caps.count { it.id.startsWith("esp32c6.") }
         )
         groups.forEach { (name, count) -> lines += "$name: $count registered operation(s); live connection is target-dependent" }
+        val allSessions = connectionEngine.all()
+        val liveSessions = allSessions.filter { connectionEngine.isLive(it.id) }
+        lines += "Maintained external sessions: ${liveSessions.size} live; ${allSessions.count { it.state == ConnectionState.RESTORE_REQUIRED }} require reconnection"
+        liveSessions.forEach { session ->
+            lines += "LIVE ${session.transport} ${session.id}: ${session.capabilities.size} confirmed capability descriptor(s); RX=${session.lastInboundAtMs ?: 0L}; TX=${session.lastOutboundAtMs ?: 0L}"
+        }
         lines += "Capability registry: ${caps.size} live operation(s) across all registered subsystems"
         return lines
     }
@@ -444,8 +452,15 @@ class VnicEngine(
         // before this cycle reasons — no restart, no stale local fallback.
         runCatching { refreshReasonerFromSettings() }
         val encounter = WorldEncounterRegistry.get(subject)
-        val observation = encounter?.toVnicObservation(subject, text)
-            ?: VnicObservation(subject, text, source)
+        val liveConnectionContext = connectionEngine.all()
+            .filter { connectionEngine.isLive(it.id) }
+            .joinToString("; ") { session ->
+                "${session.transport} ${session.id}; capabilities=${session.capabilities.joinToString(",")}; lastRX=${session.lastInboundAtMs ?: "none"}; lastTX=${session.lastOutboundAtMs ?: "none"}"
+            }
+        val enrichedText = if (liveConnectionContext.isBlank()) text
+            else text + "\n\nGhost Tap maintained live connections: " + liveConnectionContext
+        val observation = encounter?.toVnicObservation(subject, enrichedText)
+            ?: VnicObservation(subject, enrichedText, source)
         val result = core.process(
             observation,
             capabilities = bridge.mapCapabilities(),
