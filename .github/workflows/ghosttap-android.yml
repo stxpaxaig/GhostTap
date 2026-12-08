@@ -156,3 +156,5 @@ jobs:
           if-no-files-found: warn
 
 # Rebuild trigger after the Termux workspace merge.
+
+# Revalidate the final ARMv7 toolchain correction on main.
