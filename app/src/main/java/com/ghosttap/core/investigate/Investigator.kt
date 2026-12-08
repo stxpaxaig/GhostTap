@@ -146,7 +146,8 @@ object Investigator {
             connectLabel = "Connect to this device",
             stateChanging = capabilities.any { !it.readOnly },
             answeredHandshake = input.answeredHandshake,
-            targetId = input.targetId
+            targetId = input.targetId,
+            source = input.source
         )
     }
 
