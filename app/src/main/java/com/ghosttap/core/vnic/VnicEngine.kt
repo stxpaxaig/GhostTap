@@ -211,6 +211,11 @@ class VnicEngine(
         private set
 
     init {
+        // All discovery engines publish into one world encounter index.
+        // Attach its persistence to the existing VNIC store; no parallel DB.
+        WorldEncounterRegistry.attachPersistence(scope) { encounter ->
+            WorldEncounterMemory(memory).retain(encounter)
+        }
         // Working-memory keys are restored, not rebuilt: the last subject
         // / action / state from the previous run come back (E-06).
         scope.launch {
@@ -422,14 +427,6 @@ class VnicEngine(
                 VnicDevelopedProcedure(developed.def.id, savedSteps, developed.testPassed, developed.notes)
             }
         )
-        if (encounter != null) {
-            // Persist provenance and verified evidence in the existing VNIC
-            // memory store. Failure to retain must never break the live cycle.
-            try {
-                WorldEncounterMemory(memory).retain(encounter)
-            } catch (_: Exception) {
-            }
-        }
         refreshStatus(result)
         saveDriveOutcomeFor(result)
         recordTransportSession(result)
