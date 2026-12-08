@@ -54,7 +54,8 @@ class WorldEncounterTest {
             channel = WorldChannel.BLE,
             grade = WorldEvidenceGrade.VERIFIED,
             sourceId = "android-gatt-session",
-            summary = "Target returned the expected authenticated service response"
+            summary = "Target returned the expected authenticated service response",
+            identityProof = true
         )
         val candidate = WorldIdentityCandidate(
             label = "Test peripheral",
