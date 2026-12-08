@@ -102,10 +102,12 @@ jobs:
           "$DEXDUMP" -f /tmp/ghosttap-dex/classes*.dex > /tmp/ghosttap-dexdump.txt
           grep -Fq "Ldev/virtualesp32/C6SimulationService;" /tmp/ghosttap-dexdump.txt
           grep -Fq "Ldev/virtualesp32/C6SimulationRuntime;" /tmp/ghosttap-dexdump.txt
+          NDK="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
+          LLVM_READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           for ABI in arm64-v8a armeabi-v7a; do
             unzip -p "$APK" "lib/$ABI/libghosttap_c6_jni.so" > "/tmp/ghosttap-libs/$ABI-libghosttap_c6_jni.so"
             unzip -p "$APK" "lib/$ABI/libesp32sim_wasm.so" > "/tmp/ghosttap-libs/$ABI-libesp32sim_wasm.so"
-            "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "/tmp/ghosttap-libs/$ABI-libghosttap_c6_jni.so" > "/tmp/ghosttap-libs/$ABI-dynamic.txt"
+            "$LLVM_READELF" -d "/tmp/ghosttap-libs/$ABI-libghosttap_c6_jni.so" > "/tmp/ghosttap-libs/$ABI-dynamic.txt"
             grep -Fq "Shared library: [libesp32sim_wasm.so]" "/tmp/ghosttap-libs/$ABI-dynamic.txt"
             if grep -Eq "Shared library: \[[^]]*/libesp32sim_wasm\.so\]" "/tmp/ghosttap-libs/$ABI-dynamic.txt"; then
               echo "Absolute ESP32sim dependency found for $ABI" >&2
