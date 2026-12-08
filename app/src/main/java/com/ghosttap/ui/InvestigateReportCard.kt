@@ -51,14 +51,13 @@ fun FindingsReportCard(
             .fillMaxWidth()
             .padding(16.dp)
     ) {
-        Text(text = "What we think this is:", color = Accent)
+        Text(text = "Confirmed identity:", color = Accent)
         Spacer(modifier = Modifier.height(4.dp))
-        if (report.believedIdentity == "UNKNOWN") {
-            Text(text = "UNKNOWN — not enough proof to name it", color = Dim)
-        } else {
-            Text(text = report.believedIdentity, color = Dim)
+        Text(text = "UNKNOWN — not confirmed yet", color = Dim)
+        report.identityCandidate?.let { candidate ->
+            Text(text = "Unverified clue: $candidate", color = Dim)
         }
-        Text(text = report.confidence.plainWords(), color = Dim)
+        Text(text = "Identity confidence: ${report.confidence.plainWords()}", color = Dim)
         Text(text = report.targetKind, color = Dim)
 
         Spacer(modifier = Modifier.height(16.dp))
