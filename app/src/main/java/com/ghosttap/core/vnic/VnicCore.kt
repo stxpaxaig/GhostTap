@@ -617,9 +617,9 @@ class VnicCore(
             phases += "PLAN: no capability matches — missing-capability gap recorded"
             memory.remember(
                 VnicMemoryRecord(
-                    type = VnicMemoryClass.SEMANTIC,
-                    content = "Missing capability for: ${observation.text.take(200)}",
-                    context = "subject=${observation.subject}",
+                    type = VnicMemoryClass.EPISODIC,
+                    content = "Unresolved capability gap observed for: ${observation.text.take(200)}",
+                    context = "subject=${observation.subject}; evidence=not-found-in-current-registry",
                     confidence = 0.4
                 )
             )
