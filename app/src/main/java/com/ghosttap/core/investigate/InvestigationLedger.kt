@@ -65,10 +65,24 @@ object InvestigationLedger {
             report.answeredHandshake -> WorldEvidenceGrade.CONNECTED
             else -> WorldEvidenceGrade.OBSERVED
         }
+        val sensitiveLine = Regex(
+            "(?i)password|passphrase|token|secret|api.?key|credential|account number|card number|track data|ndef|apdu|record payload"
+        )
+        val longNumericIdentifier = Regex("\\b(?:\\d[ -]?){13,19}\\b")
         val details = report.evidence
-            .filterNot { it.contains("dBm", ignoreCase = true) || it.contains("signal", ignoreCase = true) }
+            .filterNot {
+                it.startsWith("It shows these readings", ignoreCase = true) ||
+                    it.startsWith("Signal:", ignoreCase = true) ||
+                    sensitiveLine.containsMatchIn(it) ||
+                    longNumericIdentifier.containsMatchIn(it)
+            }
             .take(10)
             .joinToString("; ")
+        val safeTargetLabel = if (report.source == InvestigationSource.VISUAL) {
+            "visual finding"
+        } else {
+            report.targetLabel.take(100)
+        }
         val confidence = when (report.confidence) {
             Confidence.HIGH -> 0.8
             Confidence.MEDIUM -> 0.6
@@ -86,7 +100,7 @@ object InvestigationLedger {
                 channel = channel,
                 grade = grade,
                 sourceId = "investigation.${report.source.name.lowercase()}",
-                summary = "Investigation observed ${report.targetKind}: ${report.targetLabel}. ${details.ifBlank { "No additional evidence details." }}",
+                summary = "Investigation observed ${report.targetKind}: $safeTargetLabel. ${details.ifBlank { "No additional non-sensitive evidence details." }}",
                 fingerprint = targetId,
                 confidence = confidence,
                 metadata = mapOf(
