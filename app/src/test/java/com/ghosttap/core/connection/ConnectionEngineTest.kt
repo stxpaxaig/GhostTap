@@ -82,6 +82,8 @@ class ConnectionEngineTest {
             capabilities = setOf("read", "notify"),
             rememberedSubscriptions = setOf("service/characteristic")
         )
+        engine.begin(active.id, active.transport)
+        engine.connected(active.id)
         engine.attachHandle(active.id, Any())
         assertTrue(engine.isLive(active.id))
         engine.restore(active)
