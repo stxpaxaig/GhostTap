@@ -308,14 +308,22 @@ object WorldEncounterRegistry {
         val current = encounters[targetId] ?: WorldEncounter(domain = domain)
         val previous = evidence.fingerprint?.let { fingerprint ->
             current.evidence.firstOrNull {
-                it.channel == evidence.channel && it.fingerprint == fingerprint
+                it.channel == evidence.channel &&
+                    it.fingerprint == fingerprint &&
+                    it.grade == evidence.grade &&
+                    it.sourceId == evidence.sourceId
             }
         }
         val activeEvidence = previous ?: evidence
         var updated = if (previous == null) current.addEvidence(evidence) else current
         var changed = previous == null
 
-        if (previous == null && evidence.isPhysicalWorldEvidence && current.isIdentityConfirmed) {
+        val latestPhysicalFingerprint = current.evidence.lastOrNull { it.isPhysicalWorldEvidence }?.fingerprint
+        val fingerprintChanged = evidence.isPhysicalWorldEvidence &&
+            evidence.fingerprint != null &&
+            latestPhysicalFingerprint != null &&
+            latestPhysicalFingerprint != evidence.fingerprint
+        if (previous == null && fingerprintChanged && current.isIdentityConfirmed) {
             updated = updated.copy(
                 identity = "UNKNOWN",
                 manufacturer = null,
@@ -371,11 +379,24 @@ object WorldEncounterRegistry {
             stableIdentity.forEach { (key, value) -> append(key).append('=').append(value).append('|') }
             append("caps=").append(target.capabilities.map { it.id }.sorted().joinToString(","))
         }.take(1200)
+        val evidenceGrade = if (target.connected) {
+            WorldEvidenceGrade.CONNECTED
+        } else {
+            WorldEvidenceGrade.OBSERVED
+        }
         val evidence = WorldEvidence(
             channel = channel,
-            grade = WorldEvidenceGrade.OBSERVED,
-            sourceId = "android.discovery.${channel.name.lowercase()}",
-            summary = "Android observed a ${target.type.name.lowercase()} target named '${target.name}'. Advertised identity fields: ${stableIdentity.keys.joinToString().ifBlank { "none" }}.",
+            grade = evidenceGrade,
+            sourceId = if (target.connected) {
+                "android.connection.${channel.name.lowercase()}"
+            } else {
+                "android.discovery.${channel.name.lowercase()}"
+            },
+            summary = if (target.connected) {
+                "Android has an active ${target.type.name.lowercase()} connection to '${target.name}'."
+            } else {
+                "Android observed a ${target.type.name.lowercase()} target named '${target.name}'. Advertised identity fields: ${stableIdentity.keys.joinToString().ifBlank { "none" }}."
+            },
             fingerprint = fingerprint,
             observedAt = target.lastSeenMs,
             confidence = 0.65
