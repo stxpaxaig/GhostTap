@@ -1,5 +1,7 @@
 package com.ghosttap.core.vnic
 
+import com.ghosttap.data.ScanTarget
+import com.ghosttap.data.TargetType
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -87,4 +89,30 @@ class WorldEncounterTest {
         )
         assertNotNull(runCatching { WorldEncounter().addCandidate(candidate) }.exceptionOrNull())
     }
+    @Test fun scanTargetsEnterSharedRegistryAsUnknownAndVnicKeepsRealTargetId() {
+        WorldEncounterRegistry.clear()
+        try {
+            val target = ScanTarget(
+                id = "ble:AA:BB:CC:DD:EE:FF",
+                name = "Nearby gadget",
+                type = TargetType.BLE,
+                identity = mapOf("protocol" to "BLE", "advertisedServices" to "180F"),
+                likely = "Possible battery device",
+                confidence = "High",
+                evidence = listOf("Battery service UUID observed")
+            )
+            val encounter = WorldEncounterRegistry.observeScanTarget(target)
+            assertEquals("UNKNOWN", encounter.identity)
+            assertEquals("BLE", encounter.evidence.single().channel.name)
+            assertEquals("Possible battery device", encounter.leadingCandidate()?.label)
+
+            val observation = encounter.toVnicObservation(target.id, "Investigate its services")
+            assertEquals(target.id, observation.subject)
+            assertTrue(observation.text.contains("Current identity: UNKNOWN"))
+            assertTrue(observation.text.contains("Unconfirmed identity candidates"))
+        } finally {
+            WorldEncounterRegistry.clear()
+        }
+    }
+
 }
