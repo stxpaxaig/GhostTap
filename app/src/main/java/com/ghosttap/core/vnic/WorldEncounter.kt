@@ -322,7 +322,8 @@ object WorldEncounterRegistry {
                     it.grade == evidence.grade &&
                     it.sourceId == evidence.sourceId &&
                     it.summary == evidence.summary &&
-                    it.metadata == evidence.metadata
+                    it.metadata == evidence.metadata &&
+                    it.identityProof == evidence.identityProof
             }
         }
         val activeEvidence = previous ?: evidence
