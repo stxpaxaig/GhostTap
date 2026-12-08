@@ -146,6 +146,7 @@ fun GhostTapApp(
     visualIntelVm: com.ghosttap.VisualIntelViewModel,
     vesp32Client: com.ghosttap.core.esp32.VirtualEsp32Client,
     onNeedPermissions: () -> Unit,
+    onBluetoothScanRequested: () -> Unit,
     onSelectFirmware: () -> Unit,
     onPickImage: () -> Unit,
     intelVm: com.ghosttap.IntelViewModel,
@@ -744,14 +745,8 @@ fun GhostTapApp(
                         highlightTargetId = AreaAState.highlightedTargetId,
                         highlightLabel = AreaAState.highlightedLabel,
                         isEmulating = viewModel.isEmulating,
-                        onScan = {
-                            onNeedPermissions()
-                            viewModel.startScan()
-                        },
-                        onDiscoverBluetooth = {
-                            onNeedPermissions()
-                            viewModel.discoverBluetooth()
-                        },
+                        onScan = onBluetoothScanRequested,
+                        onDiscoverBluetooth = onBluetoothScanRequested,
                         onStop = viewModel::stopScan,
                         onSaveBaseline = viewModel::saveBaseline,
                         onCompareBaseline = viewModel::compareWithBaseline,
@@ -1528,7 +1523,7 @@ private fun HomeScreen(
                 GhostControlTile("Wi-Fi & network", "Find local services and reachable devices", "⌁", onOpenNetworkTools, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GhostControlTile("Bluetooth", "Scan, connect, map services and controls", "◉", onScan, Modifier.weight(1f))
+                GhostControlTile("Bluetooth", "Scan, connect, map services and controls", "◉", onBluetoothScanRequested, Modifier.weight(1f))
                 GhostControlTile("USB / hardware", "Connect boards, serial devices and adapters", "⌁", onOpenUsbUart, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
