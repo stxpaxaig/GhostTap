@@ -1,6 +1,9 @@
 package com.ghosttap.core.vnic
 
 import com.ghosttap.core.CapabilityRegistry
+import com.ghosttap.data.ScanTarget
+import com.ghosttap.data.TargetType
+import java.util.concurrent.ConcurrentHashMap
 import java.util.UUID
 
 /**
@@ -216,54 +219,147 @@ class WorldEncounterMemory(private val memory: VnicMemoryStore) {
 
 
 /**
- * Feeds a real-world encounter into the existing VNIC cognition loop.
- * This is an adapter into the current brain, not a second reasoning engine.
- * Unknown remains the subject until current evidence earns a confirmed name.
+ * Turns current encounter evidence into the observation consumed by VNIC.
+ * Additional user context is appended, but never replaces the evidence.
  */
-suspend fun VnicCore.processEncounter(
-    encounter: WorldEncounter,
-    capabilities: List<VnicCapabilityInfo> = emptyList(),
-    executor: VnicExecutor? = null,
-    bringUp: VnicBringUpPort? = null
-): VnicCycleResult {
-    val subject = if (encounter.isIdentityConfirmed) {
-        encounter.identity
-    } else {
-        "Unknown ${encounter.domain.name.lowercase()} encounter"
-    }
-    val evidenceText = encounter.evidence.joinToString("\\n") { item ->
+fun WorldEncounter.toVnicObservation(additionalContext: String? = null): VnicObservation {
+    val subject = if (isIdentityConfirmed) identity
+        else "Unknown ${domain.name.lowercase()} encounter"
+    val evidenceText = evidence.joinToString("\\n") { item ->
         "- ${item.channel} [${item.grade}] from ${item.sourceId}: ${item.summary}"
     }.ifBlank { "- No observations have been attached yet." }
-    val candidateText = encounter.candidates.joinToString("\\n") { candidate ->
-        "- Candidate only: ${candidate.label} (confidence ${"%.2f".format(candidate.confidence)}): ${candidate.rationale}"
+    val candidateText = candidates.joinToString("\\n") { candidate ->
+        "- Unconfirmed candidate only: ${candidate.label} (confidence ${"%.2f".format(candidate.confidence)}): ${candidate.rationale}"
     }
     val text = buildString {
-        appendLine("Current world encounter ID: ${encounter.id}")
-        appendLine("Current identity: ${encounter.identity}")
-        appendLine("Domain: ${encounter.domain}")
+        appendLine("Current world encounter ID: $id")
+        appendLine("Current identity: $identity")
+        appendLine("Domain: $domain")
         appendLine("Current encounter evidence:")
         appendLine(evidenceText)
         if (candidateText.isNotBlank()) {
             appendLine("Unconfirmed identity candidates:")
             appendLine(candidateText)
         }
-        if (encounter.notes.isNotEmpty()) {
-            appendLine("Investigation notes: ${encounter.notes.joinToString("; ")}")
+        if (notes.isNotEmpty()) appendLine("Investigation notes: ${notes.joinToString("; ")}")
+        if (!additionalContext.isNullOrBlank()) {
+            appendLine("Additional user request: $additionalContext")
         }
     }
-    val confidence = encounter.evidence
-        .filter { it.isPhysicalWorldEvidence }
+    val confidence = evidence.filter { it.isPhysicalWorldEvidence }
         .maxOfOrNull { it.confidence } ?: 0.0
+    return VnicObservation(subject, text, "world-encounter:$id", confidence)
+}
 
-    return process(
-        observation = VnicObservation(
-            subject = subject,
-            text = text,
-            source = "world-encounter:${encounter.id}",
-            confidence = confidence
-        ),
-        capabilities = capabilities,
-        executor = executor,
-        bringUp = bringUp
-    )
+/**
+ * Shared in-process encounter index. All discovery providers publish into
+ * this one index so Wi-Fi, BLE, USB, NFC, NSD and future adapters feed the
+ * same world model. The persistent history is retained by VNIC memory.
+ */
+object WorldEncounterRegistry {
+    private val encounters = ConcurrentHashMap<String, WorldEncounter>()
+
+    @Synchronized
+    fun observe(
+        targetId: String,
+        domain: WorldDomain,
+        evidence: WorldEvidence,
+        candidateLabel: String? = null,
+        candidateConfidence: Double = 0.25,
+        candidateRationale: String = "Unconfirmed discovery lead."
+    ): WorldEncounter {
+        require(targetId.isNotBlank())
+        val current = encounters[targetId] ?: WorldEncounter(domain = domain)
+        val previous = current.evidence.firstOrNull {
+            it.channel == evidence.channel && it.fingerprint == evidence.fingerprint
+        }
+        val activeEvidence = previous ?: evidence
+        var updated = if (previous == null) current.addEvidence(evidence) else current
+
+        if (previous == null && current.isIdentityConfirmed) {
+            updated = updated.copy(
+                identity = "UNKNOWN",
+                manufacturer = null,
+                model = null,
+                protocol = null,
+                confirmedByEvidenceId = null
+            )
+        }
+
+        val label = candidateLabel?.takeIf { it.isNotBlank() }
+        if (label != null && updated.candidates.none {
+                it.label == label && activeEvidence.id in it.supportingEvidenceIds
+            }
+        ) {
+            updated = updated.addCandidate(
+                WorldIdentityCandidate(
+                    label = label,
+                    confidence = candidateConfidence.coerceIn(0.0, 1.0),
+                    supportingEvidenceIds = setOf(activeEvidence.id),
+                    rationale = candidateRationale
+                )
+            )
+        }
+        encounters[targetId] = updated
+        return updated
+    }
+
+    /** Convert every live Android ScanTarget into fresh, unknown-first evidence. */
+    fun observeScanTarget(target: ScanTarget): WorldEncounter {
+        val channel = when (target.type) {
+            TargetType.BLE -> WorldChannel.BLE
+            TargetType.BLUETOOTH_CLASSIC -> WorldChannel.BLUETOOTH_CLASSIC
+            TargetType.NFC -> WorldChannel.NFC
+            TargetType.USB -> WorldChannel.USB
+            TargetType.NETWORK -> WorldChannel.MDNS_NSD
+            TargetType.SENSOR -> WorldChannel.ANDROID_API
+        }
+        val domain = when (target.type) {
+            TargetType.BLE, TargetType.BLUETOOTH_CLASSIC, TargetType.NFC -> WorldDomain.RADIO
+            TargetType.USB -> WorldDomain.EMBEDDED
+            TargetType.NETWORK -> WorldDomain.NETWORK
+            TargetType.SENSOR -> WorldDomain.SENSOR
+        }
+        val stableIdentity = target.identity.filterKeys { key ->
+            !key.contains("serial", ignoreCase = true) &&
+                !key.contains("password", ignoreCase = true) &&
+                !key.contains("credential", ignoreCase = true)
+        }.toSortedMap()
+        val fingerprint = buildString {
+            append(target.type.name).append('|')
+            stableIdentity.forEach { (key, value) -> append(key).append('=').append(value).append('|') }
+            append("caps=").append(target.capabilities.map { it.id }.sorted().joinToString(","))
+        }.take(1200)
+        val evidence = WorldEvidence(
+            channel = channel,
+            grade = WorldEvidenceGrade.OBSERVED,
+            sourceId = "android.discovery.${channel.name.lowercase()}",
+            summary = "Android observed a ${target.type.name.lowercase()} target named '${target.name}'. Advertised identity fields: ${stableIdentity.keys.joinToString().ifBlank { "none" }}.",
+            fingerprint = fingerprint,
+            observedAt = target.lastSeenMs,
+            confidence = 0.65
+        )
+        val candidateConfidence = when (target.confidence?.lowercase()) {
+            "high" -> 0.8
+            "medium" -> 0.6
+            "low" -> 0.35
+            else -> 0.25
+        }
+        return observe(
+            targetId = target.id,
+            domain = domain,
+            evidence = evidence,
+            candidateLabel = target.likely?.takeIf { !it.equals("unknown", ignoreCase = true) },
+            candidateConfidence = candidateConfidence,
+            candidateRationale = "Offline classifier suggestion; not a confirmed identity."
+        )
+    }
+
+    fun get(targetId: String): WorldEncounter? = encounters[targetId]
+
+    fun all(): List<WorldEncounter> =
+        encounters.values.sortedByDescending { it.startedAt }
+
+    @Synchronized
+    fun clear() = encounters.clear()
 }
