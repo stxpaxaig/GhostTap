@@ -35,8 +35,20 @@ class ConnectionEngine(private val now: () -> Long = System::currentTimeMillis) 
     fun begin(id: String, transport: String, detail: String = "Opening transport session"): ConnectionSnapshot {
         require(id.isNotBlank() && transport.isNotBlank())
         val t = now()
-        return ConnectionSnapshot(id, transport, ConnectionState.CONNECTING, t, t, detail = detail)
-            .also { sessions[id] = it }
+        val previous = sessions[id]
+        return ConnectionSnapshot(
+            id = id,
+            transport = transport,
+            state = ConnectionState.CONNECTING,
+            startedAtMs = previous?.startedAtMs ?: t,
+            lastStateChangeAtMs = t,
+            lastInboundAtMs = previous?.lastInboundAtMs,
+            lastOutboundAtMs = previous?.lastOutboundAtMs,
+            lastHealthCheckAtMs = previous?.lastHealthCheckAtMs,
+            reconnectAttempts = previous?.reconnectAttempts ?: 0,
+            capabilities = previous?.capabilities.orEmpty(),
+            detail = detail
+        ).also { sessions[id] = it }
     }
 
     fun connected(id: String, detail: String = "Native transport reports connected"): ConnectionSnapshot? =
