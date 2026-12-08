@@ -135,3 +135,18 @@ Passive observation of publicly broadcasting or user-accessible local devices is
 ## Definition of done
 
 The architecture is not complete because a document or catalog exists. It is complete only as real code paths are connected, tested, and accurately labeled. Every new source must be traceable to a real implementation, every execution to a registered operation, every claimed discovery to evidence, and every claimed success to an appropriate verification result.
+
+
+## Implementation status — 2026-12-08
+
+The first connected implementation now includes:
+- A shared, unknown-first `WorldEncounterRegistry` used by the Android scan-target path, Wi-Fi scans, reachable network hosts, mDNS/NSD services, camera investigation findings, and every report published through `InvestigationLedger`.
+- `FindingsReport` now preserves its originating `InvestigationSource`. BLE, USB, NFC, network, visual, manual and VirtualESP32 findings are graded according to what they actually prove. VirtualESP32 evidence remains SIMULATED; manual input remains HYPOTHESIS.
+- VNIC consumes current encounter evidence while preserving the real target ID for the existing bring-up router.
+- VNIC execution outcomes feed CONNECTED or VERIFIED evidence back into the same encounter. Connectivity or a successful read does not automatically establish device identity.
+- Identity promotion requires a separate explicit `identityProof` flag on VERIFIED physical-world evidence, plus candidate provenance from the same encounter.
+- The shared registry attaches to the existing VNIC memory store. Encounter history is retained episodically; only verified physical-world outcomes are eligible for semantic memory. External research is retained as REFERENCE evidence and is not promoted to semantic fact.
+- Research references retain source, safe URL (query/fragment removed), confidence and provenance. The concept graph labels research-derived concepts as reference leads.
+- Investigation summaries filter raw readings, signals, credential-like values and long numeric identifiers before persistent world-memory retention.
+
+This is a connected foundation, not a claim of universal physical hardware support. Remaining implementation work includes deeper per-transport observation/verification hooks, richer protocol/source indexing, firmware and adapter intelligence, additional simulator and visual/electrical channels, and hardware-backed acceptance tests.
