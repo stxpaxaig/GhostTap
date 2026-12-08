@@ -386,7 +386,7 @@ class VnicEngine(
         // before this cycle reasons — no restart, no stale local fallback.
         runCatching { refreshReasonerFromSettings() }
         val encounter = WorldEncounterRegistry.get(subject)
-        val observation = encounter?.toVnicObservation(text)
+        val observation = encounter?.toVnicObservation(subject, text)
             ?: VnicObservation(subject, text, source)
         val result = core.process(
             observation,
