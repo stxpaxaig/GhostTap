@@ -18,6 +18,7 @@ class ConnectionSessionStore(context: Context) {
             val item = JSONObject()
                 .put("id", snapshot.id)
                 .put("transport", snapshot.transport)
+                .put("state", snapshot.state.name)
                 .put("startedAtMs", snapshot.startedAtMs)
                 .put("lastInboundAtMs", snapshot.lastInboundAtMs ?: JSONObject.NULL)
                 .put("lastOutboundAtMs", snapshot.lastOutboundAtMs ?: JSONObject.NULL)
@@ -42,18 +43,28 @@ class ConnectionSessionStore(context: Context) {
                         capabilities.optString(i).takeIf { it.isNotBlank() }?.let(::add)
                     }
                 }
+                val previousState = runCatching {
+                    ConnectionState.valueOf(item.optString("state", ConnectionState.RESTORE_REQUIRED.name))
+                }.getOrDefault(ConnectionState.RESTORE_REQUIRED)
+                val restoredState = if (previousState in setOf(
+                    ConnectionState.CONNECTING, ConnectionState.CONNECTED,
+                    ConnectionState.DEGRADED, ConnectionState.RECONNECTING,
+                    ConnectionState.RESTORE_REQUIRED
+                )) ConnectionState.RESTORE_REQUIRED else previousState
                 add(
                     ConnectionSnapshot(
                         id = id,
                         transport = item.optString("transport", "UNKNOWN"),
-                        state = ConnectionState.RESTORE_REQUIRED,
+                        state = restoredState,
                         startedAtMs = item.optLong("startedAtMs", System.currentTimeMillis()),
                         lastStateChangeAtMs = System.currentTimeMillis(),
                         lastInboundAtMs = item.optLongOrNull("lastInboundAtMs"),
                         lastOutboundAtMs = item.optLongOrNull("lastOutboundAtMs"),
                         reconnectAttempts = item.optInt("reconnectAttempts", 0),
                         capabilities = caps,
-                        detail = "Previous process ended; native handle is gone. Reconnect and verify before use."
+                        detail = if (restoredState == ConnectionState.RESTORE_REQUIRED)
+                            "Previous process ended; native handle is gone. Reconnect and verify before use."
+                        else "Last known state before process exit: " + restoredState.name
                     )
                 )
             }
