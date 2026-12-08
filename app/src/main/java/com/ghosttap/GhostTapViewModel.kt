@@ -2339,7 +2339,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         }
         val gatt = device.connectGatt(appContext, false, object : BluetoothGattCallback() {
             override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-                val hadLiveSession = connectionEngine.get(targetId)?.isLive == true
+                val hadLiveSession = connectionEngine.isLive(targetId)
                 val connected = newState == BluetoothGatt.STATE_CONNECTED
                 if (connected && status == BluetoothGatt.GATT_SUCCESS) {
                     connectTimeoutJobs[targetId]?.cancel()
@@ -2579,6 +2579,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             }
         })
         gattMap[targetId] = gatt
+        connectionEngine.attachHandle(targetId, gatt)
     }
 
     /** Decode a real GATT property bitmask into names. Unknown bits are ignored, never invented. */
@@ -2895,6 +2896,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 sppSockets[targetId] = socket
                 connectionEngine.begin(targetId, "BLUETOOTH_RFCOMM", "RFCOMM socket connected")
                 connectionEngine.connected(targetId, "RFCOMM socket isConnected=true; reader active")
+                connectionEngine.attachHandle(targetId, socket)
                 setSppStatus(targetId, "Connected")
                 updateConnectionState(targetId, true)
                 appendSppLog(targetId, "— Connected to ${target.name} ($address) —")
