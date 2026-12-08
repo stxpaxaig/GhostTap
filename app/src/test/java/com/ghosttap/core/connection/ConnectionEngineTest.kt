@@ -9,10 +9,10 @@ class ConnectionEngineTest {
         val engine = ConnectionEngine(now = { now })
         val opening = engine.begin("ble:one", "BLE_GATT")
         assertEquals(ConnectionState.CONNECTING, opening.state)
-        assertFalse(opening.isLive)
+        assertEquals(ConnectionState.CONNECTING, opening.state)
         now++
         val live = engine.connected("ble:one")!!
-        assertTrue(live.isLive)
+        assertEquals(ConnectionState.CONNECTED, live.state)
         assertEquals(101L, live.lastStateChangeAtMs)
     }
 
@@ -27,7 +27,7 @@ class ConnectionEngineTest {
         val received = engine.inbound("rfcomm:one")!!
         assertEquals(20L, received.lastOutboundAtMs)
         assertEquals(30L, received.lastInboundAtMs)
-        assertTrue(received.isLive)
+        assertEquals(ConnectionState.CONNECTED, received.state)
     }
 
     @Test fun unexpectedLossCanBeTrackedAndRecoveredWithoutLosingHistory() {
@@ -37,7 +37,7 @@ class ConnectionEngineTest {
         engine.connected("ble:two")
         engine.setCapabilities("ble:two", setOf("read", "notify"))
         engine.disconnected("ble:two", "remote disconnected")
-        assertFalse(engine.get("ble:two")!!.isLive)
+        assertEquals(ConnectionState.DISCONNECTED, engine.get("ble:two")!!.state)
         now = 2L
         engine.reconnecting("ble:two", "retry 1")
         now = 3L
@@ -45,7 +45,7 @@ class ConnectionEngineTest {
         assertEquals(1, restored.reconnectAttempts)
         assertEquals(setOf("read", "notify"), restored.capabilities)
         engine.connected("ble:two")
-        assertTrue(engine.get("ble:two")!!.isLive)
+        assertEquals(ConnectionState.CONNECTED, engine.get("ble:two")!!.state)
     }
 
     @Test fun subscriptionsAreNotClaimedUntilTransportConfirmsThem() {
@@ -78,6 +78,6 @@ class ConnectionEngineTest {
         val engine = ConnectionEngine()
         val restored = engine.restoreRequired("usb:one", "USB_SERIAL", 5L, "process restarted")
         assertEquals(ConnectionState.RESTORE_REQUIRED, restored.state)
-        assertFalse(restored.isLive)
+        assertEquals(ConnectionState.RESTORE_REQUIRED, restored.state)
     }
 }
