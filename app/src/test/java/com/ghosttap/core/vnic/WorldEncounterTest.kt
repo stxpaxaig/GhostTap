@@ -197,4 +197,39 @@ class WorldEncounterTest {
         }
     }
 
+    @Test fun repeatedCandidateAccumulatesEvidenceInsteadOfDuplicatingIdentity() {
+        WorldEncounterRegistry.clear()
+        try {
+            val first = WorldEvidence(
+                channel = WorldChannel.BLE,
+                grade = WorldEvidenceGrade.OBSERVED,
+                sourceId = "ble-scan",
+                summary = "Heart Rate service advertised",
+                fingerprint = "target-1"
+            )
+            val second = first.copy(
+                id = java.util.UUID.randomUUID().toString(),
+                sourceId = "investigation.ble",
+                summary = "Heart Rate service and manufacturer data observed"
+            )
+            WorldEncounterRegistry.observe(
+                "target-1", WorldDomain.RADIO, first,
+                candidateLabel = "Possible heart-rate sensor",
+                candidateConfidence = 0.6
+            )
+            val result = WorldEncounterRegistry.observe(
+                "target-1", WorldDomain.RADIO, second,
+                candidateLabel = "Possible heart-rate sensor",
+                candidateConfidence = 0.8
+            )
+
+            assertEquals(1, result.candidates.size)
+            assertEquals(2, result.leadingCandidate()?.supportingEvidenceIds?.size)
+            assertEquals(0.8, result.leadingCandidate()?.confidence ?: 0.0, 0.001)
+            assertEquals("UNKNOWN", result.identity)
+        } finally {
+            WorldEncounterRegistry.clear()
+        }
+    }
+
 }
