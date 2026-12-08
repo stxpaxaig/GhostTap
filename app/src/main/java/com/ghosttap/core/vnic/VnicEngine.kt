@@ -15,6 +15,7 @@ import com.ghosttap.core.TermuxPlanSelection
 import com.ghosttap.core.LoopState
 import com.ghosttap.core.esp32.VirtualEsp32Client
 import com.ghosttap.core.connection.ConnectionEngine
+import com.ghosttap.core.connection.ConnectionState
 import com.ghosttap.data.VnicDriveOutcome
 import com.ghosttap.data.VnicDrivePolicyState
 import com.ghosttap.data.VnicSessionStore
