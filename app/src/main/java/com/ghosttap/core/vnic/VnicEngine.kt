@@ -489,13 +489,28 @@ class VnicEngine(
     /** Live research only (no cycle). Findings are stored as semantic memories. */
     suspend fun research(query: String): VnicResearchReport {
         val report = researcher.research(query)
-        for (f in report.findings) {
-            memory.remember(
-                VnicMemoryRecord(
-                    type = VnicMemoryClass.SEMANTIC,
-                    content = "${f.title} — ${f.snippet}",
-                    context = "source=${f.source} url=${f.url} confidence=${f.confidence} verified=${f.verified}",
-                    confidence = f.confidence
+        for (finding in report.findings) {
+            val isRepository = finding.url.contains("github.com", ignoreCase = true) ||
+                finding.url.contains("gitlab.com", ignoreCase = true) ||
+                finding.source.contains("repository", ignoreCase = true)
+            val referenceId = finding.url.ifBlank { finding.title }.take(600)
+            WorldEncounterRegistry.observe(
+                targetId = "reference:$referenceId",
+                domain = if (query.contains("protocol", ignoreCase = true) ||
+                    query.contains("firmware", ignoreCase = true) ||
+                    query.contains("device", ignoreCase = true)
+                ) WorldDomain.PROTOCOL else WorldDomain.SOFTWARE,
+                evidence = WorldEvidence(
+                    channel = if (isRepository) WorldChannel.REPOSITORY else WorldChannel.DOCUMENTATION,
+                    grade = WorldEvidenceGrade.REFERENCE,
+                    sourceId = finding.source,
+                    summary = "${finding.title} — ${finding.snippet}".take(800),
+                    fingerprint = finding.url.ifBlank { finding.title },
+                    confidence = finding.confidence.coerceIn(0.0, 1.0),
+                    metadata = mapOf(
+                        "url" to finding.url,
+                        "sourceMarkedVerified" to finding.verified.toString()
+                    )
                 )
             )
         }
