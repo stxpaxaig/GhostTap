@@ -27,6 +27,11 @@ import java.util.concurrent.ConcurrentHashMap
 import com.ghosttap.core.IntelEvent
 import com.ghosttap.core.IntelEventBus
 import com.ghosttap.core.OpResult
+import com.ghosttap.core.vnic.WorldChannel
+import com.ghosttap.core.vnic.WorldDomain
+import com.ghosttap.core.vnic.WorldEncounterRegistry
+import com.ghosttap.core.vnic.WorldEvidence
+import com.ghosttap.core.vnic.WorldEvidenceGrade
 import com.ghosttap.core.QrCode
 import com.ghosttap.core.QrCodeEncoder
 import com.ghosttap.core.describeRssi
@@ -460,6 +465,27 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
             )
         }
         wifiNetworks = infos
+        infos.forEach { info ->
+            val id = "wifi:${info.bssid.ifBlank { info.ssid }}"
+            WorldEncounterRegistry.observe(
+                targetId = id,
+                domain = WorldDomain.NETWORK,
+                evidence = WorldEvidence(
+                    channel = WorldChannel.WIFI,
+                    grade = WorldEvidenceGrade.OBSERVED,
+                    sourceId = "android.wifi.scan",
+                    summary = "Android received a Wi-Fi broadcast for SSID '${info.ssid.ifBlank { "unnamed" }}' with ${info.security} security.",
+                    fingerprint = "wifi:${info.bssid}:${info.security}:${info.frequencyMhz}",
+                    confidence = 0.7,
+                    metadata = mapOf(
+                        "security" to info.security,
+                        "frequencyMhz" to info.frequencyMhz.toString(),
+                        "channel" to (info.channel?.toString() ?: "unknown"),
+                        "band" to info.band
+                    )
+                )
+            )
+        }
         wifiSecurityById = infos.associate { "wifi:${it.bssid.ifBlank { it.ssid }}" to it.security }
         infos.forEach { investigateWifiNetwork(it) }
         wifiDiscoverNote = "Found ${infos.size} Wi-Fi network(s) — tap one to join it. Nothing joins until you tap."
@@ -586,6 +612,23 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
                         }
                     }
                     liveHosts = found.sorted()
+                    // Every host that actually answered the reachability
+                    // probe becomes an observed world encounter, not an
+                    // assumed device identity.
+                    found.forEach { host ->
+                        WorldEncounterRegistry.observe(
+                            targetId = "host:$host",
+                            domain = WorldDomain.NETWORK,
+                            evidence = WorldEvidence(
+                                channel = WorldChannel.TCP_UDP,
+                                grade = WorldEvidenceGrade.OBSERVED,
+                                sourceId = "android.network.reachability",
+                                summary = "Host $host answered Android's network reachability probe.",
+                                fingerprint = "reachable:$host",
+                                confidence = 0.75
+                            )
+                        )
+                    }
                     // Autonomous investigation trigger: every host that
                     // actually answered the ping sweep is a new target.
                     // (Repeat scans of the same hosts report nothing new.)
@@ -908,6 +951,23 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
                     type = (serviceInfo.serviceType ?: "").trimEnd('.')
                 )
                 nsdServices = (nsdServices + entry).sortedBy { it.host }
+                WorldEncounterRegistry.observe(
+                    targetId = "service:$key:${entry.host}:${entry.port}",
+                    domain = WorldDomain.SERVICE,
+                    evidence = WorldEvidence(
+                        channel = WorldChannel.MDNS_NSD,
+                        grade = WorldEvidenceGrade.OBSERVED,
+                        sourceId = "android.nsd.resolve",
+                        summary = "A local network service advertised '${entry.name}' as ${entry.type} at ${entry.host}:${entry.port}.",
+                        fingerprint = "nsd:${entry.type}:${entry.host}:${entry.port}",
+                        confidence = 0.8,
+                        metadata = mapOf(
+                            "serviceType" to entry.type,
+                            "host" to entry.host,
+                            "port" to entry.port.toString()
+                        )
+                    )
+                )
                 append("What's talking — ${entry.name} at ${entry.host}:${entry.port} (${entry.type})")
                 // Autonomous investigation trigger: a service that
                 // actually announced itself. Advertisement alone is NOT
