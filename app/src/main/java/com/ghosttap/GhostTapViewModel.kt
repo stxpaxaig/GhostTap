@@ -2327,6 +2327,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             if (still != null && still.startsWith("CONNECTING")) {
                 runCatching { gattMap[targetId]?.close() }
                 gattMap.remove(targetId)
+                connectionEngine.disconnected(targetId, "BLE connect timed out before the remote device established a session")
                 setGattStatus(
                     targetId,
                     "No answer — the device didn't pick up. That's normal: many devices " +
@@ -2406,6 +2407,8 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 if (!connected && hadLiveSession) {
                     connectionEngine.disconnected(targetId, "BLE link dropped (GATT status=$status)")
                     scheduleBleReconnect(targetId)
+                } else if (!connected && connectionEngine.get(targetId)?.state == com.ghosttap.core.connection.ConnectionState.CONNECTING) {
+                    connectionEngine.disconnected(targetId, "BLE connection attempt failed (GATT status=$status)")
                 }
                 log("BLE", targetId, "Connection state=$newState status=$status")
             }
