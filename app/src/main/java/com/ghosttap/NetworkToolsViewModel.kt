@@ -747,8 +747,11 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
         require(host.isNotBlank() && port in 1..65535) { "A valid host and port are required." }
         val key = "$host:$port"
         val sessionId = "tcp:$key"
-        heldTcpSessions.remove(key)?.let {
-            runCatching { it.close() }
+        heldTcpSessions.remove(key)?.let { previous ->
+            runCatching { previous.close() }
+            heldTcpReaders.remove(key)?.cancel()
+            heldTcpIncoming.remove(key)?.close()
+            heldTcpLocks.remove(key)
             connectionEngine.closed(sessionId, "Previous TCP session replaced")
         }
         connectionEngine.begin(sessionId, "TCP_SOCKET", "Opening persistent TCP socket to $key")
@@ -818,7 +821,7 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
             val buffer = ByteArray(4096)
             try {
                 val input = socket.getInputStream()
-                while (kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]?.isActive == true) {
+                while (!socket.isClosed) {
                     val count = input.read(buffer)
                     if (count < 0) break
                     if (count == 0) continue
@@ -835,7 +838,7 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
                     append("TCP $key session lost; reconnect required.")
                 }
                 incoming.close()
-                heldTcpReaders.remove(key)
+                heldTcpReaders.remove(key, kotlinx.coroutines.currentCoroutineContext()[Job])
             }
         }
     }
