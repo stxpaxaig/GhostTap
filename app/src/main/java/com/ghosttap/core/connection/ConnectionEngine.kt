@@ -31,6 +31,15 @@ data class ConnectionSnapshot(
  */
 class ConnectionEngine(private val now: () -> Long = System::currentTimeMillis) {
     private val sessions = ConcurrentHashMap<String, ConnectionSnapshot>()
+    /** Strong references to the actual platform handles while the session is owned. */
+    private val nativeHandles = ConcurrentHashMap<String, Any>()
+
+    fun attachHandle(id: String, handle: Any) { nativeHandles[id] = handle }
+    fun hasHandle(id: String): Boolean = nativeHandles.containsKey(id)
+    fun handle(id: String): Any? = nativeHandles[id]
+    fun <T : Any> handleAs(id: String): T? = nativeHandles[id] as? T
+    fun releaseHandle(id: String) { nativeHandles.remove(id) }
+    fun isLive(id: String): Boolean = sessions[id]?.isLive == true && hasHandle(id)
 
     fun begin(id: String, transport: String, detail: String = "Opening transport session"): ConnectionSnapshot {
         require(id.isNotBlank() && transport.isNotBlank())
@@ -76,11 +85,13 @@ class ConnectionEngine(private val now: () -> Long = System::currentTimeMillis) 
         it.copy(state = ConnectionState.DISCONNECTED, lastStateChangeAtMs = now(),
             detail = detail, subscriptions = emptySet())
     }
+        .also { nativeHandles.remove(id) }
 
     fun closed(id: String, detail: String = "Session closed by Ghost Tap"): ConnectionSnapshot? = update(id) {
         it.copy(state = ConnectionState.CLOSED, lastStateChangeAtMs = now(),
             detail = detail, subscriptions = emptySet())
     }
+        .also { nativeHandles.remove(id) }
 
     fun setCapabilities(id: String, capabilities: Set<String>): ConnectionSnapshot? =
         update(id) { it.copy(capabilities = capabilities.toSet()) }
