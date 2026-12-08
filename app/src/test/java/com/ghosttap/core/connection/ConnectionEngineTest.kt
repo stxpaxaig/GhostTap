@@ -1,0 +1,69 @@
+package com.ghosttap.core.connection
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class ConnectionEngineTest {
+    @Test fun sessionIsNotLiveUntilTransportConfirmsIt() {
+        var now = 100L
+        val engine = ConnectionEngine { now }
+        val opening = engine.begin("ble:one", "BLE_GATT")
+        assertEquals(ConnectionState.CONNECTING, opening.state)
+        assertFalse(opening.isLive)
+        now++
+        val live = engine.connected("ble:one")!!
+        assertTrue(live.isLive)
+        assertEquals(101L, live.lastStateChangeAtMs)
+    }
+
+    @Test fun inboundAndOutboundTrafficBelongToTheSameSession() {
+        var now = 10L
+        val engine = ConnectionEngine { now }
+        engine.begin("rfcomm:one", "BLUETOOTH_RFCOMM")
+        engine.connected("rfcomm:one")
+        now = 20L
+        engine.outbound("rfcomm:one")
+        now = 30L
+        val received = engine.inbound("rfcomm:one")!!
+        assertEquals(20L, received.lastOutboundAtMs)
+        assertEquals(30L, received.lastInboundAtMs)
+        assertTrue(received.isLive)
+    }
+
+    @Test fun unexpectedLossCanBeTrackedAndRecoveredWithoutLosingHistory() {
+        var now = 1L
+        val engine = ConnectionEngine { now }
+        engine.begin("ble:two", "BLE_GATT")
+        engine.connected("ble:two")
+        engine.setCapabilities("ble:two", setOf("read", "notify"))
+        engine.disconnected("ble:two", "remote disconnected")
+        assertFalse(engine.get("ble:two")!!.isLive)
+        now = 2L
+        engine.reconnecting("ble:two", "retry 1")
+        now = 3L
+        val restored = engine.begin("ble:two", "BLE_GATT", "reconnect")
+        assertEquals(1, restored.reconnectAttempts)
+        assertEquals(setOf("read", "notify"), restored.capabilities)
+        engine.connected("ble:two")
+        assertTrue(engine.get("ble:two")!!.isLive)
+    }
+
+    @Test fun subscriptionsAreNotClaimedUntilTransportConfirmsThem() {
+        val engine = ConnectionEngine()
+        engine.begin("ble:three", "BLE_GATT")
+        engine.connected("ble:three")
+        engine.subscriptionResult("ble:three", "service/characteristic", true, false)
+        assertTrue(engine.get("ble:three")!!.subscriptions.isEmpty())
+        engine.subscriptionResult("ble:three", "service/characteristic", true, true)
+        assertEquals(setOf("service/characteristic"), engine.get("ble:three")!!.subscriptions)
+        engine.disconnected("ble:three", "link lost")
+        assertTrue(engine.get("ble:three")!!.subscriptions.isEmpty())
+    }
+
+    @Test fun restoredMetadataIsNeverReportedAsLive() {
+        val engine = ConnectionEngine()
+        val restored = engine.restoreRequired("usb:one", "USB_SERIAL", 5L, "process restarted")
+        assertEquals(ConnectionState.RESTORE_REQUIRED, restored.state)
+        assertFalse(restored.isLive)
+    }
+}
