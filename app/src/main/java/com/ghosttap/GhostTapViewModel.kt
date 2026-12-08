@@ -2561,7 +2561,8 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 val characteristic = descriptor.characteristic
                 val channel = characteristic.service.uuid.toString() + "|" + characteristic.uuid.toString()
                 val desired = pendingNotifyChanges.remove(targetId + "|" + channel)
-                if (status == BluetoothGatt.GATT_SUCCESS && desired != null) {
+                if (status == BluetoothGatt.GATT_SUCCESS && desired != null &&
+                    connectionEngine.isLive(targetId) && gattMap[targetId] === gatt) {
                     connectionEngine.subscriptionResult(targetId, channel, desired, true)
                     notifyChannels = if (desired) {
                         notifyChannels + (targetId to (notifyChannels[targetId].orEmpty() + channel))
