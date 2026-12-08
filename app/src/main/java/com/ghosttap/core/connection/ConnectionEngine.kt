@@ -1,5 +1,6 @@
 package com.ghosttap.core.connection
 
+import android.content.Context
 import java.util.concurrent.ConcurrentHashMap
 
 /** Live connection inventory. A session is live only while its transport owns a usable native handle. */
@@ -32,6 +33,22 @@ class ConnectionEngine(
     private val now: () -> Long = System::currentTimeMillis,
     private val onChanged: (ConnectionSnapshot) -> Unit = {}
 ) {
+    companion object {
+        @Volatile private var sharedInstance: ConnectionEngine? = null
+
+        /** One process-wide engine shared by every Ghost Tap transport provider. */
+        fun shared(context: Context): ConnectionEngine =
+            sharedInstance ?: synchronized(this) {
+                sharedInstance ?: run {
+                    val store = ConnectionSessionStore(context.applicationContext)
+                    ConnectionEngine(onChanged = { store.save(it) }).also { engine ->
+                        store.load().forEach(engine::restore)
+                        sharedInstance = engine
+                    }
+                }
+            }
+    }
+
     private val sessions = ConcurrentHashMap<String, ConnectionSnapshot>()
     /** Strong references to the actual platform handles while the session is owned. */
     private val nativeHandles = ConcurrentHashMap<String, Any>()
