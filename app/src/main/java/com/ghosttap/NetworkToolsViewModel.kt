@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import com.ghosttap.core.IntelEvent
+import com.ghosttap.core.connection.ConnectionEngine
 import com.ghosttap.core.IntelEventBus
 import com.ghosttap.core.OpResult
 import com.ghosttap.core.vnic.WorldChannel
@@ -62,6 +63,7 @@ import com.ghosttap.core.text.RawBytes
  * success.
  */
 class NetworkToolsViewModel(application: Application) : AndroidViewModel(application) {
+    private val connectionEngine = ConnectionEngine.shared(application.applicationContext)
 
     /**
      * How plain text becomes bytes before sending. RawBytes is today's
@@ -736,7 +738,12 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
     suspend fun openHeldTcpSession(host: String, port: Int, timeoutMs: Int = 4000): String = withContext(Dispatchers.IO) {
         require(host.isNotBlank() && port in 1..65535) { "A valid host and port are required." }
         val key = "$host:$port"
-        heldTcpSessions.remove(key)?.let { runCatching { it.close() } }
+        val sessionId = "tcp:$key"
+        heldTcpSessions.remove(key)?.let {
+            runCatching { it.close() }
+            connectionEngine.closed(sessionId, "Previous TCP session replaced")
+        }
+        connectionEngine.begin(sessionId, "TCP_SOCKET", "Opening persistent TCP socket to $key")
         val socket = Socket()
         try {
             socket.tcpNoDelay = true
@@ -745,9 +752,13 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
             socket.soTimeout = 0
             if (!socket.isConnected || socket.isClosed) error("The TCP socket did not remain open.")
             heldTcpSessions[key] = socket
+            connectionEngine.connected(sessionId, "TCP socket connected; keepalive enabled; no payload sent")
+            connectionEngine.setCapabilities(sessionId, setOf("tcp.stream.read", "tcp.stream.write"))
+            connectionEngine.attachHandle(sessionId, socket)
             "Held TCP session open to $key. No payload sent; protocol/control mapping still depends on the service."
         } catch (e: Exception) {
             runCatching { socket.close() }
+            connectionEngine.disconnected(sessionId, "TCP connection failed: ${e.message ?: "unknown error"}")
             throw e
         }
     }
@@ -757,21 +768,42 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
         require(message.isNotEmpty()) { "Message is empty." }
         val key = "$host:$port"
         val socket = heldTcpSessions[key] ?: error("No held TCP session for $key.")
-        if (!socket.isConnected || socket.isClosed || socket.isOutputShutdown) {
+        val sessionId = "tcp:$key"
+        if (!socket.isConnected || socket.isClosed || socket.isOutputShutdown || socket.isInputShutdown) {
             heldTcpSessions.remove(key)
             runCatching { socket.close() }
+            connectionEngine.disconnected(sessionId, "TCP socket no longer usable")
             error("The held TCP session is no longer open.")
         }
         synchronized(socket) {
-            socket.soTimeout = timeoutMs
-            val bytes = tcpTextLanguage.encode(message)
-            socket.getOutputStream().write(bytes)
-            socket.getOutputStream().flush()
-            val buffer = ByteArray(4096)
-            val count = try { socket.getInputStream().read(buffer) }
-                catch (_: java.net.SocketTimeoutException) { -1 }
-            if (count > 0) "Sent ${bytes.size} bytes; received ${count} bytes: ${String(buffer, 0, count, Charsets.UTF_8)}"
-            else "Sent ${bytes.size} bytes over the held session; no reply arrived within ${timeoutMs}ms."
+            try {
+                socket.soTimeout = timeoutMs
+                val bytes = tcpTextLanguage.encode(message)
+                socket.getOutputStream().write(bytes)
+                socket.getOutputStream().flush()
+                connectionEngine.outbound(sessionId)
+                val buffer = ByteArray(4096)
+                val count = try { socket.getInputStream().read(buffer) }
+                    catch (_: java.net.SocketTimeoutException) { -2 }
+                when {
+                    count > 0 -> {
+                        connectionEngine.inbound(sessionId)
+                        "Sent ${bytes.size} bytes; received ${count} bytes: ${String(buffer, 0, count, Charsets.UTF_8)}"
+                    }
+                    count == -1 -> {
+                        heldTcpSessions.remove(key)
+                        runCatching { socket.close() }
+                        connectionEngine.disconnected(sessionId, "Remote TCP peer closed the stream (EOF)")
+                        "Sent ${bytes.size} bytes, then the remote side closed the TCP session."
+                    }
+                    else -> "Sent ${bytes.size} bytes over the held session; no reply arrived within ${timeoutMs}ms."
+                }
+            } catch (e: Exception) {
+                heldTcpSessions.remove(key)
+                runCatching { socket.close() }
+                connectionEngine.disconnected(sessionId, "TCP communication failed: ${e.message ?: "I/O error"}")
+                throw e
+            }
         }
     }
 
@@ -789,7 +821,12 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
 
     fun closeHeldTcpSession(host: String, port: Int? = null) {
         val keys = heldTcpSessions.keys.filter { it.substringBeforeLast(":") == host && (port == null || it == "$host:$port") }
-        keys.forEach { key -> heldTcpSessions.remove(key)?.let { runCatching { it.close() } } }
+        keys.forEach { key ->
+            heldTcpSessions.remove(key)?.let { socket ->
+                runCatching { socket.close() }
+                connectionEngine.closed("tcp:$key", "TCP session closed by Ghost Tap")
+            }
+        }
     }
 
     private fun append(line: String) {
@@ -1333,7 +1370,10 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
 
     override fun onCleared() {
         super.onCleared()
-        heldTcpSessions.values.forEach { runCatching { it.close() } }
+        heldTcpSessions.forEach { (key, socket) ->
+            runCatching { socket.close() }
+            connectionEngine.closed("tcp:$key", "Network tools owner shut down")
+        }
         heldTcpSessions.clear()
         runCatching { udpSocket?.close() }
         udpJob?.cancel()
