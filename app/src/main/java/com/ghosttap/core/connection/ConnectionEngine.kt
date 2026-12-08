@@ -29,7 +29,10 @@ data class ConnectionSnapshot(
  * network sockets, USB sessions, and future providers). It never fabricates
  * a handle or restores a historical session as live.
  */
-class ConnectionEngine(private val now: () -> Long = System::currentTimeMillis) {
+class ConnectionEngine(
+    private val now: () -> Long = System::currentTimeMillis,
+    private val onChanged: (ConnectionSnapshot) -> Unit = {}
+) {
     private val sessions = ConcurrentHashMap<String, ConnectionSnapshot>()
     /** Strong references to the actual platform handles while the session is owned. */
     private val nativeHandles = ConcurrentHashMap<String, Any>()
@@ -106,6 +109,19 @@ class ConnectionEngine(private val now: () -> Long = System::currentTimeMillis) 
         }
     }
 
+    /** Restore metadata as offline history; no native handle is restored. */
+    fun restore(snapshot: ConnectionSnapshot) {
+        val restored = snapshot.copy(
+            state = ConnectionState.RESTORE_REQUIRED,
+            lastStateChangeAtMs = now(),
+            subscriptions = emptySet(),
+            detail = "Previous process ended; native handle is gone. Reconnect and verify before use."
+        )
+        sessions[restored.id] = restored
+        nativeHandles.remove(restored.id)
+        onChanged(restored)
+    }
+
     fun get(id: String): ConnectionSnapshot? = sessions[id]
     fun all(): List<ConnectionSnapshot> = sessions.values.sortedByDescending { it.lastStateChangeAtMs }
 
@@ -119,7 +135,10 @@ class ConnectionEngine(private val now: () -> Long = System::currentTimeMillis) 
         while (true) {
             val old = sessions[id] ?: return null
             val next = transform(old)
-            if (sessions.replace(id, old, next)) return next
+            if (sessions.replace(id, old, next)) {
+                onChanged(next)
+                return next
+            }
         }
     }
 }
