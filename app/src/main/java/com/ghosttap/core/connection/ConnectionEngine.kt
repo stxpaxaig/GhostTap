@@ -19,6 +19,7 @@ data class ConnectionSnapshot(
     val lastHealthCheckAtMs: Long? = null,
     val reconnectAttempts: Int = 0,
     val subscriptions: Set<String> = emptySet(),
+    val rememberedSubscriptions: Set<String> = emptySet(),
     val capabilities: Set<String> = emptySet(),
     val detail: String = ""
 ) {
@@ -74,6 +75,7 @@ class ConnectionEngine(
             lastOutboundAtMs = previous?.lastOutboundAtMs,
             lastHealthCheckAtMs = previous?.lastHealthCheckAtMs,
             reconnectAttempts = previous?.reconnectAttempts ?: 0,
+            rememberedSubscriptions = previous?.rememberedSubscriptions.orEmpty(),
             capabilities = previous?.capabilities.orEmpty(),
             detail = detail
         ).also { sessions[id] = it; onChanged(it) }
@@ -121,7 +123,12 @@ class ConnectionEngine(
         }
         return update(id) {
             val next = if (enabled) it.subscriptions + channel else it.subscriptions - channel
-            it.copy(subscriptions = next, detail = "Transport confirmed subscription state: " + channel)
+            val remembered = if (enabled) it.rememberedSubscriptions + channel else it.rememberedSubscriptions - channel
+            it.copy(
+                subscriptions = next,
+                rememberedSubscriptions = remembered,
+                detail = "Transport confirmed subscription state: " + channel
+            )
         }
     }
 
@@ -164,6 +171,7 @@ class ConnectionEngine(
                     old.transport != next.transport ||
                     old.reconnectAttempts != next.reconnectAttempts ||
                     old.subscriptions != next.subscriptions ||
+                    old.rememberedSubscriptions != next.rememberedSubscriptions ||
                     old.capabilities != next.capabilities ||
                     (old.lastInboundAtMs ?: 0L) / 60_000L != (next.lastInboundAtMs ?: 0L) / 60_000L ||
                     (old.lastOutboundAtMs ?: 0L) / 60_000L != (next.lastOutboundAtMs ?: 0L) / 60_000L) {
