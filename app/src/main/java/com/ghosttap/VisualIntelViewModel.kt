@@ -369,7 +369,7 @@ class VisualIntelViewModel(application: Application) : AndroidViewModel(applicat
                     grade = WorldEvidenceGrade.OBSERVED,
                     sourceId = "android.visual.${finding.source}",
                     summary = buildString {
-                        append("Camera analysis observed ${finding.fullText.isNotBlank()} readable text block(s) and ${finding.barcodes.size} barcode(s). ")
+                        append("Camera analysis observed ${finding.textBlocks.size} text block(s) and ${finding.barcodes.size} barcode(s). ")
                         if (finding.markings.isNotEmpty()) {
                             append("Possible part markings from OCR: ${finding.markings.take(8).joinToString(", ")}. ")
                         }
@@ -383,12 +383,10 @@ class VisualIntelViewModel(application: Application) : AndroidViewModel(applicat
                     metadata = mapOf(
                         "source" to finding.source,
                         "barcodeCount" to finding.barcodes.size.toString(),
-                        "markingCount" to finding.markings.size.toString()
+                        "markingCount" to finding.markings.size.toString(),
+                        "possibleMarkings" to finding.markings.take(8).joinToString(", ")
                     )
-                ),
-                candidateLabel = finding.markings.firstOrNull()?.let { "Possible part marking: $it" },
-                candidateConfidence = 0.45,
-                candidateRationale = "OCR candidate only; verify the marking against the physical object."
+                )
             )
             visualReportsByContent[contentKey] = report
             latestVisualReport = report
