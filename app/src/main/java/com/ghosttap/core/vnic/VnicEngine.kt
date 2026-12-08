@@ -385,8 +385,11 @@ class VnicEngine(
         // Defect 1: a key saved after this engine was built takes effect
         // before this cycle reasons — no restart, no stale local fallback.
         runCatching { refreshReasonerFromSettings() }
+        val encounter = WorldEncounterRegistry.get(subject)
+        val observation = encounter?.toVnicObservation(text)
+            ?: VnicObservation(subject, text, source)
         val result = core.process(
-            VnicObservation(subject, text, source),
+            observation,
             capabilities = bridge.mapCapabilities(),
             executor = execution,
             bringUp = AndroidVnicBringUp(engine, vesp32Bridge),
@@ -419,6 +422,14 @@ class VnicEngine(
                 VnicDevelopedProcedure(developed.def.id, savedSteps, developed.testPassed, developed.notes)
             }
         )
+        if (encounter != null) {
+            // Persist provenance and verified evidence in the existing VNIC
+            // memory store. Failure to retain must never break the live cycle.
+            try {
+                WorldEncounterMemory(memory).retain(encounter)
+            } catch (_: Exception) {
+            }
+        }
         refreshStatus(result)
         saveDriveOutcomeFor(result)
         recordTransportSession(result)
