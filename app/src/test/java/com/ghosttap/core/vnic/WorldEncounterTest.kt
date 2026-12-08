@@ -137,4 +137,64 @@ class WorldEncounterTest {
         assertEquals(1, counts[VnicMemoryClass.SEMANTIC])
     }
 
+    @Test fun sameFingerprintCanProgressFromObservedToConnectedToVerified() {
+        WorldEncounterRegistry.clear()
+        try {
+            val first = WorldEvidence(
+                channel = WorldChannel.BLE,
+                grade = WorldEvidenceGrade.OBSERVED,
+                sourceId = "android.discovery.ble",
+                summary = "Advertisement received",
+                fingerprint = "ble:service:180F"
+            )
+            val connected = first.copy(
+                id = java.util.UUID.randomUUID().toString(),
+                grade = WorldEvidenceGrade.CONNECTED,
+                sourceId = "android.connection.ble",
+                summary = "GATT connection established"
+            )
+            val verified = first.copy(
+                id = java.util.UUID.randomUUID().toString(),
+                grade = WorldEvidenceGrade.VERIFIED,
+                sourceId = "vnic.execution",
+                summary = "Expected device response verified"
+            )
+            WorldEncounterRegistry.observe("ble:target", WorldDomain.RADIO, first)
+            WorldEncounterRegistry.observe("ble:target", WorldDomain.RADIO, connected)
+            val result = WorldEncounterRegistry.observe("ble:target", WorldDomain.RADIO, verified)
+
+            assertEquals(3, result.evidence.size)
+            assertEquals(
+                listOf(
+                    WorldEvidenceGrade.OBSERVED,
+                    WorldEvidenceGrade.CONNECTED,
+                    WorldEvidenceGrade.VERIFIED
+                ),
+                result.evidence.map { it.grade }
+            )
+            assertEquals("UNKNOWN", result.identity)
+        } finally {
+            WorldEncounterRegistry.clear()
+        }
+    }
+
+    @Test fun connectedScanTargetIsNotMistakenForConfirmedIdentity() {
+        WorldEncounterRegistry.clear()
+        try {
+            val target = ScanTarget(
+                id = "usb:7",
+                name = "USB serial adapter",
+                type = TargetType.USB,
+                identity = mapOf("vendorId" to "4292", "productId" to "60000"),
+                connected = true
+            )
+            val encounter = WorldEncounterRegistry.observeScanTarget(target)
+            assertEquals(WorldEvidenceGrade.CONNECTED, encounter.evidence.single().grade)
+            assertEquals("UNKNOWN", encounter.identity)
+            assertFalse(encounter.isIdentityConfirmed)
+        } finally {
+            WorldEncounterRegistry.clear()
+        }
+    }
+
 }
