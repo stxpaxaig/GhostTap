@@ -1,0 +1,90 @@
+package com.ghosttap.core.vnic
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class WorldEncounterTest {
+    @Test fun everyEncounterStartsUnknown() {
+        val encounter = WorldEncounter()
+        assertEquals("UNKNOWN", encounter.identity)
+        assertFalse(encounter.isIdentityConfirmed)
+        assertNull(encounter.leadingCandidate())
+    }
+
+    @Test fun referenceAndSimulationCannotConfirmPhysicalIdentity() {
+        val reference = WorldEvidence(
+            channel = WorldChannel.REPOSITORY,
+            grade = WorldEvidenceGrade.REFERENCE,
+            sourceId = "vendor-docs",
+            summary = "Documentation describes Model X"
+        )
+        val encounter = WorldEncounter().addEvidence(reference)
+        val candidate = WorldIdentityCandidate(
+            label = "Model X",
+            confidence = 0.95,
+            supportingEvidenceIds = setOf(reference.id),
+            rationale = "Reference documentation only"
+        )
+        val withCandidate = encounter.addCandidate(candidate)
+        val simulated = WorldEvidence(
+            channel = WorldChannel.SIMULATOR,
+            grade = WorldEvidenceGrade.SIMULATED,
+            sourceId = "c6-lab",
+            summary = "Simulated response matched expected frame"
+        )
+        val withSimulation = withCandidate.addEvidence(simulated)
+        val error = runCatching {
+            withSimulation.confirmIdentity(candidate.id, simulated.id)
+        }.exceptionOrNull()
+        assertNotNull(error)
+        assertEquals("UNKNOWN", withSimulation.identity)
+    }
+
+    @Test fun verifiedPhysicalEvidenceCanConfirmCandidate() {
+        val observed = WorldEvidence(
+            channel = WorldChannel.BLE,
+            grade = WorldEvidenceGrade.OBSERVED,
+            sourceId = "android-ble-scan",
+            summary = "Advertisement observed with matching service UUID"
+        )
+        val verified = WorldEvidence(
+            channel = WorldChannel.BLE,
+            grade = WorldEvidenceGrade.VERIFIED,
+            sourceId = "android-gatt-session",
+            summary = "Target returned the expected authenticated service response"
+        )
+        val candidate = WorldIdentityCandidate(
+            label = "Test peripheral",
+            manufacturer = "Example",
+            model = "P-1",
+            protocol = "BLE GATT",
+            confidence = 0.9,
+            supportingEvidenceIds = setOf(observed.id),
+            rationale = "Fresh advertisement and target response"
+        )
+        val encounter = WorldEncounter()
+            .addEvidence(observed)
+            .addEvidence(verified)
+            .addCandidate(candidate)
+            .confirmIdentity(candidate.id, verified.id)
+
+        assertEquals("Test peripheral", encounter.identity)
+        assertTrue(encounter.isIdentityConfirmed)
+    }
+
+    @Test fun candidateMustReferenceEvidenceFromItsOwnEncounter() {
+        val foreign = WorldEvidence(
+            channel = WorldChannel.WIFI,
+            grade = WorldEvidenceGrade.OBSERVED,
+            sourceId = "wifi-scan",
+            summary = "Observed access point"
+        )
+        val candidate = WorldIdentityCandidate(
+            label = "Foreign target",
+            confidence = 0.7,
+            supportingEvidenceIds = setOf(foreign.id),
+            rationale = "Evidence from another encounter"
+        )
+        assertNotNull(runCatching { WorldEncounter().addCandidate(candidate) }.exceptionOrNull())
+    }
+}
