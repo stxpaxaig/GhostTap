@@ -894,7 +894,8 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
         .filter { isHeldTcpSession(host, it) }
 
     fun closeHeldTcpSession(host: String, port: Int? = null) {
-        val keys = heldTcpSessions.keys.filter { it.substringBeforeLast(":") == host && (port == null || it == "$host:$port") }
+        val keys = (heldTcpSessions.keys + heldTcpReconnectConfigs.keys).distinct()
+            .filter { it.substringBeforeLast(":") == host && (port == null || it == "$host:$port") }
         keys.forEach { key ->
             heldTcpReconnectConfigs.remove(key)
             heldTcpReconnectJobs.remove(key)?.cancel()
