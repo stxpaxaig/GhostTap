@@ -21,7 +21,6 @@ data class ConnectionSnapshot(
     val capabilities: Set<String> = emptySet(),
     val detail: String = ""
 ) {
-    val isLive: Boolean get() = state == ConnectionState.CONNECTED || state == ConnectionState.DEGRADED
 }
 
 /**
