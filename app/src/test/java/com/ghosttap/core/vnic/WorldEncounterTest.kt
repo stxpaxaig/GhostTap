@@ -300,4 +300,142 @@ class WorldEncounterTest {
         assertFalse(encounter.isIdentityConfirmed)
     }
 
+    @Test fun laterEvidenceRefinesUnknownDomainWithoutChangingEncounterIdentity() {
+        WorldEncounterRegistry.clear()
+        try {
+            val first = WorldEvidence(
+                channel = WorldChannel.OTHER,
+                grade = WorldEvidenceGrade.OBSERVED,
+                sourceId = "generic-discovery",
+                summary = "An electronic target was detected",
+                fingerprint = "first-observation"
+            )
+            val second = WorldEvidence(
+                channel = WorldChannel.BLE,
+                grade = WorldEvidenceGrade.OBSERVED,
+                sourceId = "ble-discovery",
+                summary = "BLE advertisement observed",
+                fingerprint = "ble-advertisement"
+            )
+            WorldEncounterRegistry.observe("target:1", WorldDomain.UNKNOWN, first)
+            val refined = WorldEncounterRegistry.observe("target:1", WorldDomain.RADIO, second)
+
+            assertEquals(WorldDomain.RADIO, refined.domain)
+            assertEquals("UNKNOWN", refined.identity)
+            assertEquals(2, refined.evidence.size)
+        } finally {
+            WorldEncounterRegistry.clear()
+        }
+    }
+
+    @Test fun anotherChannelFingerprintDoesNotInvalidateConfirmedIdentity() {
+        WorldEncounterRegistry.clear()
+        try {
+            val observed = WorldEvidence(
+                channel = WorldChannel.BLE,
+                grade = WorldEvidenceGrade.OBSERVED,
+                sourceId = "ble-scan",
+                summary = "BLE identity candidate observed",
+                fingerprint = "ble:device-a"
+            )
+            val proof = WorldEvidence(
+                channel = WorldChannel.BLE,
+                grade = WorldEvidenceGrade.VERIFIED,
+                sourceId = "ble-authenticated-identification",
+                summary = "Authenticated response proves candidate identity",
+                fingerprint = "ble:identity-proof-a",
+                identityProof = true
+            )
+            val candidateLabel = "Verified BLE target"
+            val first = WorldEncounterRegistry.observe(
+                "target:multi-radio",
+                WorldDomain.RADIO,
+                observed,
+                candidateLabel,
+                0.8,
+                "BLE evidence"
+            )
+            val withProof = WorldEncounterRegistry.observe(
+                "target:multi-radio",
+                WorldDomain.RADIO,
+                proof,
+                candidateLabel,
+                0.95,
+                "Authenticated identity proof"
+            )
+            val confirmed = WorldEncounterRegistry.confirmIdentity(
+                "target:multi-radio",
+                withProof.candidates.single().id,
+                proof.id
+            )
+            assertTrue(confirmed.isIdentityConfirmed)
+
+            val wifi = WorldEvidence(
+                channel = WorldChannel.WIFI,
+                grade = WorldEvidenceGrade.OBSERVED,
+                sourceId = "wifi-scan",
+                summary = "A related Wi-Fi broadcast was observed",
+                fingerprint = "wifi:ap-1"
+            )
+            val afterWifi = WorldEncounterRegistry.observe(
+                "target:multi-radio",
+                WorldDomain.NETWORK,
+                wifi
+            )
+
+            assertEquals("Verified BLE target", afterWifi.identity)
+            assertTrue(afterWifi.isIdentityConfirmed)
+        } finally {
+            WorldEncounterRegistry.clear()
+        }
+    }
+
+    @Test fun changedExplicitIdentityProofResetsOldConfirmation() {
+        WorldEncounterRegistry.clear()
+        try {
+            val proofA = WorldEvidence(
+                channel = WorldChannel.USB,
+                grade = WorldEvidenceGrade.VERIFIED,
+                sourceId = "usb-identity-check",
+                summary = "First attached unit identity confirmed",
+                fingerprint = "usb:unit-a",
+                identityProof = true
+            )
+            val first = WorldEncounterRegistry.observe(
+                "usb:port-1",
+                WorldDomain.EMBEDDED,
+                proofA,
+                "Unit A",
+                0.99,
+                "Identity proof for first unit"
+            )
+            val confirmed = WorldEncounterRegistry.confirmIdentity(
+                "usb:port-1",
+                first.candidates.single().id,
+                proofA.id
+            )
+            assertTrue(confirmed.isIdentityConfirmed)
+
+            val proofB = proofA.copy(
+                id = java.util.UUID.randomUUID().toString(),
+                summary = "A different attached unit identity confirmed",
+                fingerprint = "usb:unit-b"
+            )
+            val afterReplacement = WorldEncounterRegistry.observe(
+                "usb:port-1",
+                WorldDomain.EMBEDDED,
+                proofB,
+                "Unit B",
+                0.99,
+                "Identity proof for replacement unit"
+            )
+
+            assertEquals("UNKNOWN", afterReplacement.identity)
+            assertFalse(afterReplacement.isIdentityConfirmed)
+            assertEquals("Unit B", afterReplacement.leadingCandidate()?.label)
+        } finally {
+            WorldEncounterRegistry.clear()
+        }
+    }
+
 }
