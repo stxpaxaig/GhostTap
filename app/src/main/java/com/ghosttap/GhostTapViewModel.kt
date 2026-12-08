@@ -2626,6 +2626,12 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** All transport sessions, including disconnected history. */
+    fun connectionSessions(): List<ConnectionSnapshot> = connectionEngine.all()
+
+    /** Only sessions whose state is connected AND whose native handle is still held. */
+    fun liveConnectionSessions(): List<ConnectionSnapshot> = connectionEngine.all().filter { connectionEngine.isLive(it.id) }
+
     private fun setGattStatus(targetId: String, status: String) {
         gattStatus[targetId] = status
         uiTick++
