@@ -127,11 +127,18 @@ class ConnectionEngine(
 
     /** Restore metadata as offline history; no native handle is restored. */
     fun restore(snapshot: ConnectionSnapshot) {
+        val needsReconnect = snapshot.state in setOf(
+            ConnectionState.CONNECTING, ConnectionState.CONNECTED,
+            ConnectionState.DEGRADED, ConnectionState.RECONNECTING,
+            ConnectionState.RESTORE_REQUIRED
+        )
         val restored = snapshot.copy(
-            state = ConnectionState.RESTORE_REQUIRED,
+            state = if (needsReconnect) ConnectionState.RESTORE_REQUIRED else snapshot.state,
             lastStateChangeAtMs = now(),
             subscriptions = emptySet(),
-            detail = "Previous process ended; native handle is gone. Reconnect and verify before use."
+            detail = if (needsReconnect)
+                "Previous process ended; native handle is gone. Reconnect and verify before use."
+            else "Last known state before process exit: " + snapshot.state.name
         )
         sessions[restored.id] = restored
         nativeHandles.remove(restored.id)
