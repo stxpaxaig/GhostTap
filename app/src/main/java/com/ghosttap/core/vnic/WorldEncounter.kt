@@ -200,7 +200,11 @@ object WorldCapabilitySurface {
 class WorldEncounterMemory(private val memory: VnicMemoryStore) {
     suspend fun retain(encounter: WorldEncounter) {
         val candidateNames = encounter.candidates.joinToString(",") { it.label }
-        val episodeContent = "World encounter ${encounter.id}: ${encounter.identity}; domain=${encounter.domain}; evidence=${encounter.evidence.size}; candidates=$candidateNames"
+        val evidenceIds = encounter.evidence.joinToString(",") { it.id }
+        val candidateState = encounter.candidates.joinToString(",") {
+            "${it.id}:${it.label}:${"%.3f".format(it.confidence)}"
+        }
+        val episodeContent = "World encounter ${encounter.id}: ${encounter.identity}; domain=${encounter.domain}; evidenceIds=$evidenceIds; candidates=$candidateState"
         val previousEpisodes = memory.recall(encounter.id, limit = 50, type = VnicMemoryClass.EPISODIC)
         if (previousEpisodes.none { it.content == episodeContent }) {
             memory.remember(
@@ -332,19 +336,36 @@ object WorldEncounterRegistry {
         var updated = if (previous == null) current.addEvidence(evidence) else current
         var changed = previous == null
 
-        val latestPhysicalFingerprint = current.evidence.lastOrNull { it.isPhysicalWorldEvidence }?.fingerprint
-        val fingerprintChanged = evidence.isPhysicalWorldEvidence &&
+        // A target can expose several channels at once (BLE + Wi-Fi + USB).
+        // Their channel-specific fingerprints are not interchangeable. Only
+        // a new, explicit identity-proof fingerprint can invalidate a prior
+        // confirmed identity for this target.
+        val priorIdentityProof = current.confirmedByEvidenceId?.let { proofId ->
+            current.evidence.firstOrNull { it.id == proofId && it.identityProof }
+        }
+        val identityFingerprintChanged = previous == null &&
+            evidence.isPhysicalWorldEvidence &&
+            evidence.identityProof &&
             evidence.fingerprint != null &&
-            latestPhysicalFingerprint != null &&
-            latestPhysicalFingerprint != evidence.fingerprint
-        if (previous == null && fingerprintChanged && current.isIdentityConfirmed) {
+            priorIdentityProof?.fingerprint != null &&
+            priorIdentityProof.fingerprint != evidence.fingerprint
+        if (identityFingerprintChanged && current.isIdentityConfirmed) {
             updated = updated.copy(
                 identity = "UNKNOWN",
                 manufacturer = null,
                 model = null,
                 protocol = null,
-                confirmedByEvidenceId = null
+                confirmedByEvidenceId = null,
+                candidates = emptyList()
             )
+            changed = true
+        }
+
+        // The first discovery may be generic (UNKNOWN); later evidence can
+        // refine its domain without creating a second encounter.
+        if (updated.domain == WorldDomain.UNKNOWN && domain != WorldDomain.UNKNOWN) {
+            updated = updated.copy(domain = domain)
+            changed = true
         }
 
         val label = candidateLabel?.takeIf { it.isNotBlank() }
