@@ -471,6 +471,20 @@ object WorldEncounterRegistry {
         )
     }
 
+    /** Confirm a candidate only with this encounter's explicit identity-proof evidence. */
+    @Synchronized
+    fun confirmIdentity(
+        targetId: String,
+        candidateId: String,
+        verificationEvidenceId: String
+    ): WorldEncounter {
+        val current = encounters[targetId] ?: error("Unknown world encounter.")
+        val confirmed = current.confirmIdentity(candidateId, verificationEvidenceId)
+        encounters[targetId] = confirmed
+        persist(confirmed)
+        return confirmed
+    }
+
     fun get(targetId: String): WorldEncounter? = encounters[targetId]
 
     fun all(): List<WorldEncounter> =
