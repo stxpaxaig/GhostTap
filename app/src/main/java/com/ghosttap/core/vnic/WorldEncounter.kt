@@ -43,7 +43,9 @@ data class WorldEvidence(
     val fingerprint: String? = null,
     val observedAt: Long = System.currentTimeMillis(),
     val confidence: Double = 0.5,
-    val metadata: Map<String, String> = emptyMap()
+    val metadata: Map<String, String> = emptyMap(),
+    /** True only when this response specifically proves the candidate's identity, not merely connectivity. */
+    val identityProof: Boolean = false
 ) {
     init {
         require(sourceId.isNotBlank()) { "Evidence must identify its source." }
@@ -129,8 +131,12 @@ data class WorldEncounter(
             ?: error("Unknown identity candidate.")
         val verification = evidence.firstOrNull { it.id == verificationEvidenceId }
             ?: error("Verification evidence is not part of this encounter.")
-        require(verification.grade == WorldEvidenceGrade.VERIFIED && verification.isPhysicalWorldEvidence) {
-            "Only verified physical-world evidence can confirm an encountered target."
+        require(
+            verification.grade == WorldEvidenceGrade.VERIFIED &&
+                verification.isPhysicalWorldEvidence &&
+                verification.identityProof
+        ) {
+            "Only verified evidence that specifically proves identity can confirm an encountered target."
         }
         require(verificationEvidenceId in candidate.supportingEvidenceIds) {
             "The candidate must explicitly cite the evidence used to verify it."
