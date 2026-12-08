@@ -23,6 +23,7 @@ class ConnectionSessionStore(context: Context) {
                 .put("lastInboundAtMs", snapshot.lastInboundAtMs ?: JSONObject.NULL)
                 .put("lastOutboundAtMs", snapshot.lastOutboundAtMs ?: JSONObject.NULL)
                 .put("reconnectAttempts", snapshot.reconnectAttempts)
+                .put("rememberedSubscriptions", JSONArray(snapshot.rememberedSubscriptions.toList()))
                 .put("capabilities", JSONArray(snapshot.capabilities.toList()))
             all.put(snapshot.id, item)
             prefs.edit().putString("sessions", all.toString()).apply()
@@ -37,6 +38,12 @@ class ConnectionSessionStore(context: Context) {
             while (keys.hasNext()) {
                 val id = keys.next()
                 val item = all.optJSONObject(id) ?: continue
+                val savedSubscriptions = item.optJSONArray("rememberedSubscriptions") ?: JSONArray()
+                val remembered = buildSet {
+                    for (i in 0 until savedSubscriptions.length()) {
+                        savedSubscriptions.optString(i).takeIf { it.isNotBlank() }?.let(::add)
+                    }
+                }
                 val capabilities = item.optJSONArray("capabilities") ?: JSONArray()
                 val caps = buildSet {
                     for (i in 0 until capabilities.length()) {
@@ -61,6 +68,7 @@ class ConnectionSessionStore(context: Context) {
                         lastInboundAtMs = item.optLongOrNull("lastInboundAtMs"),
                         lastOutboundAtMs = item.optLongOrNull("lastOutboundAtMs"),
                         reconnectAttempts = item.optInt("reconnectAttempts", 0),
+                        rememberedSubscriptions = remembered,
                         capabilities = caps,
                         detail = if (restoredState == ConnectionState.RESTORE_REQUIRED)
                             "Previous process ended; native handle is gone. Reconnect and verify before use."
