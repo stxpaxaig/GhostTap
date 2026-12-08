@@ -13,8 +13,8 @@ class InvestigationLedgerWorldBridgeTest {
             val report = FindingsReport(
                 targetLabel = "Nearby peripheral",
                 targetKind = "Bluetooth device",
-                believedIdentity = "Possible heart-rate sensor",
-                confidence = Confidence.HIGH,
+                believedIdentity = "UNKNOWN",
+                confidence = Confidence.LOW,
                 evidence = listOf("Heart Rate service UUID observed"),
                 capabilities = emptyList(),
                 risks = emptyList(),
@@ -22,7 +22,8 @@ class InvestigationLedgerWorldBridgeTest {
                 stateChanging = false,
                 answeredHandshake = false,
                 targetId = "ble:test-peripheral",
-                source = InvestigationSource.BLE
+                source = InvestigationSource.BLE,
+                identityCandidate = "Possible heart-rate sensor"
             )
             InvestigationLedger.upsert(report)
 
@@ -44,8 +45,8 @@ class InvestigationLedgerWorldBridgeTest {
             val report = FindingsReport(
                 targetLabel = "Virtual ESP32-C6",
                 targetKind = "Embedded device",
-                believedIdentity = "ESP32-C6",
-                confidence = Confidence.HIGH,
+                believedIdentity = "UNKNOWN",
+                confidence = Confidence.LOW,
                 evidence = listOf("Simulator returned expected response"),
                 capabilities = emptyList(),
                 risks = emptyList(),
