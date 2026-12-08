@@ -4,6 +4,7 @@ import com.ghosttap.data.ScanTarget
 import com.ghosttap.data.TargetType
 import org.junit.Assert.*
 import org.junit.Test
+import kotlinx.coroutines.runBlocking
 
 class WorldEncounterTest {
     @Test fun everyEncounterStartsUnknown() {
@@ -113,6 +114,27 @@ class WorldEncounterTest {
         } finally {
             WorldEncounterRegistry.clear()
         }
+    }
+
+    @Test fun encounterMemoryRetainsEpisodesAndVerifiedFactsWithoutDuplicates() = runBlocking {
+        val memory = InMemoryVnicMemory()
+        val evidence = WorldEvidence(
+            channel = WorldChannel.USB,
+            grade = WorldEvidenceGrade.VERIFIED,
+            sourceId = "usb-uart-session",
+            summary = "The attached adapter returned the expected serial response",
+            fingerprint = "usb:vid-pid:serial"
+        )
+        val encounter = WorldEncounter(domain = WorldDomain.EMBEDDED)
+            .addEvidence(evidence)
+        val store = WorldEncounterMemory(memory)
+
+        store.retain(encounter)
+        store.retain(encounter)
+
+        val counts = memory.counts()
+        assertEquals(1, counts[VnicMemoryClass.EPISODIC])
+        assertEquals(1, counts[VnicMemoryClass.SEMANTIC])
     }
 
 }
