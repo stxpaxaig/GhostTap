@@ -402,5 +402,9 @@ object WorldEncounterRegistry {
         encounters.values.sortedByDescending { it.startedAt }
 
     @Synchronized
-    fun clear() = encounters.clear()
+    fun clear() {
+        encounters.clear()
+        persistenceScope = null
+        retainEncounter = null
+    }
 }
