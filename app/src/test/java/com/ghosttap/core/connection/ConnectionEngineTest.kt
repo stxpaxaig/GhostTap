@@ -57,6 +57,7 @@ class ConnectionEngineTest {
         assertEquals(setOf("service/characteristic"), engine.get("ble:three")!!.subscriptions)
         engine.disconnected("ble:three", "link lost")
         assertTrue(engine.get("ble:three")!!.subscriptions.isEmpty())
+        assertEquals(setOf("service/characteristic"), engine.get("ble:three")!!.rememberedSubscriptions)
     }
 
     @Test fun engineRequiresAndReleasesTheActualNativeHandle() {
@@ -78,7 +79,8 @@ class ConnectionEngineTest {
         val active = ConnectionSnapshot(
             id = "ble:active", transport = "BLE_GATT",
             state = ConnectionState.CONNECTED, startedAtMs = 1L, lastStateChangeAtMs = 2L,
-            capabilities = setOf("read", "notify")
+            capabilities = setOf("read", "notify"),
+            rememberedSubscriptions = setOf("service/characteristic")
         )
         engine.attachHandle(active.id, Any())
         assertTrue(engine.isLive(active.id))
@@ -87,6 +89,8 @@ class ConnectionEngineTest {
         assertFalse(engine.isLive(active.id))
         assertFalse(engine.hasHandle(active.id))
         assertEquals(setOf("read", "notify"), engine.get(active.id)!!.capabilities)
+        assertEquals(emptySet<String>(), engine.get(active.id)!!.subscriptions)
+        assertEquals(setOf("service/characteristic"), engine.get(active.id)!!.rememberedSubscriptions)
     }
 
     @Test fun processRestoreKeepsClosedHistoryClosedButNeverRestoresItsHandle() {
