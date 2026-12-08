@@ -78,6 +78,12 @@ import com.ghosttap.core.buildMagicWriteBlock0Prefix
 import com.ghosttap.core.isMagicAck
 import com.ghosttap.core.DeviceClassifier
 import com.ghosttap.core.DeviceSignals
+import com.ghosttap.core.vnic.WorldChannel
+import com.ghosttap.core.vnic.WorldDomain
+import com.ghosttap.core.vnic.WorldEncounter
+import com.ghosttap.core.vnic.WorldEvidence
+import com.ghosttap.core.vnic.WorldEvidenceGrade
+import com.ghosttap.core.vnic.WorldIdentityCandidate
 import com.ghosttap.core.Confidence
 import com.ghosttap.core.describeRssi
 import com.ghosttap.core.investigate.InvestigationInput
@@ -157,6 +163,14 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val targets = ConcurrentHashMap<String, ScanTarget>()
+    // Every newly observed target gets a fresh UNKNOWN-first world encounter.
+    // Classifier output is stored only as an unconfirmed candidate.
+    private val worldEncounters = ConcurrentHashMap<String, WorldEncounter>()
+    val allWorldEncounters: List<WorldEncounter>
+        get() = worldEncounters.values.sortedByDescending { it.startedAt }
+
+    fun worldEncounter(targetId: String): WorldEncounter? = worldEncounters[targetId]
+
     private val gattMap = ConcurrentHashMap<String, BluetoothGatt>()
     /** In-flight BLE connect timeout watchdogs: targetId -> job. Cancelled on resolve. */
     private val connectTimeoutJobs = ConcurrentHashMap<String, Job>()
@@ -4313,7 +4327,100 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
 
     private fun upsertTarget(target: ScanTarget) {
         targets[target.id] = target
+        recordWorldEncounter(target)
         uiTick++
+    }
+
+    /**
+     * Converts every live ScanTarget source into evidence for the unified
+     * world model. A classifier label is a candidate only: identity remains
+     * UNKNOWN until a later, evidence-backed verification step confirms it.
+     */
+    private fun recordWorldEncounter(target: ScanTarget) {
+        val channel = when (target.type) {
+            TargetType.BLE -> WorldChannel.BLE
+            TargetType.BLUETOOTH_CLASSIC -> WorldChannel.BLUETOOTH_CLASSIC
+            TargetType.NFC -> WorldChannel.NFC
+            TargetType.USB -> WorldChannel.USB
+            TargetType.NETWORK -> WorldChannel.MDNS_NSD
+            TargetType.SENSOR -> WorldChannel.ANDROID_API
+        }
+        val domain = when (target.type) {
+            TargetType.BLE, TargetType.BLUETOOTH_CLASSIC, TargetType.NFC -> WorldDomain.RADIO
+            TargetType.USB -> WorldDomain.EMBEDDED
+            TargetType.NETWORK -> WorldDomain.NETWORK
+            TargetType.SENSOR -> WorldDomain.SENSOR
+        }
+        // Exclude volatile/private fields from the fingerprint. RSSI and
+        // timestamps are observations, not device identity.
+        val stableIdentity = target.identity
+            .filterKeys { key ->
+                !key.contains("serial", ignoreCase = true) &&
+                    !key.contains("password", ignoreCase = true) &&
+                    !key.contains("credential", ignoreCase = true)
+            }
+            .toSortedMap()
+        val fingerprint = buildString {
+            append(target.type.name)
+            append('|')
+            stableIdentity.forEach { (key, value) ->
+                append(key).append('=').append(value).append('|')
+            }
+            append("caps=").append(target.capabilities.map { it.id }.sorted().joinToString(","))
+        }.take(1200)
+
+        val current = worldEncounters[target.id] ?: WorldEncounter(domain = domain)
+        val existingEvidence = current.evidence.firstOrNull {
+            it.channel == channel && it.fingerprint == fingerprint
+        }
+        val evidence = existingEvidence ?: WorldEvidence(
+            channel = channel,
+            grade = WorldEvidenceGrade.OBSERVED,
+            sourceId = "android.discovery.${channel.name.lowercase()}",
+            summary = "Android observed a ${target.type.name.lowercase()} target named '${target.name}'. Advertised identity fields: ${stableIdentity.keys.joinToString().ifBlank { "none" }}.",
+            fingerprint = fingerprint,
+            observedAt = target.lastSeenMs,
+            confidence = 0.65
+        )
+        val withEvidence = if (existingEvidence == null) current.addEvidence(evidence) else current
+
+        val candidateLabel = target.likely?.takeIf {
+            it.isNotBlank() && !it.equals("unknown", ignoreCase = true)
+        }
+        val withCandidate = if (candidateLabel == null ||
+            withEvidence.candidates.any {
+                it.label == candidateLabel && evidence.id in it.supportingEvidenceIds
+            }
+        ) {
+            withEvidence
+        } else {
+            val candidateConfidence = when (target.confidence?.lowercase()) {
+                "high" -> 0.8
+                "medium" -> 0.6
+                "low" -> 0.35
+                else -> 0.25
+            }
+            withEvidence.addCandidate(
+                WorldIdentityCandidate(
+                    label = candidateLabel,
+                    confidence = candidateConfidence,
+                    supportingEvidenceIds = setOf(evidence.id),
+                    rationale = "Offline classifier suggestion; not a confirmed identity."
+                )
+            )
+        }
+        // Do not carry a confirmed identity across a changed fingerprint.
+        // A new observation remains UNKNOWN until it is independently checked.
+        worldEncounters[target.id] = if (
+            current.isIdentityConfirmed &&
+            current.evidence.lastOrNull()?.fingerprint == fingerprint
+        ) withCandidate.copy(
+            identity = current.identity,
+            manufacturer = current.manufacturer,
+            model = current.model,
+            protocol = current.protocol,
+            confirmedByEvidenceId = current.confirmedByEvidenceId
+        ) else withCandidate
     }
 
     private fun hasPermission(permission: String): Boolean {
