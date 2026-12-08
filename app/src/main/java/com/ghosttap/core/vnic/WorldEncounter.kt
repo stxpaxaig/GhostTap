@@ -199,12 +199,16 @@ object WorldCapabilitySurface {
  */
 class WorldEncounterMemory(private val memory: VnicMemoryStore) {
     suspend fun retain(encounter: WorldEncounter) {
-        val candidateNames = encounter.candidates.joinToString(",") { it.label }
         val evidenceIds = encounter.evidence.joinToString(",") { it.id }
+        val evidenceSummary = encounter.evidence.joinToString(" | ") {
+            "${it.channel}/${it.grade}: ${it.summary.take(180)}"
+        }.take(1800)
         val candidateState = encounter.candidates.joinToString(",") {
             "${it.id}:${it.label}:${"%.3f".format(it.confidence)}"
         }
-        val episodeContent = "World encounter ${encounter.id}: ${encounter.identity}; domain=${encounter.domain}; evidenceIds=$evidenceIds; candidates=$candidateState"
+        // Put safe evidence summaries in searchable content as well as
+        // provenance context. VNIC recall searches content, not context.
+        val episodeContent = "World encounter ${encounter.id}: ${encounter.identity}; domain=${encounter.domain}; evidenceIds=$evidenceIds; observations=$evidenceSummary; candidates=$candidateState"
         val previousEpisodes = memory.recall(encounter.id, limit = 50, type = VnicMemoryClass.EPISODIC)
         if (previousEpisodes.none { it.content == episodeContent }) {
             memory.remember(
@@ -215,7 +219,7 @@ class WorldEncounterMemory(private val memory: VnicMemoryStore) {
                         "${it.channel}/${it.grade}/${it.sourceId}: ${it.summary.take(240)}; fingerprint=${it.fingerprint.orEmpty()}; metadata=${it.metadata.entries.joinToString(", ") { pair -> "${pair.key}=${pair.value}" }}"
                     },
                     confidence = encounter.evidence.maxOfOrNull { it.confidence } ?: 0.0,
-                    ts = encounter.startedAt
+                    ts = encounter.evidence.maxOfOrNull { it.observedAt } ?: encounter.startedAt
                 )
             )
         }
