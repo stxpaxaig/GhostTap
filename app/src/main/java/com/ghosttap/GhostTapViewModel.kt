@@ -4440,11 +4440,17 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         stopScan()
         runCatching { appContext.unregisterReceiver(usbPermissionReceiver) }
         if (bondReceiverRegistered) runCatching { appContext.unregisterReceiver(bondReceiver) }
-        gattMap.values.forEach { gatt ->
+        gattMap.forEach { (targetId, gatt) ->
             runCatching { gatt.disconnect() }
             runCatching { gatt.close() }
+            connectionEngine.closed(targetId, "Ghost Tap transport owner is shutting down")
         }
         gattMap.clear()
+        sppSockets.forEach { (targetId, socket) ->
+            runCatching { socket.close() }
+            connectionEngine.closed(targetId, "Ghost Tap transport owner is shutting down")
+        }
+        sppSockets.clear()
         super.onCleared()
     }
 }
