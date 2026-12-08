@@ -28,6 +28,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import com.ghosttap.core.IntelEvent
@@ -742,6 +743,9 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
     private val heldTcpReaders = ConcurrentHashMap<String, Job>()
     private val heldTcpIncoming = ConcurrentHashMap<String, Channel<ByteArray>>()
     private val heldTcpLocks = ConcurrentHashMap<String, Mutex>()
+    private data class HeldTcpConfig(val host: String, val port: Int, val timeoutMs: Int)
+    private val heldTcpReconnectConfigs = ConcurrentHashMap<String, HeldTcpConfig>()
+    private val heldTcpReconnectJobs = ConcurrentHashMap<String, Job>()
 
     /** Open and retain a real TCP socket. No application payload is sent to an unknown service. */
     suspend fun openHeldTcpSession(host: String, port: Int, timeoutMs: Int = 4000): String = withContext(Dispatchers.IO) {
@@ -768,6 +772,7 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
             connectionEngine.setCapabilities(sessionId, setOf("tcp.stream.read", "tcp.stream.write"))
             connectionEngine.attachHandle(sessionId, socket)
             startHeldTcpReader(key, socket)
+            heldTcpReconnectConfigs[key] = HeldTcpConfig(host, port, timeoutMs)
             "Held TCP session open to $key. No payload sent; protocol/control mapping still depends on the service."
         } catch (e: Exception) {
             runCatching { socket.close() }
@@ -836,7 +841,8 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
             } finally {
                 if (heldTcpSessions.remove(key, socket)) {
                     connectionEngine.disconnected(sessionId, "Remote TCP peer closed or receive stream failed")
-                    append("TCP $key session lost; reconnect required.")
+                    append("TCP $key session lost; attempting bounded recovery.")
+                    scheduleHeldTcpReconnect(key)
                 }
                 incoming.close()
                 kotlinx.coroutines.currentCoroutineContext()[Job]?.let { heldTcpReaders.remove(key, it) }
@@ -844,6 +850,35 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
         }
         heldTcpReaders[key] = reader
         reader.start()
+    }
+
+    /**
+     * Recover a previously user-opened TCP session after its real socket drops.
+     * Recovery is bounded (3 attempts), preserves the original host/port, and
+     * never sends an application payload during reconnect.
+     */
+    private fun scheduleHeldTcpReconnect(key: String) {
+        val config = heldTcpReconnectConfigs[key] ?: return
+        if (heldTcpReconnectJobs[key]?.isActive == true) return
+        val job = viewModelScope.launch(Dispatchers.IO) {
+            for (attempt in 1..3) {
+                if (heldTcpReconnectConfigs[key] != config || heldTcpSessions.containsKey(key)) return@launch
+                delay(1000L shl (attempt - 1))
+                if (heldTcpReconnectConfigs[key] != config || heldTcpSessions.containsKey(key)) return@launch
+                try {
+                    append("TCP $key recovery attempt $attempt/3…")
+                    openHeldTcpSession(config.host, config.port, config.timeoutMs)
+                    append("TCP $key session restored; no payload sent.")
+                    return@launch
+                } catch (e: Exception) {
+                    append("TCP $key recovery attempt $attempt failed: ${e.message ?: "connection error"}")
+                }
+            }
+            heldTcpReconnectConfigs.remove(key, config)
+            append("TCP $key recovery stopped after 3 attempts; manual reconnect required.")
+        }
+        heldTcpReconnectJobs[key] = job
+        job.invokeOnCompletion { heldTcpReconnectJobs.remove(key, job) }
     }
 
     /** True only while this process still owns an open TCP socket for the target. */
@@ -861,6 +896,8 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
     fun closeHeldTcpSession(host: String, port: Int? = null) {
         val keys = heldTcpSessions.keys.filter { it.substringBeforeLast(":") == host && (port == null || it == "$host:$port") }
         keys.forEach { key ->
+            heldTcpReconnectConfigs.remove(key)
+            heldTcpReconnectJobs.remove(key)?.cancel()
             heldTcpSessions.remove(key)?.let { socket ->
                 runCatching { socket.close() }
                 heldTcpReaders.remove(key)?.cancel()
@@ -1419,6 +1456,9 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
             connectionEngine.closed("tcp:$key", "Network tools owner shut down")
         }
         heldTcpSessions.clear()
+        heldTcpReconnectJobs.values.forEach { it.cancel() }
+        heldTcpReconnectJobs.clear()
+        heldTcpReconnectConfigs.clear()
         heldTcpLocks.clear()
         runCatching { udpSocket?.close() }
         udpJob?.cancel()
