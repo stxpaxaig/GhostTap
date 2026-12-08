@@ -200,7 +200,7 @@ class WorldEncounterMemory(private val memory: VnicMemoryStore) {
                     type = VnicMemoryClass.EPISODIC,
                     content = episodeContent,
                     context = encounter.evidence.joinToString(" | ") {
-                        "${it.channel}/${it.grade}/${it.sourceId}: ${it.summary.take(240)}"
+                        "${it.channel}/${it.grade}/${it.sourceId}: ${it.summary.take(240)}; fingerprint=${it.fingerprint.orEmpty()}; metadata=${it.metadata.entries.joinToString(", ") { pair -> "${pair.key}=${pair.value}" }}"
                     },
                     confidence = encounter.evidence.maxOfOrNull { it.confidence } ?: 0.0,
                     ts = encounter.startedAt
@@ -236,7 +236,10 @@ class WorldEncounterMemory(private val memory: VnicMemoryStore) {
 fun WorldEncounter.toVnicObservation(targetId: String, additionalContext: String? = null): VnicObservation {
     require(targetId.isNotBlank()) { "VNIC needs the real target ID for bring-up routing." }
     val evidenceText = evidence.joinToString("\\n") { item ->
-        "- ${item.channel} [${item.grade}] from ${item.sourceId}: ${item.summary}"
+        val metadata = item.metadata.entries.joinToString(", ") { "${it.key}=${it.value}" }
+        "- ${item.channel} [${item.grade}] from ${item.sourceId}: ${item.summary}" +
+            (item.fingerprint?.let { " (fingerprint: ${it.take(240)})" } ?: "") +
+            (metadata.takeIf { it.isNotBlank() }?.let { " (metadata: $it)" } ?: "")
     }.ifBlank { "- No observations have been attached yet." }
     val candidateText = candidates.joinToString("\\n") { candidate ->
         "- Unconfirmed candidate only: ${candidate.label} (confidence ${"%.2f".format(candidate.confidence)}): ${candidate.rationale}"
@@ -311,7 +314,9 @@ object WorldEncounterRegistry {
                 it.channel == evidence.channel &&
                     it.fingerprint == fingerprint &&
                     it.grade == evidence.grade &&
-                    it.sourceId == evidence.sourceId
+                    it.sourceId == evidence.sourceId &&
+                    it.summary == evidence.summary &&
+                    it.metadata == evidence.metadata
             }
         }
         val activeEvidence = previous ?: evidence
@@ -393,9 +398,11 @@ object WorldEncounterRegistry {
                 "android.discovery.${channel.name.lowercase()}"
             },
             summary = if (target.connected) {
-                "Android has an active ${target.type.name.lowercase()} connection to '${target.name}'."
+                "Android has an active ${target.type.name.lowercase()} connection to '${target.name}'. " +
+                    "Observed identity fields: ${stableIdentity.entries.joinToString("; ") { "${it.key}=${it.value.take(160)}" }.ifBlank { "none" }}."
             } else {
-                "Android observed a ${target.type.name.lowercase()} target named '${target.name}'. Advertised identity fields: ${stableIdentity.keys.joinToString().ifBlank { "none" }}."
+                "Android observed a ${target.type.name.lowercase()} target named '${target.name}'. " +
+                    "Advertised identity fields: ${stableIdentity.entries.joinToString("; ") { "${it.key}=${it.value.take(160)}" }.ifBlank { "none" }}."
             },
             fingerprint = fingerprint,
             observedAt = target.lastSeenMs,
