@@ -58,7 +58,7 @@ class ConnectionEngine(
     fun handle(id: String): Any? = nativeHandles[id]
     fun <T : Any> handleAs(id: String): T? = nativeHandles[id] as? T
     fun releaseHandle(id: String) { nativeHandles.remove(id) }
-    fun isLive(id: String): Boolean = sessions[id]?.state in setOf(ConnectionState.CONNECTED, ConnectionState.DEGRADED) && hasHandle(id)
+    fun isLive(id: String): Boolean = sessions[id]?.state?.let { it == ConnectionState.CONNECTED || it == ConnectionState.DEGRADED } == true && hasHandle(id)
 
     fun begin(id: String, transport: String, detail: String = "Opening transport session"): ConnectionSnapshot {
         require(id.isNotBlank() && transport.isNotBlank())
