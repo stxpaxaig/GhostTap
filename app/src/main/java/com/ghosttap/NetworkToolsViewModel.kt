@@ -768,9 +768,9 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
             socket.soTimeout = 0
             if (!socket.isConnected || socket.isClosed) error("The TCP socket did not remain open.")
             heldTcpSessions[key] = socket
-            connectionEngine.connected(sessionId, "TCP socket connected; keepalive enabled; no payload sent")
-            connectionEngine.setCapabilities(sessionId, setOf("tcp.stream.read", "tcp.stream.write"))
             connectionEngine.attachHandle(sessionId, socket)
+            connectionEngine.setCapabilities(sessionId, setOf("tcp.stream.read", "tcp.stream.write"))
+            connectionEngine.connected(sessionId, "TCP socket connected; keepalive enabled; no payload sent")
             startHeldTcpReader(key, socket)
             heldTcpReconnectConfigs[key] = HeldTcpConfig(host, port, timeoutMs)
             "Held TCP session open to $key. No payload sent; protocol/control mapping still depends on the service."
@@ -866,6 +866,7 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
                 delay(1000L shl (attempt - 1))
                 if (heldTcpReconnectConfigs[key] != config || heldTcpSessions.containsKey(key)) return@launch
                 try {
+                    connectionEngine.reconnecting("tcp:$key", "TCP recovery attempt $attempt of 3")
                     append("TCP $key recovery attempt $attempt/3…")
                     openHeldTcpSession(config.host, config.port, config.timeoutMs)
                     append("TCP $key session restored; no payload sent.")
