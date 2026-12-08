@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.withTimeoutOrNull
@@ -817,7 +818,7 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
         val incoming = Channel<ByteArray>(capacity = 32, onBufferOverflow = BufferOverflow.DROP_OLDEST)
         heldTcpIncoming.put(key, incoming)?.close()
         val sessionId = "tcp:$key"
-        heldTcpReaders[key] = viewModelScope.launch(Dispatchers.IO) {
+        val reader = viewModelScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
             val buffer = ByteArray(4096)
             try {
                 val input = socket.getInputStream()
@@ -838,9 +839,11 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
                     append("TCP $key session lost; reconnect required.")
                 }
                 incoming.close()
-                heldTcpReaders.remove(key, kotlinx.coroutines.currentCoroutineContext()[Job])
+                kotlinx.coroutines.currentCoroutineContext()[Job]?.let { heldTcpReaders.remove(key, it) }
             }
         }
+        heldTcpReaders[key] = reader
+        reader.start()
     }
 
     /** True only while this process still owns an open TCP socket for the target. */
