@@ -158,3 +158,30 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - GitHub Actions run 722 for commit `bf932158b05f8247b3b770c0a5428285304e8482` completed successfully: Android APK build and JVM unit-test job both passed. Verified APK: 61,696,471 bytes; SHA-256 `6182b1b3a9b7038eab4b56de3cb9e09039d6d820d2681effbc4f5b05a8f9d1a3`.
 - The shared operation registry publishes Termux, Shizuku, NFC/EMV, BLE, USB/UART, network, visual, and system operations into the common capability engine. This is software integration evidence, not proof of physical runtime on a particular phone or attached adapter.
 - Shizuku, Termux, NFC/EMV and hardware-backed capabilities remain `verified=false` where no real-device or target-hardware test has been completed. Android build/test success does not substitute for phone-side permission, binder, NFC, Bluetooth, USB, or external-adapter validation.
+
+
+## 14. Unified world intelligence foundation (2026-12-08)
+
+- Architecture specification added: `GHOST-TAP-UNIFIED-INTELLIGENCE.md`. It defines Ghost Tap as one expandable world-discovery, understanding, communication and execution system; it explicitly prohibits a parallel planner, capability registry, or memory database.
+- Unknown-first encounter model added: `app/src/main/java/com/ghosttap/core/vnic/WorldEncounter.kt`.
+  - Every encounter begins with identity `UNKNOWN`.
+  - Evidence grades are separate: HYPOTHESIS, REFERENCE, SIMULATED, OBSERVED, CONNECTED, VERIFIED.
+  - Candidate identities must cite evidence from the same encounter.
+  - Physical identity confirmation requires VERIFIED physical-world evidence, and the verification evidence must be explicitly cited by that candidate.
+  - The world-capability surface reads the existing `CapabilityRegistry`; it is not a second registry.
+  - Encounter evidence can be retained in the existing `VnicMemoryStore` / `vnic.db`.
+  - `VnicCore.processEncounter` feeds the encounter into the existing VNIC cognition lifecycle rather than introducing a second brain.
+- `GhostTapViewModel.upsertTarget` now feeds its live discovered ScanTargets into world encounters. Current source coverage through this path includes BLE, Bluetooth Classic, NFC, USB, NSD/network services, and Android sensors. Classifier output is recorded only as an unconfirmed candidate; a scan label does not become a confirmed identity.
+- The VNIC "Ask the brain about this device" path now supplies the actual encounter evidence, candidate status, and explicit unknown-identity instruction.
+- Added JVM tests for unknown-by-default, reference/simulation non-promotion, verified physical confirmation, and encounter-local evidence provenance.
+- Commits:
+  - `1c9ff7d570130663d5b6a6fe32817ade574551f7` — architecture specification.
+  - `8e18bc46b93a35d12cf14b61aa72cdf5faf6fccc` — encounter model.
+  - `eb4cf5850cdec863a484d44dda527fd824d9debb` — encounter tests.
+  - `462baf053bde9b179225118b25905c0335dc7da6` — VNIC encounter adapter.
+  - `55f4f221840ca289d36997749c05b084b5a8674b` — live discovery target ingestion.
+  - `78c58e4f273000eceb25bdffa80d6ae610c543b1` — identity verification evidence binding.
+  - `21125897806ec24f4e4848de5c7caa216fcc6d19` — test updated for strict verification evidence.
+  - `a12405bb85e7fb7d1fe39c716e0ffefe7a2924c8` — VNIC investigation receives current encounter evidence.
+- GitHub Actions run 745, ID `48066180640`, is the current validation run for commit `a12405bb85e7fb7d1fe39c716e0ffefe7a2924c8`. Do not claim success until both JVM tests and Android APK build complete successfully.
+- Scope still in progress: Wi-Fi scan results are currently owned by `NetworkToolsViewModel` and are not yet routed into the same encounter model; remaining discovery surfaces, persistent encounter retrieval, broader provider contracts, and domain coverage must be integrated incrementally. This foundation is not a claim that every protocol or physical radio is already supported.
