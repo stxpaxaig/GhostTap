@@ -39,7 +39,7 @@ class InvestigatorTest {
     }
 
     @Test
-    fun namedBleDeviceWithServicesTakesIdentityFromName() {
+    fun advertisedBleNameAndServicesRemainUnverifiedClues() {
         val report = Investigator.investigate(
             input(
                 rawName = "Heart Rate Monitor",
@@ -48,8 +48,9 @@ class InvestigatorTest {
             )
         )
 
-        assertEquals("Heart Rate Monitor", report.believedIdentity)
-        assertTrue(report.confidence != Confidence.LOW)
+        assertEquals("UNKNOWN", report.believedIdentity)
+        assertEquals("Heart Rate Monitor", report.identityCandidate)
+        assertEquals(Confidence.LOW, report.confidence)
         assertEquals("Bluetooth device", report.targetKind)
     }
 
