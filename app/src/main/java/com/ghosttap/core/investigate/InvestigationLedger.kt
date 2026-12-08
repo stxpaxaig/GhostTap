@@ -88,11 +88,7 @@ object InvestigationLedger {
             Confidence.MEDIUM -> 0.6
             Confidence.LOW -> 0.35
         }
-        val candidate = report.believedIdentity.takeIf {
-            it.isNotBlank() &&
-                !it.equals("UNKNOWN", ignoreCase = true) &&
-                !it.equals("Unknown device", ignoreCase = true)
-        }
+        val candidate = report.identityCandidate?.takeIf { it.isNotBlank() }
         WorldEncounterRegistry.observe(
             targetId = targetId,
             domain = domain,
