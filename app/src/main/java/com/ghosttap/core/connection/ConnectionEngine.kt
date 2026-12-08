@@ -58,7 +58,7 @@ class ConnectionEngine(
     fun handle(id: String): Any? = nativeHandles[id]
     fun <T : Any> handleAs(id: String): T? = nativeHandles[id] as? T
     fun releaseHandle(id: String) { nativeHandles.remove(id) }
-    fun isLive(id: String): Boolean = sessions[id]?.isLive == true && hasHandle(id)
+    fun isLive(id: String): Boolean = sessions[id]?.state in setOf(ConnectionState.CONNECTED, ConnectionState.DEGRADED) && hasHandle(id)
 
     fun begin(id: String, transport: String, detail: String = "Opening transport session"): ConnectionSnapshot {
         require(id.isNotBlank() && transport.isNotBlank())
@@ -76,7 +76,7 @@ class ConnectionEngine(
             reconnectAttempts = previous?.reconnectAttempts ?: 0,
             capabilities = previous?.capabilities.orEmpty(),
             detail = detail
-        ).also { sessions[id] = it }
+        ).also { sessions[id] = it; onChanged(it) }
     }
 
     fun connected(id: String, detail: String = "Native transport reports connected"): ConnectionSnapshot? =
@@ -151,7 +151,7 @@ class ConnectionEngine(
     fun restoreRequired(id: String, transport: String, startedAtMs: Long, detail: String): ConnectionSnapshot {
         val t = now()
         return ConnectionSnapshot(id, transport, ConnectionState.RESTORE_REQUIRED, startedAtMs, t, detail = detail)
-            .also { sessions[id] = it }
+            .also { sessions[id] = it; nativeHandles.remove(id); onChanged(it) }
     }
 
     private inline fun update(id: String, transform: (ConnectionSnapshot) -> ConnectionSnapshot): ConnectionSnapshot? {
