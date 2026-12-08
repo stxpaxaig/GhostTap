@@ -2563,6 +2563,14 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 val desired = pendingNotifyChanges.remove(targetId + "|" + channel)
                 if (status == BluetoothGatt.GATT_SUCCESS && desired != null) {
                     connectionEngine.subscriptionResult(targetId, channel, desired, true)
+                    notifyChannels = if (desired) {
+                        notifyChannels + (targetId to (notifyChannels[targetId].orEmpty() + channel))
+                    } else {
+                        val remaining = notifyChannels[targetId].orEmpty() - channel
+                        if (remaining.isEmpty()) notifyChannels - targetId
+                        else notifyChannels + (targetId to remaining)
+                    }
+                    uiTick++
                 } else if (status != BluetoothGatt.GATT_SUCCESS) {
                     connectionEngine.healthCheck(targetId, false, "BLE subscription descriptor write failed (status=$status)")
                     log("BLE", targetId, "Subscription confirmation failed for $channel (status=$status)")
@@ -2913,6 +2921,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 sppSockets[targetId] = socket
                 connectionEngine.begin(targetId, "BLUETOOTH_RFCOMM", "RFCOMM socket connected")
                 connectionEngine.connected(targetId, "RFCOMM socket isConnected=true; reader active")
+                connectionEngine.setCapabilities(targetId, setOf("rfcomm.stream.read", "rfcomm.stream.write"))
                 connectionEngine.attachHandle(targetId, socket)
                 sppReconnectAttempts.remove(targetId)
                 setSppStatus(targetId, "Connected")
@@ -4144,41 +4153,45 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         val gatt = gattMap[targetId] ?: return
         val service = runCatching { gatt.getService(UUID.fromString(serviceUuid)) }.getOrNull() ?: return
         val characteristic = runCatching { service.getCharacteristic(UUID.fromString(charUuid)) }.getOrNull() ?: return
-        gatt.setCharacteristicNotification(characteristic, enable)
-        characteristic.descriptors.forEach { descriptor ->
-            if (descriptor.uuid == UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")) {
-                // Notify where supported, indication where only indicate is offered.
-                val value = if (enable) {
-                    if (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0)
-                        BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-                    else BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
-                } else BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE
-                val channelKey = "$serviceUuid|$charUuid"
-                pendingNotifyChanges[targetId + "|" + channelKey] = enable
-                connectionEngine.subscriptionResult(targetId, channelKey, enable, false)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    gatt.writeDescriptor(descriptor, value)
-                } else {
-                    @Suppress("DEPRECATION")
-                    descriptor.value = value
-                    @Suppress("DEPRECATION")
-                    gatt.writeDescriptor(descriptor)
-                }
-            }
+        val channelKey = "$serviceUuid|$charUuid"
+        val localEnabled = runCatching { gatt.setCharacteristicNotification(characteristic, enable) }.getOrDefault(false)
+        if (!localEnabled) {
+            connectionEngine.healthCheck(targetId, false, "Android rejected local BLE notification registration for $channelKey")
+            log("BLE", targetId, "NOTIFY request rejected locally for $channelKey")
+            return
         }
-        // Package 3 (A-15): record what was asked for, in the ViewModel, so
-        // every toggle on every panel reads the same state and a
-        // recomposition can never show a toggle the app didn't ask for.
-        val key = "$serviceUuid|$charUuid"
-        notifyChannels = if (enable) {
-            notifyChannels + (targetId to (notifyChannels[targetId].orEmpty() + key))
+        val cccd = characteristic.descriptors.firstOrNull {
+            it.uuid == UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+        }
+        if (cccd == null) {
+            connectionEngine.healthCheck(targetId, false, "Characteristic has no Client Characteristic Configuration Descriptor: $channelKey")
+            log("BLE", targetId, "NOTIFY unavailable: no CCCD descriptor for $channelKey")
+            return
+        }
+        // Notify where supported, indication where only indicate is offered.
+        val value = if (enable) {
+            if (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0)
+                BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+            else BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
+        } else BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE
+        pendingNotifyChanges[targetId + "|" + channelKey] = enable
+        connectionEngine.subscriptionResult(targetId, channelKey, enable, false)
+        val accepted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            gatt.writeDescriptor(cccd, value) == BluetoothStatusCodes.SUCCESS
         } else {
-            val remaining = notifyChannels[targetId].orEmpty() - key
-            if (remaining.isEmpty()) notifyChannels - targetId
-            else notifyChannels + (targetId to remaining)
+            @Suppress("DEPRECATION")
+            cccd.value = value
+            @Suppress("DEPRECATION")
+            gatt.writeDescriptor(cccd)
+        }
+        if (!accepted) {
+            pendingNotifyChanges.remove(targetId + "|" + channelKey)
+            connectionEngine.healthCheck(targetId, false, "Android rejected BLE descriptor write for $channelKey")
+            log("BLE", targetId, "NOTIFY descriptor write was not accepted for $channelKey")
+        } else {
+            log("BLE", targetId, "NOTIFY request submitted for $channelKey; awaiting device/stack confirmation")
         }
         uiTick++
-        log("BLE", targetId, "NOTIFY ${if (enable) "ENABLED" else "DISABLED"}")
     }
 
     fun networkRawRequest(targetId: String, method: String, path: String, body: String): String {
