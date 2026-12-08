@@ -4,6 +4,7 @@ import com.ghosttap.IntelViewModel
 import com.ghosttap.core.OpResult
 import com.ghosttap.core.describeRssi
 import com.ghosttap.core.vnic.VnicExecutionState
+import com.ghosttap.core.vnic.WorldEncounter
 import com.ghosttap.data.ScanTarget
 import com.ghosttap.data.TargetType
 
@@ -57,15 +58,27 @@ private fun typeWords(type: TargetType): String = when (type) {
  * word (never a distance). The SUBJECT is the target's real id — the
  * bring-up pipeline resolves that id, not a friendly name.
  */
-private fun askTextForTarget(target: ScanTarget): String = buildString {
-    append(typeWords(target.type))
-    append(" named ${target.name.ifBlank { target.id }}. ")
-    target.likely?.takeIf { it.isNotBlank() }?.let {
-        append("Probably: $it (${target.confidence ?: "unknown confidence"}). ")
+private fun askTextForTarget(target: ScanTarget, encounter: WorldEncounter?): String = buildString {
+    append("UNKNOWN target: this specific encounter has no confirmed identity. ")
+    append("Encountered as a ${typeWords(target.type)} named ${target.name.ifBlank { target.id }}. ")
+    if (encounter != null) {
+        append("Encounter ID: ${encounter.id}. Domain: ${encounter.domain}. ")
+        encounter.evidence.takeLast(8).forEach { item ->
+            append("Observed evidence [${item.channel}/${item.grade}] from ${item.sourceId}: ${item.summary} ")
+        }
+        encounter.leadingCandidate()?.let { candidate ->
+            append("Unconfirmed candidate only: ${candidate.label} (${(candidate.confidence * 100).toInt()}% candidate confidence). ")
+            append("Basis: ${candidate.rationale} ")
+        }
+    } else {
+        target.likely?.takeIf { it.isNotBlank() }?.let {
+            append("Unconfirmed classifier lead only: $it (${target.confidence ?: "unknown confidence"}). ")
+        }
+        if (target.evidence.isNotEmpty()) {
+            append("Classifier evidence: ${target.evidence.take(3).joinToString("; ")}. ")
+        }
     }
-    if (target.evidence.isNotEmpty()) {
-        append("Why: ${target.evidence.take(3).joinToString("; ")}. ")
-    }
+    append("Do not assume the model, manufacturer, protocol or controls. Re-identify from this encounter's evidence. ")
     append("Signal: ${describeRssi(target.rssi)}.")
 }
 
@@ -111,7 +124,7 @@ private fun resolveSubject(context: OperationContext): AskSubject? {
         context.ble?.allTargets?.firstOrNull { it.id == c || targetChoiceLabel(it) == c }
     }
     context.pendingChoice = null
-    if (target != null) return AskSubject(target.id, askTextForTarget(target))
+    if (target != null) return AskSubject(target.id, askTextForTarget(target, context.ble?.worldEncounter(target.id)))
     val inv = choice?.let { c -> intel.investigations.firstOrNull { it.title == c } }
         ?: intel.activeInvestigation
     return inv?.let { AskSubject(it.title, it.targetText) }
