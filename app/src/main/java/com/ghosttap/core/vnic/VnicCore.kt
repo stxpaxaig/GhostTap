@@ -454,7 +454,8 @@ class VnicCore(
                     val isRepository = f.url.contains("github.com", ignoreCase = true) ||
                         f.url.contains("gitlab.com", ignoreCase = true) ||
                         f.source.contains("repository", ignoreCase = true)
-                    val referenceId = f.url.ifBlank { f.title }.take(600)
+                    val safeUrl = f.url.substringBefore("?").substringBefore("#")
+                    val referenceId = safeUrl.ifBlank { f.title }.take(600)
                     WorldEncounterRegistry.observe(
                         targetId = "reference:$referenceId",
                         domain = if (observation.text.contains("protocol", ignoreCase = true) ||
@@ -466,10 +467,10 @@ class VnicCore(
                             grade = WorldEvidenceGrade.REFERENCE,
                             sourceId = f.source,
                             summary = "${f.title} — ${f.snippet}".take(800),
-                            fingerprint = f.url.ifBlank { f.title },
+                            fingerprint = safeUrl.ifBlank { f.title },
                             confidence = f.confidence.coerceIn(0.0, 1.0),
                             metadata = mapOf(
-                                "url" to f.url,
+                                "url" to safeUrl,
                                 "sourceMarkedVerified" to f.verified.toString()
                             )
                         )
