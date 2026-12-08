@@ -284,4 +284,20 @@ class WorldEncounterTest {
         assertEquals("UNKNOWN", encounter.identity)
     }
 
+    @Test fun confirmedIdentityFlagCannotBeForgedByVerifiedConnectivityEvidence() {
+        val evidence = WorldEvidence(
+            channel = WorldChannel.USB,
+            grade = WorldEvidenceGrade.VERIFIED,
+            sourceId = "usb-read",
+            summary = "A response was received",
+            identityProof = false
+        )
+        val encounter = WorldEncounter(
+            identity = "Claimed device model",
+            evidence = listOf(evidence),
+            confirmedByEvidenceId = evidence.id
+        )
+        assertFalse(encounter.isIdentityConfirmed)
+    }
+
 }
