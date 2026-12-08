@@ -133,7 +133,7 @@ class InvestigatorTest {
         )
 
         assertTrue(report.answeredHandshake)
-        assertTrue(report.evidence.contains("It answered when asked"))
+        assertTrue(report.evidence.any { it.contains("It answered when asked") })
         assertFalse(
             report.risks.any { it.plainText.contains("has not proven it answers yet") }
         )
@@ -179,12 +179,14 @@ class InvestigatorTest {
     }
 
     @Test
-    fun namedDeviceWithHandshakeStaysHighConfidence() {
+    fun advertisedNameAndSuccessfulHandshakeDoNotConfirmIdentity() {
         val report = Investigator.investigate(
             input(rawName = "Heart Rate Monitor", answeredHandshake = true)
         )
 
-        assertEquals("Heart Rate Monitor", report.believedIdentity)
-        assertEquals(Confidence.HIGH, report.confidence)
+        assertEquals("UNKNOWN", report.believedIdentity)
+        assertEquals("Heart Rate Monitor", report.identityCandidate)
+        assertEquals(Confidence.LOW, report.confidence)
+        assertTrue(report.evidence.any { it.contains("not verified") })
     }
 }
