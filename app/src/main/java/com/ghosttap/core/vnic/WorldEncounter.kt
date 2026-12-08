@@ -210,3 +210,57 @@ class WorldEncounterMemory(private val memory: VnicMemoryStore) {
             }
     }
 }
+
+
+/**
+ * Feeds a real-world encounter into the existing VNIC cognition loop.
+ * This is an adapter into the current brain, not a second reasoning engine.
+ * Unknown remains the subject until current evidence earns a confirmed name.
+ */
+suspend fun VnicCore.processEncounter(
+    encounter: WorldEncounter,
+    capabilities: List<VnicCapabilityInfo> = emptyList(),
+    executor: VnicExecutor? = null,
+    bringUp: VnicBringUpPort? = null
+): VnicCycleResult {
+    val subject = if (encounter.isIdentityConfirmed) {
+        encounter.identity
+    } else {
+        "Unknown ${encounter.domain.name.lowercase()} encounter"
+    }
+    val evidenceText = encounter.evidence.joinToString("\\n") { item ->
+        "- ${item.channel} [${item.grade}] from ${item.sourceId}: ${item.summary}"
+    }.ifBlank { "- No observations have been attached yet." }
+    val candidateText = encounter.candidates.joinToString("\\n") { candidate ->
+        "- Candidate only: ${candidate.label} (confidence ${"%.2f".format(candidate.confidence)}): ${candidate.rationale}"
+    }
+    val text = buildString {
+        appendLine("Current world encounter ID: ${encounter.id}")
+        appendLine("Current identity: ${encounter.identity}")
+        appendLine("Domain: ${encounter.domain}")
+        appendLine("Current encounter evidence:")
+        appendLine(evidenceText)
+        if (candidateText.isNotBlank()) {
+            appendLine("Unconfirmed identity candidates:")
+            appendLine(candidateText)
+        }
+        if (encounter.notes.isNotEmpty()) {
+            appendLine("Investigation notes: ${encounter.notes.joinToString("; ")}")
+        }
+    }
+    val confidence = encounter.evidence
+        .filter { it.isPhysicalWorldEvidence }
+        .maxOfOrNull { it.confidence } ?: 0.0
+
+    return process(
+        observation = VnicObservation(
+            subject = subject,
+            text = text,
+            source = "world-encounter:${encounter.id}",
+            confidence = confidence
+        ),
+        capabilities = capabilities,
+        executor = executor,
+        bringUp = bringUp
+    )
+}
