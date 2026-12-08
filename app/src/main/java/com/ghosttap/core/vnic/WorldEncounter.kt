@@ -97,7 +97,8 @@ data class WorldEncounter(
             evidence.any {
                 it.id == confirmedByEvidenceId &&
                     it.grade == WorldEvidenceGrade.VERIFIED &&
-                    it.isPhysicalWorldEvidence
+                    it.isPhysicalWorldEvidence &&
+                    it.identityProof
             }
 
     /** Best-supported lead, not a confirmed identity. */
