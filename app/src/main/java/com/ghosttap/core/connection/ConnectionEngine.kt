@@ -164,7 +164,9 @@ class ConnectionEngine(
                     old.transport != next.transport ||
                     old.reconnectAttempts != next.reconnectAttempts ||
                     old.subscriptions != next.subscriptions ||
-                    old.capabilities != next.capabilities) {
+                    old.capabilities != next.capabilities ||
+                    (old.lastInboundAtMs ?: 0L) / 60_000L != (next.lastInboundAtMs ?: 0L) / 60_000L ||
+                    (old.lastOutboundAtMs ?: 0L) / 60_000L != (next.lastOutboundAtMs ?: 0L) / 60_000L) {
                     onChanged(next)
                 }
                 return next
