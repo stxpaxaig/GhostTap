@@ -60,6 +60,20 @@ class ConnectionEngineTest {
         assertTrue(engine.get("ble:three")!!.subscriptions.isEmpty())
     }
 
+    @Test fun engineRequiresAndReleasesTheActualNativeHandle() {
+        val engine = ConnectionEngine()
+        engine.begin("ble:handle", "BLE_GATT")
+        engine.connected("ble:handle")
+        assertFalse(engine.isLive("ble:handle"))
+        val nativeHandle = Any()
+        engine.attachHandle("ble:handle", nativeHandle)
+        assertTrue(engine.isLive("ble:handle"))
+        assertSame(nativeHandle, engine.handle("ble:handle"))
+        engine.disconnected("ble:handle", "remote dropped")
+        assertFalse(engine.isLive("ble:handle"))
+        assertFalse(engine.hasHandle("ble:handle"))
+    }
+
     @Test fun restoredMetadataIsNeverReportedAsLive() {
         val engine = ConnectionEngine()
         val restored = engine.restoreRequired("usb:one", "USB_SERIAL", 5L, "process restarted")
