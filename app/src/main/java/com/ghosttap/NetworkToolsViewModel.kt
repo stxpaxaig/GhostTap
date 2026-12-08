@@ -18,6 +18,11 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -733,6 +738,9 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
 
     /** TCP links retained for VNIC device control; keyed by host:port. */
     private val heldTcpSessions = ConcurrentHashMap<String, Socket>()
+    private val heldTcpReaders = ConcurrentHashMap<String, Job>()
+    private val heldTcpIncoming = ConcurrentHashMap<String, Channel<ByteArray>>()
+    private val heldTcpLocks = ConcurrentHashMap<String, Mutex>()
 
     /** Open and retain a real TCP socket. No application payload is sent to an unknown service. */
     suspend fun openHeldTcpSession(host: String, port: Int, timeoutMs: Int = 4000): String = withContext(Dispatchers.IO) {
@@ -755,6 +763,7 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
             connectionEngine.connected(sessionId, "TCP socket connected; keepalive enabled; no payload sent")
             connectionEngine.setCapabilities(sessionId, setOf("tcp.stream.read", "tcp.stream.write"))
             connectionEngine.attachHandle(sessionId, socket)
+            startHeldTcpReader(key, socket)
             "Held TCP session open to $key. No payload sent; protocol/control mapping still depends on the service."
         } catch (e: Exception) {
             runCatching { socket.close() }
@@ -775,27 +784,19 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
             connectionEngine.disconnected(sessionId, "TCP socket no longer usable")
             error("The held TCP session is no longer open.")
         }
-        synchronized(socket) {
+        val incoming = heldTcpIncoming[key] ?: error("The held TCP reader is not running.")
+        heldTcpLocks.getOrPut(key) { Mutex() }.withLock {
             try {
-                socket.soTimeout = timeoutMs
                 val bytes = tcpTextLanguage.encode(message)
                 socket.getOutputStream().write(bytes)
                 socket.getOutputStream().flush()
                 connectionEngine.outbound(sessionId)
-                val buffer = ByteArray(4096)
-                val count = try { socket.getInputStream().read(buffer) }
-                    catch (_: java.net.SocketTimeoutException) { -2 }
+                val reply = withTimeoutOrNull(timeoutMs.toLong()) {
+                    incoming.receiveCatching().getOrNull()
+                }
                 when {
-                    count > 0 -> {
-                        connectionEngine.inbound(sessionId)
-                        "Sent ${bytes.size} bytes; received ${count} bytes: ${String(buffer, 0, count, Charsets.UTF_8)}"
-                    }
-                    count == -1 -> {
-                        heldTcpSessions.remove(key)
-                        runCatching { socket.close() }
-                        connectionEngine.disconnected(sessionId, "Remote TCP peer closed the stream (EOF)")
-                        "Sent ${bytes.size} bytes, then the remote side closed the TCP session."
-                    }
+                    reply != null -> "Sent ${bytes.size} bytes; received ${reply.size} bytes: ${String(reply, Charsets.UTF_8)}"
+                    !heldTcpSessions.containsKey(key) -> "Sent ${bytes.size} bytes, but the remote side closed the TCP session."
                     else -> "Sent ${bytes.size} bytes over the held session; no reply arrived within ${timeoutMs}ms."
                 }
             } catch (e: Exception) {
@@ -803,6 +804,38 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
                 runCatching { socket.close() }
                 connectionEngine.disconnected(sessionId, "TCP communication failed: ${e.message ?: "I/O error"}")
                 throw e
+            }
+        }
+    }
+
+    /** Continuously receive unsolicited TCP data and detect remote EOF on the held session. */
+    private fun startHeldTcpReader(key: String, socket: Socket) {
+        heldTcpReaders[key]?.cancel()
+        val incoming = Channel<ByteArray>(capacity = 32, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        heldTcpIncoming.put(key, incoming)?.close()
+        val sessionId = "tcp:$key"
+        heldTcpReaders[key] = viewModelScope.launch(Dispatchers.IO) {
+            val buffer = ByteArray(4096)
+            try {
+                val input = socket.getInputStream()
+                while (kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]?.isActive == true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (count == 0) continue
+                    val packet = buffer.copyOf(count)
+                    connectionEngine.inbound(sessionId)
+                    incoming.trySend(packet)
+                    append("TCP $key RX ($count bytes): " + String(packet, Charsets.UTF_8).take(500))
+                }
+            } catch (e: Exception) {
+                if (!socket.isClosed) append("TCP $key receive error: ${e.message ?: "I/O error"}")
+            } finally {
+                if (heldTcpSessions.remove(key, socket)) {
+                    connectionEngine.disconnected(sessionId, "Remote TCP peer closed or receive stream failed")
+                    append("TCP $key session lost; reconnect required.")
+                }
+                incoming.close()
+                heldTcpReaders.remove(key)
             }
         }
     }
@@ -824,6 +857,9 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
         keys.forEach { key ->
             heldTcpSessions.remove(key)?.let { socket ->
                 runCatching { socket.close() }
+                heldTcpReaders.remove(key)?.cancel()
+                heldTcpIncoming.remove(key)?.close()
+                heldTcpLocks.remove(key)
                 connectionEngine.closed("tcp:$key", "TCP session closed by Ghost Tap")
             }
         }
@@ -1372,9 +1408,12 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
         super.onCleared()
         heldTcpSessions.forEach { (key, socket) ->
             runCatching { socket.close() }
+            heldTcpReaders.remove(key)?.cancel()
+            heldTcpIncoming.remove(key)?.close()
             connectionEngine.closed("tcp:$key", "Network tools owner shut down")
         }
         heldTcpSessions.clear()
+        heldTcpLocks.clear()
         runCatching { udpSocket?.close() }
         udpJob?.cancel()
         stopDiscoverServices()
