@@ -2435,6 +2435,18 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                         service.uuid.toString() + "/" + characteristic.uuid.toString() + ":" + decodeGattProperties(characteristic.properties).joinToString("+")
                     }
                 }.toSet())
+                // Restore only subscriptions the user previously enabled and the device confirmed.
+                val rememberedSubscriptions = connectionEngine.get(targetId)?.rememberedSubscriptions.orEmpty()
+                if (rememberedSubscriptions.isNotEmpty()) {
+                    viewModelScope.launch(Dispatchers.Main) {
+                        rememberedSubscriptions.forEach { channel ->
+                            val parts = channel.split("|", limit = 2)
+                            if (parts.size == 2 && gattMap[targetId] === gatt) {
+                                bleSetNotify(targetId, parts[0], parts[1], true)
+                            }
+                        }
+                    }
+                }
                 val discovered = gatt.services.map { service ->
                     DiscoveredService(
                         uuid = service.uuid.toString(),
