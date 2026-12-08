@@ -24,8 +24,6 @@ on:
 permissions:
   contents: read
 
-# A newer commit supersedes older builds on the same branch. Keep the
-# latest candidate moving instead of exhausting runners on stale revisions.
 concurrency:
   group: ghosttap-android-${{ github.ref }}
   cancel-in-progress: true
@@ -48,7 +46,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools platforms;android-34 build-tools;34.0.0 ndk;27.2.12479018 cmake;3.22.1 ndk;27.2.12479018 cmake;3.22.1
+          packages: platform-tools platforms;android-34 build-tools;34.0.0 ndk;27.2.12479018 cmake;3.22.1
 
       - name: Check out ESP32sim source
         uses: actions/checkout@v4
@@ -70,7 +68,7 @@ jobs:
           export CC_aarch64_linux_android="$TOOLCHAIN/aarch64-linux-android24-clang"
           export AR_aarch64_linux_android="$TOOLCHAIN/llvm-ar"
           export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$TOOLCHAIN/armv7a-linux-androideabi24-clang"
-          export CC_armv7_linux_androideabi="$TOOLCHAIN/armv7a-linux-androideabi24-clang"
+          export CC_armv7_linux_androideabi="$TOOLCHAIN/llvm-ar"
           export AR_armv7_linux_androideabi="$TOOLCHAIN/llvm-ar"
           cd esp32sim-src
           cargo build --release -p esp32sim-wasm --target aarch64-linux-android
@@ -94,19 +92,29 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace :app:assembleDebug
 
-      - name: Verify embedded C6 classes are packaged in DEX
+      - name: Verify embedded C6 classes and native linkage
         run: |
           set -euo pipefail
           APK=app/build/outputs/apk/debug/app-debug.apk
-          mkdir -p /tmp/ghosttap-dex
+          mkdir -p /tmp/ghosttap-dex /tmp/ghosttap-libs
           unzip -j "$APK" "classes*.dex" -d /tmp/ghosttap-dex >/dev/null
           DEXDUMP="$ANDROID_SDK_ROOT/build-tools/34.0.0/dexdump"
           "$DEXDUMP" -f /tmp/ghosttap-dex/classes*.dex > /tmp/ghosttap-dexdump.txt
           grep -Fq "Ldev/virtualesp32/C6SimulationService;" /tmp/ghosttap-dexdump.txt
           grep -Fq "Ldev/virtualesp32/C6SimulationRuntime;" /tmp/ghosttap-dexdump.txt
-          echo "C6 service and runtime are present in the APK DEX set"
+          for ABI in arm64-v8a armeabi-v7a; do
+            unzip -p "$APK" "lib/$ABI/libghosttap_c6_jni.so" > "/tmp/ghosttap-libs/$ABI-libghosttap_c6_jni.so"
+            unzip -p "$APK" "lib/$ABI/libesp32sim_wasm.so" > "/tmp/ghosttap-libs/$ABI-libesp32sim_wasm.so"
+            "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "/tmp/ghosttap-libs/$ABI-libghosttap_c6_jni.so" > "/tmp/ghosttap-libs/$ABI-dynamic.txt"
+            grep -Fq "Shared library: [libesp32sim_wasm.so]" "/tmp/ghosttap-libs/$ABI-dynamic.txt"
+            if grep -Eq "Shared library: \[[^]]*/libesp32sim_wasm\.so\]" "/tmp/ghosttap-libs/$ABI-dynamic.txt"; then
+              echo "Absolute ESP32sim dependency found for $ABI" >&2
+              exit 1
+            fi
+          done
+          echo "C6 Java classes and both ABI native dependency chains are packaged correctly"
 
-      - name: Upload Ghost Tap APK
+      - name: Upload Ghost Tap debug APK
         uses: actions/upload-artifact@v4
         with:
           name: ghosttap-debug
