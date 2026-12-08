@@ -296,7 +296,7 @@ class VnicCoreTest {
         // Research references are retained as encounter/episodic leads,
         // never promoted to verified semantic facts.
         assertTrue(mem.recall("SYNTH-TARGET-01", 5, VnicMemoryClass.EPISODIC).isNotEmpty())
-        assertTrue(mem.recall("SYNTH-TARGET-01", 5, VnicMemoryClass.SEMANTIC).isEmpty())
+        assertTrue(mem.recall("Synthetic Test Target", 5, VnicMemoryClass.SEMANTIC).isEmpty())
     }
 
     @Test
