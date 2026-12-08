@@ -119,9 +119,10 @@ data class WorldEncounter(
     }
 
     /**
-     * Identity can only be promoted by VERIFIED evidence from this encounter.
-     * A reference, visual resemblance, simulator result or candidate score
-     * can never confirm the physical target.
+     * Identity can only be promoted by VERIFIED, explicit identity-proof
+     * evidence from this encounter. A connection, ordinary read response,
+     * reference, visual resemblance, simulator result or candidate score
+     * alone can never confirm the physical target.
      */
     fun confirmIdentity(
         candidateId: String,
@@ -397,7 +398,11 @@ object WorldEncounterRegistry {
         val stableIdentity = target.identity.filterKeys { key ->
             !key.contains("serial", ignoreCase = true) &&
                 !key.contains("password", ignoreCase = true) &&
-                !key.contains("credential", ignoreCase = true)
+                !key.contains("credential", ignoreCase = true) &&
+                !key.contains("address", ignoreCase = true) &&
+                !key.contains("mac", ignoreCase = true) &&
+                !key.contains("bssid", ignoreCase = true) &&
+                !key.equals("uid", ignoreCase = true)
         }.toSortedMap()
         val fingerprint = buildString {
             append(target.type.name).append('|')
