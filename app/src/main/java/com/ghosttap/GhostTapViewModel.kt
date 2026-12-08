@@ -180,6 +180,8 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
     // Separate from BLE GATT — a device can only use one at a time.
     private val sppSockets = ConcurrentHashMap<String, BluetoothSocket>()
     private val sppReaders = ConcurrentHashMap<String, Job>()
+    private val sppAutoReconnectTargets = ConcurrentHashMap.newKeySet<String>()
+    private val sppReconnectAttempts = ConcurrentHashMap<String, Int>()
     private val sppStatus = ConcurrentHashMap<String, String>()
     /** SPP terminal log per target: timestamped TX/RX lines. */
     private val _sppLog = MutableStateFlow<Map<String, List<String>>>(emptyMap())
@@ -2872,6 +2874,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
      * Must be called with a targetId like "bt:AA:BB:CC:DD:EE:FF".
      */
     fun connectSpp(targetId: String) {
+        sppAutoReconnectTargets.add(targetId)
         // Prevent duplicate connections.
         if (isSppConnected(targetId)) {
             setSppStatus(targetId, "Already connected")
@@ -2911,6 +2914,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 connectionEngine.begin(targetId, "BLUETOOTH_RFCOMM", "RFCOMM socket connected")
                 connectionEngine.connected(targetId, "RFCOMM socket isConnected=true; reader active")
                 connectionEngine.attachHandle(targetId, socket)
+                sppReconnectAttempts.remove(targetId)
                 setSppStatus(targetId, "Connected")
                 updateConnectionState(targetId, true)
                 appendSppLog(targetId, "— Connected to ${target.name} ($address) —")
@@ -2919,10 +2923,13 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 pubOp("spp.connect", true, "Classic Bluetooth connected to ${target.name} ($address).")
                 startSppReader(targetId, socket)
             } catch (e: SecurityException) {
+                sppAutoReconnectTargets.remove(targetId)
+                sppReconnectAttempts.remove(targetId)
                 setSppStatus(targetId, "Permission denied: ${e.message}")
                 log("SPP", targetId, "Connect failed (permission): ${e.message}")
                 pubErr("Classic Bluetooth connect", "Permission denied: ${e.message ?: "unknown"}")
             } catch (e: java.io.IOException) {
+                if (sppReconnectAttempts.containsKey(targetId)) scheduleSppReconnect(targetId)
                 // Most common: device doesn't offer SPP, is out of range, or
                 // refused the connection. Say so plainly — never fake it.
                 setSppStatus(targetId, "Couldn't connect: ${e.message ?: "the device didn't answer"}")
@@ -2930,6 +2937,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 appendSppLog(targetId, "— Couldn't connect: ${e.message ?: "this device may not support classic Bluetooth"} —")
                 pubErr("Classic Bluetooth connect", "Couldn't connect: ${e.message ?: "this device may not support classic Bluetooth"}")
             } catch (e: Exception) {
+                if (sppReconnectAttempts.containsKey(targetId)) scheduleSppReconnect(targetId)
                 setSppStatus(targetId, "Couldn't connect: ${e.message}")
                 log("SPP", targetId, "Connect failed: ${e.message}")
                 pubErr("Classic Bluetooth connect", e.message ?: "unknown problem")
@@ -2971,6 +2979,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                     // Only mark disconnected if WE didn't already (e.g. user tapped disconnect).
                     if (sppSockets[targetId] === socket) {
                         disconnectSpp(targetId, reason = "REMOTE CLOSED")
+                        scheduleSppReconnect(targetId)
                     }
                 }
             }
@@ -3188,7 +3197,31 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private fun scheduleSppReconnect(targetId: String) {
+        if (targetId !in sppAutoReconnectTargets || targets[targetId] == null) return
+        val attempt = (sppReconnectAttempts[targetId] ?: 0) + 1
+        if (attempt > 3) {
+            sppAutoReconnectTargets.remove(targetId)
+            connectionEngine.disconnected(targetId, "Automatic RFCOMM recovery stopped after 3 attempts")
+            log("SPP", targetId, "Automatic reconnect stopped after 3 attempts")
+            return
+        }
+        sppReconnectAttempts[targetId] = attempt
+        connectionEngine.reconnecting(targetId, "RFCOMM link lost; recovery attempt $attempt/3")
+        viewModelScope.launch(Dispatchers.IO) {
+            delay(1000L * (1 shl (attempt - 1)))
+            if (targetId in sppAutoReconnectTargets && sppSockets[targetId] == null) {
+                log("SPP", targetId, "Reconnecting after link loss (attempt $attempt/3)")
+                connectSpp(targetId)
+            }
+        }
+    }
+
     fun disconnectSpp(targetId: String, reason: String = "USER") {
+        if (reason != "REMOTE CLOSED") {
+            sppAutoReconnectTargets.remove(targetId)
+            sppReconnectAttempts.remove(targetId)
+        }
         sppReaders[targetId]?.cancel()
         sppReaders.remove(targetId)
         val socket = sppSockets.remove(targetId)
