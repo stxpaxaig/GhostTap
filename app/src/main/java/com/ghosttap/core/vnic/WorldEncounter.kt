@@ -4,6 +4,8 @@ import com.ghosttap.core.CapabilityRegistry
 import com.ghosttap.data.ScanTarget
 import com.ghosttap.data.TargetType
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 /**
@@ -189,30 +191,39 @@ object WorldCapabilitySurface {
  */
 class WorldEncounterMemory(private val memory: VnicMemoryStore) {
     suspend fun retain(encounter: WorldEncounter) {
-        memory.remember(
-            VnicMemoryRecord(
-                type = VnicMemoryClass.EPISODIC,
-                content = "World encounter ${encounter.id}: ${encounter.identity}; domain=${encounter.domain}; evidence=${encounter.evidence.size}; candidates=${encounter.candidates.size}",
-                context = encounter.evidence.joinToString(" | ") {
-                    "${it.channel}/${it.grade}/${it.sourceId}: ${it.summary.take(240)}"
-                },
-                confidence = encounter.evidence.maxOfOrNull { it.confidence } ?: 0.0,
-                ts = encounter.startedAt
+        val candidateNames = encounter.candidates.joinToString(",") { it.label }
+        val episodeContent = "World encounter ${encounter.id}: ${encounter.identity}; domain=${encounter.domain}; evidence=${encounter.evidence.size}; candidates=$candidateNames"
+        val previousEpisodes = memory.recall(encounter.id, limit = 50, type = VnicMemoryClass.EPISODIC)
+        if (previousEpisodes.none { it.content == episodeContent }) {
+            memory.remember(
+                VnicMemoryRecord(
+                    type = VnicMemoryClass.EPISODIC,
+                    content = episodeContent,
+                    context = encounter.evidence.joinToString(" | ") {
+                        "${it.channel}/${it.grade}/${it.sourceId}: ${it.summary.take(240)}"
+                    },
+                    confidence = encounter.evidence.maxOfOrNull { it.confidence } ?: 0.0,
+                    ts = encounter.startedAt
+                )
             )
-        )
+        }
 
         encounter.evidence
             .filter { it.grade == WorldEvidenceGrade.VERIFIED && it.isPhysicalWorldEvidence }
             .forEach { evidence ->
-                memory.remember(
-                    VnicMemoryRecord(
-                        type = VnicMemoryClass.SEMANTIC,
-                        content = "Verified world evidence: ${encounter.identity} — ${evidence.summary}",
-                        context = "encounter=${encounter.id}; channel=${evidence.channel}; source=${evidence.sourceId}; fingerprint=${evidence.fingerprint.orEmpty()}",
-                        confidence = evidence.confidence,
-                        ts = evidence.observedAt
+                val semanticContent = "Verified world evidence [${evidence.id}] for ${encounter.identity}: ${evidence.summary}"
+                val previousFacts = memory.recall(evidence.id, limit = 20, type = VnicMemoryClass.SEMANTIC)
+                if (previousFacts.none { it.content == semanticContent }) {
+                    memory.remember(
+                        VnicMemoryRecord(
+                            type = VnicMemoryClass.SEMANTIC,
+                            content = semanticContent,
+                            context = "encounter=${encounter.id}; channel=${evidence.channel}; source=${evidence.sourceId}; fingerprint=${evidence.fingerprint.orEmpty()}",
+                            confidence = evidence.confidence,
+                            ts = evidence.observedAt
+                        )
                     )
-                )
+                }
             }
     }
 }
@@ -257,6 +268,32 @@ fun WorldEncounter.toVnicObservation(targetId: String, additionalContext: String
  */
 object WorldEncounterRegistry {
     private val encounters = ConcurrentHashMap<String, WorldEncounter>()
+    @Volatile private var persistenceScope: CoroutineScope? = null
+    @Volatile private var retainEncounter: (suspend (WorldEncounter) -> Unit)? = null
+
+    /**
+     * Attach the existing VNIC memory store. Encounters discovered before
+     * VNIC initialization are replayed into memory as soon as it attaches.
+     */
+    fun attachPersistence(
+        scope: CoroutineScope,
+        retain: suspend (WorldEncounter) -> Unit
+    ) {
+        val snapshot = synchronized(this) {
+            persistenceScope = scope
+            retainEncounter = retain
+            encounters.values.toList()
+        }
+        snapshot.forEach(::persist)
+    }
+
+    private fun persist(encounter: WorldEncounter) {
+        val scope = persistenceScope ?: return
+        val retain = retainEncounter ?: return
+        scope.launch {
+            runCatching { retain(encounter) }
+        }
+    }
 
     @Synchronized
     fun observe(
@@ -269,13 +306,16 @@ object WorldEncounterRegistry {
     ): WorldEncounter {
         require(targetId.isNotBlank())
         val current = encounters[targetId] ?: WorldEncounter(domain = domain)
-        val previous = current.evidence.firstOrNull {
-            it.channel == evidence.channel && it.fingerprint == evidence.fingerprint
+        val previous = evidence.fingerprint?.let { fingerprint ->
+            current.evidence.firstOrNull {
+                it.channel == evidence.channel && it.fingerprint == fingerprint
+            }
         }
         val activeEvidence = previous ?: evidence
         var updated = if (previous == null) current.addEvidence(evidence) else current
+        var changed = previous == null
 
-        if (previous == null && current.isIdentityConfirmed) {
+        if (previous == null && evidence.isPhysicalWorldEvidence && current.isIdentityConfirmed) {
             updated = updated.copy(
                 identity = "UNKNOWN",
                 manufacturer = null,
@@ -298,8 +338,10 @@ object WorldEncounterRegistry {
                     rationale = candidateRationale
                 )
             )
+            changed = true
         }
         encounters[targetId] = updated
+        if (changed) persist(updated)
         return updated
     }
 
