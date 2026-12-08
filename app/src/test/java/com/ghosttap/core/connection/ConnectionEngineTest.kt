@@ -6,7 +6,7 @@ import org.junit.Test
 class ConnectionEngineTest {
     @Test fun sessionIsNotLiveUntilTransportConfirmsIt() {
         var now = 100L
-        val engine = ConnectionEngine { now }
+        val engine = ConnectionEngine(now = { now })
         val opening = engine.begin("ble:one", "BLE_GATT")
         assertEquals(ConnectionState.CONNECTING, opening.state)
         assertFalse(opening.isLive)
@@ -18,7 +18,7 @@ class ConnectionEngineTest {
 
     @Test fun inboundAndOutboundTrafficBelongToTheSameSession() {
         var now = 10L
-        val engine = ConnectionEngine { now }
+        val engine = ConnectionEngine(now = { now })
         engine.begin("rfcomm:one", "BLUETOOTH_RFCOMM")
         engine.connected("rfcomm:one")
         now = 20L
@@ -32,7 +32,7 @@ class ConnectionEngineTest {
 
     @Test fun unexpectedLossCanBeTrackedAndRecoveredWithoutLosingHistory() {
         var now = 1L
-        val engine = ConnectionEngine { now }
+        val engine = ConnectionEngine(now = { now })
         engine.begin("ble:two", "BLE_GATT")
         engine.connected("ble:two")
         engine.setCapabilities("ble:two", setOf("read", "notify"))
