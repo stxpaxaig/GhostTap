@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 /**
  * Persists connection knowledge, never native handles or live-state claims.
- * On the next process start every saved relationship is RESTORE_REQUIRED.
+ * On process restart previously live relationships require re-establishment; closed history stays closed.
  */
 class ConnectionSessionStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("ghosttap_connection_sessions", Context.MODE_PRIVATE)
