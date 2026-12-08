@@ -63,7 +63,6 @@ import androidx.lifecycle.viewModelScope
 import com.ghosttap.core.RawProtocolCapture
 import com.ghosttap.core.connection.ConnectionEngine
 import com.ghosttap.core.connection.ConnectionSnapshot
-import com.ghosttap.core.connection.ConnectionSessionStore
 import com.ghosttap.core.hexToBytes
 import com.ghosttap.core.toHexString
 import com.ghosttap.core.IntelEvent
@@ -169,10 +168,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
     fun worldEncounter(targetId: String): WorldEncounter? =
         WorldEncounterRegistry.get(targetId)
 
-    private val connectionSessionStore = ConnectionSessionStore(appContext)
-    private val connectionEngine = ConnectionEngine(onChanged = { connectionSessionStore.save(it) }).also { manager ->
-        connectionSessionStore.load().forEach(manager::restore)
-    }
+    private val connectionEngine = ConnectionEngine.shared(appContext)
     private val bleAutoReconnectTargets = ConcurrentHashMap.newKeySet<String>()
     private val bleReconnectAttempts = ConcurrentHashMap<String, Int>()
     private val pendingNotifyChanges = ConcurrentHashMap<String, Boolean>()
