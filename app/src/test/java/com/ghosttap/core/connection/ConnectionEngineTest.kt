@@ -9,7 +9,6 @@ class ConnectionEngineTest {
         val engine = ConnectionEngine(now = { now })
         val opening = engine.begin("ble:one", "BLE_GATT")
         assertEquals(ConnectionState.CONNECTING, opening.state)
-        assertEquals(ConnectionState.CONNECTING, opening.state)
         now++
         val live = engine.connected("ble:one")!!
         assertEquals(ConnectionState.CONNECTED, live.state)
@@ -74,10 +73,23 @@ class ConnectionEngineTest {
         assertFalse(engine.hasHandle("ble:handle"))
     }
 
+    @Test fun processRestoreKeepsClosedHistoryClosedButNeverRestoresItsHandle() {
+        val engine = ConnectionEngine()
+        val closed = ConnectionSnapshot(
+            id = "tcp:host:80", transport = "TCP_SOCKET",
+            state = ConnectionState.CLOSED, startedAtMs = 1L, lastStateChangeAtMs = 2L,
+            capabilities = setOf("tcp.stream.read")
+        )
+        engine.attachHandle(closed.id, Any())
+        engine.restore(closed)
+        assertEquals(ConnectionState.CLOSED, engine.get(closed.id)!!.state)
+        assertFalse(engine.isLive(closed.id))
+        assertFalse(engine.hasHandle(closed.id))
+    }
+
     @Test fun restoredMetadataIsNeverReportedAsLive() {
         val engine = ConnectionEngine()
         val restored = engine.restoreRequired("usb:one", "USB_SERIAL", 5L, "process restarted")
-        assertEquals(ConnectionState.RESTORE_REQUIRED, restored.state)
         assertEquals(ConnectionState.RESTORE_REQUIRED, restored.state)
     }
 }
