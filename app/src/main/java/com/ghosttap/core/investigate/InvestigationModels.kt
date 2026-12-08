@@ -102,5 +102,7 @@ data class FindingsReport(
     val connectLabel: String,
     val stateChanging: Boolean,
     val answeredHandshake: Boolean,
-    val targetId: String? = null
+    val targetId: String? = null,
+    /** Origin of the evidence, retained for the unified world encounter model. */
+    val source: InvestigationSource = InvestigationSource.MANUAL
 )
