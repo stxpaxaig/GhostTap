@@ -493,7 +493,8 @@ class VnicEngine(
             val isRepository = finding.url.contains("github.com", ignoreCase = true) ||
                 finding.url.contains("gitlab.com", ignoreCase = true) ||
                 finding.source.contains("repository", ignoreCase = true)
-            val referenceId = finding.url.ifBlank { finding.title }.take(600)
+            val safeUrl = finding.url.substringBefore("?").substringBefore("#")
+            val referenceId = safeUrl.ifBlank { finding.title }.take(600)
             WorldEncounterRegistry.observe(
                 targetId = "reference:$referenceId",
                 domain = if (query.contains("protocol", ignoreCase = true) ||
@@ -505,10 +506,10 @@ class VnicEngine(
                     grade = WorldEvidenceGrade.REFERENCE,
                     sourceId = finding.source,
                     summary = "${finding.title} — ${finding.snippet}".take(800),
-                    fingerprint = finding.url.ifBlank { finding.title },
+                    fingerprint = safeUrl.ifBlank { finding.title },
                     confidence = finding.confidence.coerceIn(0.0, 1.0),
                     metadata = mapOf(
-                        "url" to finding.url,
+                        "url" to safeUrl,
                         "sourceMarkedVerified" to finding.verified.toString()
                     )
                 )
