@@ -251,4 +251,37 @@ class WorldEncounterTest {
         assertEquals(0, counts[VnicMemoryClass.SEMANTIC])
     }
 
+    @Test fun verifiedConnectivityAloneDoesNotConfirmDeviceIdentity() {
+        val observed = WorldEvidence(
+            channel = WorldChannel.BLE,
+            grade = WorldEvidenceGrade.OBSERVED,
+            sourceId = "ble-scan",
+            summary = "Advertisement observed"
+        )
+        val connectedAndVerified = WorldEvidence(
+            channel = WorldChannel.BLE,
+            grade = WorldEvidenceGrade.VERIFIED,
+            sourceId = "gatt-read",
+            summary = "A characteristic returned a response",
+            identityProof = false
+        )
+        val candidate = WorldIdentityCandidate(
+            label = "Possible smart device",
+            confidence = 0.8,
+            supportingEvidenceIds = setOf(observed.id, connectedAndVerified.id),
+            rationale = "Classifier lead plus a successful read"
+        )
+        val encounter = WorldEncounter()
+            .addEvidence(observed)
+            .addEvidence(connectedAndVerified)
+            .addCandidate(candidate)
+
+        assertNotNull(
+            runCatching {
+                encounter.confirmIdentity(candidate.id, connectedAndVerified.id)
+            }.exceptionOrNull()
+        )
+        assertEquals("UNKNOWN", encounter.identity)
+    }
+
 }
