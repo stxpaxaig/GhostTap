@@ -339,19 +339,32 @@ object WorldEncounterRegistry {
         }
 
         val label = candidateLabel?.takeIf { it.isNotBlank() }
-        if (label != null && updated.candidates.none {
-                it.label == label && activeEvidence.id in it.supportingEvidenceIds
-            }
-        ) {
-            updated = updated.addCandidate(
-                WorldIdentityCandidate(
-                    label = label,
-                    confidence = candidateConfidence.coerceIn(0.0, 1.0),
-                    supportingEvidenceIds = setOf(activeEvidence.id),
-                    rationale = candidateRationale
+        if (label != null) {
+            val existingCandidate = updated.candidates.firstOrNull { it.label == label }
+            if (existingCandidate == null) {
+                updated = updated.addCandidate(
+                    WorldIdentityCandidate(
+                        label = label,
+                        confidence = candidateConfidence.coerceIn(0.0, 1.0),
+                        supportingEvidenceIds = setOf(activeEvidence.id),
+                        rationale = candidateRationale
+                    )
                 )
-            )
-            changed = true
+                changed = true
+            } else if (activeEvidence.id !in existingCandidate.supportingEvidenceIds) {
+                updated = updated.copy(
+                    candidates = updated.candidates.map { candidate ->
+                        if (candidate.id == existingCandidate.id) {
+                            candidate.copy(
+                                confidence = maxOf(candidate.confidence, candidateConfidence.coerceIn(0.0, 1.0)),
+                                supportingEvidenceIds = candidate.supportingEvidenceIds + activeEvidence.id,
+                                rationale = listOf(candidate.rationale, candidateRationale).distinct().joinToString(" ")
+                            )
+                        } else candidate
+                    }
+                )
+                changed = true
+            }
         }
         encounters[targetId] = updated
         if (changed) persist(updated)
