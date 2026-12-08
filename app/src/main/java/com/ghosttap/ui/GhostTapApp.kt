@@ -747,6 +747,7 @@ fun GhostTapApp(
                         isEmulating = viewModel.isEmulating,
                         onScan = onBluetoothScanRequested,
                         onDiscoverBluetooth = onBluetoothScanRequested,
+                        onBluetoothScanRequested = onBluetoothScanRequested,
                         onStop = viewModel::stopScan,
                         onSaveBaseline = viewModel::saveBaseline,
                         onCompareBaseline = viewModel::compareWithBaseline,
@@ -1349,6 +1350,7 @@ private fun HomeScreen(
     // DISCOVER (Home / Bluetooth): starts a fresh scan and checks
     // EVERYTHING it finds, including devices already known.
     onDiscoverBluetooth: () -> Unit = {},
+    onBluetoothScanRequested: () -> Unit = onDiscoverBluetooth,
     onStop: () -> Unit,
     onSaveBaseline: () -> Unit,
     onCompareBaseline: () -> Unit,
