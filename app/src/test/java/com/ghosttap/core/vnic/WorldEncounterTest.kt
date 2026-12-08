@@ -232,4 +232,22 @@ class WorldEncounterTest {
         }
     }
 
+    @Test fun externalResearchReferencesAreNotPromotedToSemanticFacts() = runBlocking {
+        val memory = InMemoryVnicMemory()
+        val encounter = WorldEncounter(domain = WorldDomain.PROTOCOL).addEvidence(
+            WorldEvidence(
+                channel = WorldChannel.DOCUMENTATION,
+                grade = WorldEvidenceGrade.REFERENCE,
+                sourceId = "official-documentation",
+                summary = "Documentation describes a protocol frame",
+                fingerprint = "https://docs.example.invalid/protocol"
+            )
+        )
+        WorldEncounterMemory(memory).retain(encounter)
+
+        val counts = memory.counts()
+        assertEquals(1, counts[VnicMemoryClass.EPISODIC])
+        assertEquals(0, counts[VnicMemoryClass.SEMANTIC])
+    }
+
 }
