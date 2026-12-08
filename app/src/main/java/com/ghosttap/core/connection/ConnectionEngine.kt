@@ -1,0 +1,102 @@
+package com.ghosttap.core.connection
+
+import java.util.concurrent.ConcurrentHashMap
+
+/** Live connection inventory. A session is live only while its transport owns a usable native handle. */
+enum class ConnectionState {
+    CONNECTING, CONNECTED, DEGRADED, RECONNECTING, DISCONNECTED, CLOSED, RESTORE_REQUIRED
+}
+
+data class ConnectionSnapshot(
+    val id: String,
+    val transport: String,
+    val state: ConnectionState,
+    val startedAtMs: Long,
+    val lastStateChangeAtMs: Long,
+    val lastInboundAtMs: Long? = null,
+    val lastOutboundAtMs: Long? = null,
+    val lastHealthCheckAtMs: Long? = null,
+    val reconnectAttempts: Int = 0,
+    val subscriptions: Set<String> = emptySet(),
+    val capabilities: Set<String> = emptySet(),
+    val detail: String = ""
+) {
+    val isLive: Boolean get() = state == ConnectionState.CONNECTED || state == ConnectionState.DEGRADED
+}
+
+/**
+ * Shared lifecycle ledger for native transport owners (BLE GATT, RFCOMM,
+ * network sockets, USB sessions, and future providers). It never fabricates
+ * a handle or restores a historical session as live.
+ */
+class ConnectionEngine(private val now: () -> Long = System::currentTimeMillis) {
+    private val sessions = ConcurrentHashMap<String, ConnectionSnapshot>()
+
+    fun begin(id: String, transport: String, detail: String = "Opening transport session"): ConnectionSnapshot {
+        require(id.isNotBlank() && transport.isNotBlank())
+        val t = now()
+        return ConnectionSnapshot(id, transport, ConnectionState.CONNECTING, t, t, detail = detail)
+            .also { sessions[id] = it }
+    }
+
+    fun connected(id: String, detail: String = "Native transport reports connected"): ConnectionSnapshot? =
+        update(id) { it.copy(state = ConnectionState.CONNECTED, lastStateChangeAtMs = now(), detail = detail) }
+
+    fun inbound(id: String): ConnectionSnapshot? = update(id) {
+        it.copy(lastInboundAtMs = now(), state = ConnectionState.CONNECTED, lastStateChangeAtMs = now())
+    }
+
+    fun outbound(id: String): ConnectionSnapshot? = update(id) { it.copy(lastOutboundAtMs = now()) }
+
+    fun healthCheck(id: String, healthy: Boolean, detail: String): ConnectionSnapshot? = update(id) {
+        it.copy(
+            state = if (healthy) ConnectionState.CONNECTED else ConnectionState.DEGRADED,
+            lastHealthCheckAtMs = now(), lastStateChangeAtMs = now(), detail = detail
+        )
+    }
+
+    fun reconnecting(id: String, detail: String): ConnectionSnapshot? = update(id) {
+        it.copy(state = ConnectionState.RECONNECTING, reconnectAttempts = it.reconnectAttempts + 1,
+            lastStateChangeAtMs = now(), detail = detail)
+    }
+
+    fun disconnected(id: String, detail: String): ConnectionSnapshot? = update(id) {
+        it.copy(state = ConnectionState.DISCONNECTED, lastStateChangeAtMs = now(),
+            detail = detail, subscriptions = emptySet())
+    }
+
+    fun closed(id: String, detail: String = "Session closed by Ghost Tap"): ConnectionSnapshot? = update(id) {
+        it.copy(state = ConnectionState.CLOSED, lastStateChangeAtMs = now(),
+            detail = detail, subscriptions = emptySet())
+    }
+
+    fun setCapabilities(id: String, capabilities: Set<String>): ConnectionSnapshot? =
+        update(id) { it.copy(capabilities = capabilities.toSet()) }
+
+    fun subscriptionResult(id: String, channel: String, enabled: Boolean, confirmedByTransport: Boolean): ConnectionSnapshot? {
+        if (!confirmedByTransport) return update(id) {
+            it.copy(detail = "Subscription request pending transport confirmation: " + channel)
+        }
+        return update(id) {
+            val next = if (enabled) it.subscriptions + channel else it.subscriptions - channel
+            it.copy(subscriptions = next, detail = "Transport confirmed subscription state: " + channel)
+        }
+    }
+
+    fun get(id: String): ConnectionSnapshot? = sessions[id]
+    fun all(): List<ConnectionSnapshot> = sessions.values.sortedByDescending { it.lastStateChangeAtMs }
+
+    fun restoreRequired(id: String, transport: String, startedAtMs: Long, detail: String): ConnectionSnapshot {
+        val t = now()
+        return ConnectionSnapshot(id, transport, ConnectionState.RESTORE_REQUIRED, startedAtMs, t, detail = detail)
+            .also { sessions[id] = it }
+    }
+
+    private inline fun update(id: String, transform: (ConnectionSnapshot) -> ConnectionSnapshot): ConnectionSnapshot? {
+        while (true) {
+            val old = sessions[id] ?: return null
+            val next = transform(old)
+            if (sessions.replace(id, old, next)) return next
+        }
+    }
+}
