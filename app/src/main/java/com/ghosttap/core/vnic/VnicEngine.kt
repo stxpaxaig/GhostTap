@@ -486,7 +486,7 @@ class VnicEngine(
         return developed
     }
 
-    /** Live research only (no cycle). Findings are stored as semantic memories. */
+    /** Live research only (no cycle). Findings enter the shared world index as reference-grade evidence. */
     suspend fun research(query: String): VnicResearchReport {
         val report = researcher.research(query)
         for (finding in report.findings) {
