@@ -6,10 +6,9 @@ package com.ghosttap.core.investigate
  * Pure Kotlin: no network, no API keys, no Android framework imports.
  *
  * Hard rules, enforced here rather than left to callers:
- * - The believed identity comes ONLY from the evidence in the input.
- *   When the evidence is not enough to name the target, the identity
- *   is "UNKNOWN" and confidence is LOW. No name, model, or brand is
- *   ever invented.
+ * - Every fresh encounter begins with confirmed identity "UNKNOWN".
+ *   Advertised names and classifier output are stored only as unverified
+ *   candidates. A handshake proves communication, never identity.
  * - Signal text is passed through verbatim. It is never converted
  *   into a distance.
  * - A target is only said to have answered when [InvestigationInput.answeredHandshake]
