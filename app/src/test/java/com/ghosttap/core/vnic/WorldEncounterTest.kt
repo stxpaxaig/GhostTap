@@ -136,6 +136,9 @@ class WorldEncounterTest {
         val counts = memory.counts()
         assertEquals(1, counts[VnicMemoryClass.EPISODIC])
         assertEquals(1, counts[VnicMemoryClass.SEMANTIC])
+        val recalled = memory.recall("serial response", limit = 5, type = VnicMemoryClass.EPISODIC)
+        assertEquals(1, recalled.size)
+        assertTrue(recalled.single().content.contains("expected serial response"))
     }
 
     @Test fun sameFingerprintCanProgressFromObservedToConnectedToVerified() {
@@ -249,6 +252,9 @@ class WorldEncounterTest {
         val counts = memory.counts()
         assertEquals(1, counts[VnicMemoryClass.EPISODIC])
         assertEquals(0, counts[VnicMemoryClass.SEMANTIC])
+        val recalled = memory.recall("protocol frame", limit = 5, type = VnicMemoryClass.EPISODIC)
+        assertEquals(1, recalled.size)
+        assertTrue(recalled.single().content.contains("protocol frame"))
     }
 
     @Test fun verifiedConnectivityAloneDoesNotConfirmDeviceIdentity() {
@@ -347,7 +353,7 @@ class WorldEncounterTest {
                 identityProof = true
             )
             val candidateLabel = "Verified BLE target"
-            val first = WorldEncounterRegistry.observe(
+                WorldEncounterRegistry.observe(
                 "target:multi-radio",
                 WorldDomain.RADIO,
                 observed,
