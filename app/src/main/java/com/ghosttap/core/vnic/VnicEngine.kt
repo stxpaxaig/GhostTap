@@ -256,7 +256,60 @@ class VnicEngine(
         scope.launch { runCatching { refreshStatus() } }
         // Keep the VNIC transport inventory synchronized with the embedded
         // C6 service as it moves from startup to READY/RUNNING/COMPLETE.
-        scope.launch { client.c6Status.collect { runCatching { refreshStatus() } } }
+        scope.launch {
+            client.c6Status.collect { status ->
+                if (status != null) {
+                    // C6 is a virtual RF laboratory. Its counters and packet
+                    // observations are useful intelligence, but remain
+                    // SIMULATED evidence and can never prove physical RF.
+                    val fingerprint = listOf(
+                        status.state,
+                        status.packetEdScans,
+                        status.channel26Injections,
+                        status.broadcasterTx,
+                        status.broadcasterRx,
+                        status.scannerEdScans,
+                        status.rfInjections,
+                        status.channel26Tx,
+                        status.overlapTicks
+                    ).joinToString(":")
+                    runCatching {
+                        WorldEncounterRegistry.observe(
+                            targetId = "simulator:esp32-c6",
+                            domain = WorldDomain.EMBEDDED,
+                            evidence = WorldEvidence(
+                                channel = WorldChannel.SIMULATOR,
+                                grade = WorldEvidenceGrade.SIMULATED,
+                                sourceId = "embedded.esp32c6.simulator",
+                                summary = "ESP32-C6 simulation reports state=${status.state}; " +
+                                    "energy scans=${status.packetEdScans}; " +
+                                    "channel-26 injection events=${status.channel26Injections}; " +
+                                    "broadcast TX/RX=${status.broadcasterTx}/${status.broadcasterRx}; " +
+                                    "scanner energy scans=${status.scannerEdScans}; " +
+                                    "RF injections=${status.rfInjections}; " +
+                                    "channel-26 TX=${status.channel26Tx}; overlap ticks=${status.overlapTicks}.",
+                                fingerprint = "c6sim:$fingerprint",
+                                confidence = 1.0,
+                                metadata = mapOf(
+                                    "state" to status.state,
+                                    "simulatedSeconds" to status.simulatedSeconds.toString(),
+                                    "packetEdScans" to status.packetEdScans.toString(),
+                                    "packetPeakDbm" to status.packetPeakDbm.toString(),
+                                    "channel26Injections" to status.channel26Injections.toString(),
+                                    "broadcasterTx" to status.broadcasterTx.toString(),
+                                    "broadcasterRx" to status.broadcasterRx.toString(),
+                                    "scannerEdScans" to status.scannerEdScans.toString(),
+                                    "rfInjections" to status.rfInjections.toString(),
+                                    "channel26Tx" to status.channel26Tx.toString(),
+                                    "overlapTicks" to status.overlapTicks.toString()
+                                )
+                            )
+                        )
+                    }
+                }
+                runCatching { refreshStatus() }
+            }
+        }
     }
 
     /** Runtime inventory distinguishes registered tools from actual live connections. */
