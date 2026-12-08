@@ -171,6 +171,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
     private val connectionEngine = ConnectionEngine()
     private val bleAutoReconnectTargets = ConcurrentHashMap.newKeySet<String>()
     private val bleReconnectAttempts = ConcurrentHashMap<String, Int>()
+    private val pendingNotifyChanges = ConcurrentHashMap<String, Boolean>()
     private val gattMap = ConcurrentHashMap<String, BluetoothGatt>()
     /** In-flight BLE connect timeout watchdogs: targetId -> job. Cancelled on resolve. */
     private val connectTimeoutJobs = ConcurrentHashMap<String, Job>()
@@ -2544,6 +2545,18 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 )
             }
 
+            override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
+                val characteristic = descriptor.characteristic
+                val channel = characteristic.service.uuid.toString() + "|" + characteristic.uuid.toString()
+                val desired = pendingNotifyChanges.remove(targetId + "|" + channel)
+                if (status == BluetoothGatt.GATT_SUCCESS && desired != null) {
+                    connectionEngine.subscriptionResult(targetId, channel, desired, true)
+                } else if (status != BluetoothGatt.GATT_SUCCESS) {
+                    connectionEngine.healthCheck(targetId, false, "BLE subscription descriptor write failed (status=$status)")
+                    log("BLE", targetId, "Subscription confirmation failed for $channel (status=$status)")
+                }
+            }
+
             override fun onCharacteristicChanged(
                 gatt: BluetoothGatt,
                 characteristic: BluetoothGattCharacteristic,
@@ -4088,6 +4101,9 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                         BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
                     else BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
                 } else BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE
+                val channelKey = "$serviceUuid|$charUuid"
+                pendingNotifyChanges[targetId + "|" + channelKey] = enable
+                connectionEngine.subscriptionResult(targetId, channelKey, enable, false)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     gatt.writeDescriptor(descriptor, value)
                 } else {
