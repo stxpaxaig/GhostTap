@@ -269,6 +269,7 @@ class VnicEngine(
                         status.broadcasterTx,
                         status.broadcasterRx,
                         status.scannerEdScans,
+                        status.packetPeakDbm,
                         status.rfInjections,
                         status.channel26Tx,
                         status.overlapTicks
@@ -292,7 +293,6 @@ class VnicEngine(
                                 confidence = 1.0,
                                 metadata = mapOf(
                                     "state" to status.state,
-                                    "simulatedSeconds" to status.simulatedSeconds.toString(),
                                     "packetEdScans" to status.packetEdScans.toString(),
                                     "packetPeakDbm" to status.packetPeakDbm.toString(),
                                     "channel26Injections" to status.channel26Injections.toString(),
