@@ -508,7 +508,7 @@ class VnicCore(
                         }
                     }
                 }
-                confidence = maxOf(confidence, findings.maxOf { it.confidence * 0.5 })
+                confidence = maxOf(confidence, findings.maxOf { it.confidence })
                 action = "answer_from_context"
                 phases += "RESEARCH: ${findings.size} finding(s) from ${report.providersUsed.joinToString()} (${report.fetchedPages} page(s) fetched)"
             } else {
