@@ -73,6 +73,22 @@ class ConnectionEngineTest {
         assertFalse(engine.hasHandle("ble:handle"))
     }
 
+    @Test fun previouslyLiveConnectionMustReestablishAfterProcessRestart() {
+        val engine = ConnectionEngine()
+        val active = ConnectionSnapshot(
+            id = "ble:active", transport = "BLE_GATT",
+            state = ConnectionState.CONNECTED, startedAtMs = 1L, lastStateChangeAtMs = 2L,
+            capabilities = setOf("read", "notify")
+        )
+        engine.attachHandle(active.id, Any())
+        assertTrue(engine.isLive(active.id))
+        engine.restore(active)
+        assertEquals(ConnectionState.RESTORE_REQUIRED, engine.get(active.id)!!.state)
+        assertFalse(engine.isLive(active.id))
+        assertFalse(engine.hasHandle(active.id))
+        assertEquals(setOf("read", "notify"), engine.get(active.id)!!.capabilities)
+    }
+
     @Test fun processRestoreKeepsClosedHistoryClosedButNeverRestoresItsHandle() {
         val engine = ConnectionEngine()
         val closed = ConnectionSnapshot(
