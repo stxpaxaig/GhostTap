@@ -3150,7 +3150,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             val out = socket.outputStream
             // Write off the UI thread; SPP writes are usually fast but can block.
             viewModelScope.launch(Dispatchers.IO) {
-                runCatching { out.write(data); out.flush() }
+                runCatching { out.write(data); out.flush(); connectionEngine.outbound(targetId) }
                     .onFailure { e ->
                         withContext(Dispatchers.Main) {
                             appendSppLog(targetId, "— Send failed: ${e.message} —")
@@ -3295,6 +3295,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             "Couldn't send to ${characteristic.uuid}."
         }
         if (sent) {
+            connectionEngine.outbound(targetId)
             recordPacket(targetId, "TX", serviceUuid, charUuid, payload, updateBaseline = false, kind = "WRITE")
         }
         log("BLE", targetId, result)
