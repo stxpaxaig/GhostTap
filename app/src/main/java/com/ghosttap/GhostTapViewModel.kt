@@ -2750,14 +2750,15 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
     fun disconnectBle(targetId: String) {
         bleAutoReconnectTargets.remove(targetId)
         bleReconnectAttempts.remove(targetId)
-        connectionEngine.closed(targetId, "User requested BLE disconnect")
         rawSelection.remove(targetId)
         val gatt = gattMap[targetId]
         if (gatt == null) {
+            connectionEngine.closed(targetId, "BLE session already has no native handle")
             setGattStatus(targetId, "Not connected")
             updateConnectionState(targetId, false)
             return
         }
+        connectionEngine.healthCheck(targetId, false, "User requested disconnect; native GATT close is pending")
         setGattStatus(targetId, "Disconnecting…")
         runCatching { gatt.disconnect() }
         // The connection callback finalizes: status, map removal, gatt.close().
@@ -3185,7 +3186,6 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun disconnectSpp(targetId: String, reason: String = "USER") {
-        connectionEngine.closed(targetId, "RFCOMM closed: $reason")
         sppReaders[targetId]?.cancel()
         sppReaders.remove(targetId)
         val socket = sppSockets.remove(targetId)
@@ -3193,8 +3193,8 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             runCatching { socket?.inputStream?.close() }
             runCatching { socket?.outputStream?.close() }
             runCatching { socket?.close() }
+            connectionEngine.closed(targetId, "RFCOMM closed: $reason")
             withContext(Dispatchers.Main) {
-                connectionEngine.disconnected(targetId, "RFCOMM socket closed or remote peer disconnected")
                 setSppStatus(targetId, "Not connected")
                 updateConnectionState(targetId, false)
                 appendSppLog(targetId, "— Disconnected ($reason) —")
