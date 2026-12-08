@@ -42,6 +42,11 @@ import com.ghosttap.core.investigate.FindingsReport
 import com.ghosttap.core.investigate.InvestigationInput
 import com.ghosttap.core.investigate.InvestigationLedger
 import com.ghosttap.core.investigate.InvestigationSource
+import com.ghosttap.core.vnic.WorldChannel
+import com.ghosttap.core.vnic.WorldDomain
+import com.ghosttap.core.vnic.WorldEncounterRegistry
+import com.ghosttap.core.vnic.WorldEvidence
+import com.ghosttap.core.vnic.WorldEvidenceGrade
 import com.ghosttap.core.investigate.Investigator
 import com.ghosttap.core.investigate.LiveTargetStore
 import kotlinx.serialization.Serializable
@@ -352,6 +357,39 @@ class VisualIntelViewModel(application: Application) : AndroidViewModel(applicat
             )
             InvestigationLedger.upsert(report)
             LiveTargetStore.publish(report, InvestigationSource.VISUAL)
+            // Camera OCR/barcodes are fresh observations, not identity proof.
+            // Store only safe summaries here; raw QR/login payloads stay out
+            // of the shared world-memory record.
+            val visualTargetId = report.targetId ?: "visual:$contentKey"
+            WorldEncounterRegistry.observe(
+                targetId = visualTargetId,
+                domain = if (finding.markings.isNotEmpty()) WorldDomain.DEVICE else WorldDomain.UNKNOWN,
+                evidence = WorldEvidence(
+                    channel = WorldChannel.CAMERA,
+                    grade = WorldEvidenceGrade.OBSERVED,
+                    sourceId = "android.visual.${finding.source}",
+                    summary = buildString {
+                        append("Camera analysis observed ${finding.fullText.isNotBlank()} readable text block(s) and ${finding.barcodes.size} barcode(s). ")
+                        if (finding.markings.isNotEmpty()) {
+                            append("Possible part markings from OCR: ${finding.markings.take(8).joinToString(", ")}. ")
+                        }
+                        if (finding.barcodes.isNotEmpty()) {
+                            append("Barcode formats: ${finding.barcodes.map { it.formatName }.distinct().joinToString(", ")}.")
+                        }
+                    }.take(800),
+                    fingerprint = "visual:$contentKey",
+                    observedAt = finding.timestampMs,
+                    confidence = 0.6,
+                    metadata = mapOf(
+                        "source" to finding.source,
+                        "barcodeCount" to finding.barcodes.size.toString(),
+                        "markingCount" to finding.markings.size.toString()
+                    )
+                ),
+                candidateLabel = finding.markings.firstOrNull()?.let { "Possible part marking: $it" },
+                candidateConfidence = 0.45,
+                candidateRationale = "OCR candidate only; verify the marking against the physical object."
+            )
             visualReportsByContent[contentKey] = report
             latestVisualReport = report
         } catch (_: Exception) {
