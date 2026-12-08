@@ -127,6 +127,9 @@ data class WorldEncounter(
         require(verification.grade == WorldEvidenceGrade.VERIFIED && verification.isPhysicalWorldEvidence) {
             "Only verified physical-world evidence can confirm an encountered target."
         }
+        require(verificationEvidenceId in candidate.supportingEvidenceIds) {
+            "The candidate must explicitly cite the evidence used to verify it."
+        }
         require(candidate.supportingEvidenceIds.any { id -> evidence.any { it.id == id && it.isPhysicalWorldEvidence } }) {
             "Identity candidate lacks physical-world evidence."
         }
