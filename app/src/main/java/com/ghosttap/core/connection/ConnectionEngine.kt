@@ -136,7 +136,14 @@ class ConnectionEngine(
             val old = sessions[id] ?: return null
             val next = transform(old)
             if (sessions.replace(id, old, next)) {
-                onChanged(next)
+                // Persist durable capability/state changes, not every high-rate packet timestamp.
+                if (old.state != next.state ||
+                    old.transport != next.transport ||
+                    old.reconnectAttempts != next.reconnectAttempts ||
+                    old.subscriptions != next.subscriptions ||
+                    old.capabilities != next.capabilities) {
+                    onChanged(next)
+                }
                 return next
             }
         }
