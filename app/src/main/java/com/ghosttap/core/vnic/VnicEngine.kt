@@ -427,6 +427,34 @@ class VnicEngine(
                 VnicDevelopedProcedure(developed.def.id, savedSteps, developed.testPassed, developed.notes)
             }
         )
+        if (encounter != null) {
+            val outcomeGrade = when (result.executionState) {
+                VnicExecutionState.CONNECTED -> WorldEvidenceGrade.CONNECTED
+                VnicExecutionState.VERIFIED, VnicExecutionState.CONTROLLABLE -> WorldEvidenceGrade.VERIFIED
+                else -> null
+            }
+            if (outcomeGrade != null) {
+                val latestEvidence = encounter.evidence.lastOrNull()
+                WorldEncounterRegistry.observe(
+                    targetId = subject,
+                    domain = encounter.domain,
+                    evidence = WorldEvidence(
+                        channel = latestEvidence?.channel ?: WorldChannel.OTHER,
+                        grade = outcomeGrade,
+                        sourceId = "vnic.execution",
+                        summary = result.executionEvidence.ifBlank {
+                            "VNIC execution reached ${result.executionState.name.lowercase()}."
+                        }.take(800),
+                        fingerprint = latestEvidence?.fingerprint,
+                        confidence = result.confidence.coerceIn(0.0, 1.0),
+                        metadata = mapOf(
+                            "executionState" to result.executionState.name,
+                            "phases" to result.phases.joinToString(" → ").take(500)
+                        )
+                    )
+                )
+            }
+        }
         refreshStatus(result)
         saveDriveOutcomeFor(result)
         recordTransportSession(result)
