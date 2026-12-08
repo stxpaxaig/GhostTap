@@ -67,9 +67,12 @@ class MainActivity : ComponentActivity() {
             val bluetoothDenied = denied.any {
                 it == Manifest.permission.BLUETOOTH_SCAN || it == Manifest.permission.BLUETOOTH_CONNECT
             }
-            val scanGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-                (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
-                 ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)
+            val scanGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+            } else {
+                ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            }
             if (!bluetoothDenied && scanGranted) pending()
         }
     }
@@ -138,6 +141,9 @@ class MainActivity : ComponentActivity() {
                 visualIntelVm = visualIntelVm,
                 vesp32Client = vesp32Client,
                 onNeedPermissions = { requestRuntimePermissions() },
+                onBluetoothScanRequested = {
+                    requestBluetoothPermissionsThen { vm.discoverBluetooth() }
+                },
                 onSelectFirmware = { firmwarePickerLauncher.launch("application/octet-stream") },
                 onPickImage = { galleryPickerLauncher.launch("image/*") },
                 intelVm = intelVm,
