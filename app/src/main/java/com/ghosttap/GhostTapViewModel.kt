@@ -2340,7 +2340,10 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         }
         val gatt = device.connectGatt(appContext, false, object : BluetoothGattCallback() {
             override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-                val hadLiveSession = connectionEngine.isLive(targetId)
+                val priorSessionState = connectionEngine.get(targetId)?.state
+                val hadLiveSession = connectionEngine.isLive(targetId) ||
+                    priorSessionState == com.ghosttap.core.connection.ConnectionState.CONNECTED ||
+                    priorSessionState == com.ghosttap.core.connection.ConnectionState.DEGRADED
                 val connected = newState == BluetoothGatt.STATE_CONNECTED
                 if (connected && status == BluetoothGatt.GATT_SUCCESS) {
                     connectTimeoutJobs[targetId]?.cancel()
