@@ -11,7 +11,7 @@ import rikka.shizuku.Shizuku
 /**
  * Official Shizuku/Sui API adapter.
  *
- * The UserService is intentionally limited to a fixed read-only diagnostic
+ * The UserService is intentionally limited to a fixed read-only system-inspection
  * allowlist. Ghost Tap does not accept arbitrary shell text through this API.
  */
 class ShizukuClient(private val context: Context) {
@@ -20,7 +20,7 @@ class ShizukuClient(private val context: Context) {
         const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
         private const val SERVICE_TAG = "ghosttap.readonly.diagnostics"
         private const val SERVICE_VERSION = 1
-        private val ALLOWED_DIAGNOSTICS = setOf("identity", "device", "third_party_apps", "battery", "wifi_state", "processes", "storage", "memory", "network_interfaces", "app_permissions")
+        private val ALLOWED_DIAGNOSTICS = setOf("identity", "device", "third_party_apps", "battery", "wifi_state", "processes", "storage", "memory", "network_interfaces", "app_permissions", "bluetooth_state", "connectivity", "wifi_detail", "location", "sensors", "usb", "power", "thermal", "activity_services", "activity_processes", "packages_all", "package_features", "package_libraries", "jobs", "alarms", "notifications", "device_idle", "netstats", "mounts", "kernel", "properties", "selinux")
     }
 
     @Volatile private var remote: IShizukuShellService? = null
