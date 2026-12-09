@@ -47,6 +47,8 @@ class MainActivity : ComponentActivity() {
         }
     }
     private var nfcAdapter: NfcAdapter? = null
+    // Queue scan taps until Android has returned the runtime permission result.
+    private var pendingBluetoothAction: (() -> Unit)? = null
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -59,6 +61,20 @@ class MainActivity : ComponentActivity() {
             .filter { it != TermuxClient.PERMISSION_RUN_COMMAND && it != Manifest.permission.POST_NOTIFICATIONS }
             .toList()
         vm.onPermissionsResult(denied)
+        val pending = pendingBluetoothAction
+        if (pending != null) {
+            pendingBluetoothAction = null
+            val bluetoothDenied = denied.any {
+                it == Manifest.permission.BLUETOOTH_SCAN || it == Manifest.permission.BLUETOOTH_CONNECT
+            }
+            val scanGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+            } else {
+                ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            }
+            if (!bluetoothDenied && scanGranted) pending()
+        }
     }
 
     // Firmware file picker for USB UART / ESP32 flashing.
@@ -125,6 +141,9 @@ class MainActivity : ComponentActivity() {
                 visualIntelVm = visualIntelVm,
                 vesp32Client = vesp32Client,
                 onNeedPermissions = { requestRuntimePermissions() },
+                onBluetoothScanRequested = {
+                    requestBluetoothPermissionsThen { vm.discoverBluetooth() }
+                },
                 onSelectFirmware = { firmwarePickerLauncher.launch("application/octet-stream") },
                 onPickImage = { galleryPickerLauncher.launch("image/*") },
                 intelVm = intelVm,
@@ -163,6 +182,24 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         nfcAdapter?.disableReaderMode(this)
         super.onPause()
+    }
+
+    /** Execute a Bluetooth scan only after Android grants its runtime permissions. */
+    private fun requestBluetoothPermissionsThen(action: () -> Unit) {
+        val required = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            listOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+        val missing = required.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            action()
+            return
+        }
+        pendingBluetoothAction = action
+        permissionLauncher.launch(missing.toTypedArray())
     }
 
     private fun requestRuntimePermissions() {

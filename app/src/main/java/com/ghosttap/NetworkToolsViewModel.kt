@@ -18,15 +18,28 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import com.ghosttap.core.IntelEvent
+import com.ghosttap.core.connection.ConnectionEngine
 import com.ghosttap.core.IntelEventBus
 import com.ghosttap.core.OpResult
+import com.ghosttap.core.vnic.WorldChannel
+import com.ghosttap.core.vnic.WorldDomain
+import com.ghosttap.core.vnic.WorldEncounterRegistry
+import com.ghosttap.core.vnic.WorldEvidence
+import com.ghosttap.core.vnic.WorldEvidenceGrade
 import com.ghosttap.core.QrCode
 import com.ghosttap.core.QrCodeEncoder
 import com.ghosttap.core.describeRssi
@@ -57,6 +70,7 @@ import com.ghosttap.core.text.RawBytes
  * success.
  */
 class NetworkToolsViewModel(application: Application) : AndroidViewModel(application) {
+    private val connectionEngine = ConnectionEngine.shared(application.applicationContext)
 
     /**
      * How plain text becomes bytes before sending. RawBytes is today's
@@ -460,6 +474,27 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
             )
         }
         wifiNetworks = infos
+        infos.forEach { info ->
+            val id = "wifi:${info.bssid.ifBlank { info.ssid }}"
+            WorldEncounterRegistry.observe(
+                targetId = id,
+                domain = WorldDomain.NETWORK,
+                evidence = WorldEvidence(
+                    channel = WorldChannel.WIFI,
+                    grade = WorldEvidenceGrade.OBSERVED,
+                    sourceId = "android.wifi.scan",
+                    summary = "Android received a Wi-Fi broadcast for SSID '${info.ssid.ifBlank { "unnamed" }}' with ${info.security} security.",
+                    fingerprint = "wifi:${info.ssid}:${info.security}:${info.frequencyMhz}",
+                    confidence = 0.7,
+                    metadata = mapOf(
+                        "security" to info.security,
+                        "frequencyMhz" to info.frequencyMhz.toString(),
+                        "channel" to (info.channel?.toString() ?: "unknown"),
+                        "band" to info.band
+                    )
+                )
+            )
+        }
         wifiSecurityById = infos.associate { "wifi:${it.bssid.ifBlank { it.ssid }}" to it.security }
         infos.forEach { investigateWifiNetwork(it) }
         wifiDiscoverNote = "Found ${infos.size} Wi-Fi network(s) — tap one to join it. Nothing joins until you tap."
@@ -586,6 +621,23 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
                         }
                     }
                     liveHosts = found.sorted()
+                    // Every host that actually answered the reachability
+                    // probe becomes an observed world encounter, not an
+                    // assumed device identity.
+                    found.forEach { host ->
+                        WorldEncounterRegistry.observe(
+                            targetId = "host:$host",
+                            domain = WorldDomain.NETWORK,
+                            evidence = WorldEvidence(
+                                channel = WorldChannel.TCP_UDP,
+                                grade = WorldEvidenceGrade.OBSERVED,
+                                sourceId = "android.network.reachability",
+                                summary = "Host $host answered Android's network reachability probe.",
+                                fingerprint = "reachable:$host",
+                                confidence = 0.75
+                            )
+                        )
+                    }
                     // Autonomous investigation trigger: every host that
                     // actually answered the ping sweep is a new target.
                     // (Repeat scans of the same hosts report nothing new.)
@@ -688,12 +740,26 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
 
     /** TCP links retained for VNIC device control; keyed by host:port. */
     private val heldTcpSessions = ConcurrentHashMap<String, Socket>()
+    private val heldTcpReaders = ConcurrentHashMap<String, Job>()
+    private val heldTcpIncoming = ConcurrentHashMap<String, Channel<ByteArray>>()
+    private val heldTcpLocks = ConcurrentHashMap<String, Mutex>()
+    private data class HeldTcpConfig(val host: String, val port: Int, val timeoutMs: Int)
+    private val heldTcpReconnectConfigs = ConcurrentHashMap<String, HeldTcpConfig>()
+    private val heldTcpReconnectJobs = ConcurrentHashMap<String, Job>()
 
     /** Open and retain a real TCP socket. No application payload is sent to an unknown service. */
     suspend fun openHeldTcpSession(host: String, port: Int, timeoutMs: Int = 4000): String = withContext(Dispatchers.IO) {
         require(host.isNotBlank() && port in 1..65535) { "A valid host and port are required." }
         val key = "$host:$port"
-        heldTcpSessions.remove(key)?.let { runCatching { it.close() } }
+        val sessionId = "tcp:$key"
+        heldTcpSessions.remove(key)?.let { previous ->
+            runCatching { previous.close() }
+            heldTcpReaders.remove(key)?.cancel()
+            heldTcpIncoming.remove(key)?.close()
+            heldTcpLocks.remove(key)
+            connectionEngine.closed(sessionId, "Previous TCP session replaced")
+        }
+        connectionEngine.begin(sessionId, "TCP_SOCKET", "Opening persistent TCP socket to $key")
         val socket = Socket()
         try {
             socket.tcpNoDelay = true
@@ -702,9 +768,15 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
             socket.soTimeout = 0
             if (!socket.isConnected || socket.isClosed) error("The TCP socket did not remain open.")
             heldTcpSessions[key] = socket
+            connectionEngine.attachHandle(sessionId, socket)
+            connectionEngine.setCapabilities(sessionId, setOf("tcp.stream.read", "tcp.stream.write"))
+            connectionEngine.connected(sessionId, "TCP socket connected; keepalive enabled; no payload sent")
+            startHeldTcpReader(key, socket)
+            heldTcpReconnectConfigs[key] = HeldTcpConfig(host, port, timeoutMs)
             "Held TCP session open to $key. No payload sent; protocol/control mapping still depends on the service."
         } catch (e: Exception) {
             runCatching { socket.close() }
+            connectionEngine.disconnected(sessionId, "TCP connection failed: ${e.message ?: "unknown error"}")
             throw e
         }
     }
@@ -714,22 +786,100 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
         require(message.isNotEmpty()) { "Message is empty." }
         val key = "$host:$port"
         val socket = heldTcpSessions[key] ?: error("No held TCP session for $key.")
-        if (!socket.isConnected || socket.isClosed || socket.isOutputShutdown) {
+        val sessionId = "tcp:$key"
+        if (!socket.isConnected || socket.isClosed || socket.isOutputShutdown || socket.isInputShutdown) {
             heldTcpSessions.remove(key)
             runCatching { socket.close() }
+            connectionEngine.disconnected(sessionId, "TCP socket no longer usable")
             error("The held TCP session is no longer open.")
         }
-        synchronized(socket) {
-            socket.soTimeout = timeoutMs
-            val bytes = tcpTextLanguage.encode(message)
-            socket.getOutputStream().write(bytes)
-            socket.getOutputStream().flush()
-            val buffer = ByteArray(4096)
-            val count = try { socket.getInputStream().read(buffer) }
-                catch (_: java.net.SocketTimeoutException) { -1 }
-            if (count > 0) "Sent ${bytes.size} bytes; received ${count} bytes: ${String(buffer, 0, count, Charsets.UTF_8)}"
-            else "Sent ${bytes.size} bytes over the held session; no reply arrived within ${timeoutMs}ms."
+        val incoming = heldTcpIncoming[key] ?: error("The held TCP reader is not running.")
+        heldTcpLocks.getOrPut(key) { Mutex() }.withLock {
+            try {
+                val bytes = tcpTextLanguage.encode(message)
+                socket.getOutputStream().write(bytes)
+                socket.getOutputStream().flush()
+                connectionEngine.outbound(sessionId)
+                val reply = withTimeoutOrNull(timeoutMs.toLong()) {
+                    incoming.receiveCatching().getOrNull()
+                }
+                when {
+                    reply != null -> "Sent ${bytes.size} bytes; received ${reply.size} bytes: ${String(reply, Charsets.UTF_8)}"
+                    !heldTcpSessions.containsKey(key) -> "Sent ${bytes.size} bytes, but the remote side closed the TCP session."
+                    else -> "Sent ${bytes.size} bytes over the held session; no reply arrived within ${timeoutMs}ms."
+                }
+            } catch (e: Exception) {
+                heldTcpSessions.remove(key)
+                runCatching { socket.close() }
+                connectionEngine.disconnected(sessionId, "TCP communication failed: ${e.message ?: "I/O error"}")
+                throw e
+            }
         }
+    }
+
+    /** Continuously receive unsolicited TCP data and detect remote EOF on the held session. */
+    private fun startHeldTcpReader(key: String, socket: Socket) {
+        heldTcpReaders[key]?.cancel()
+        val incoming = Channel<ByteArray>(capacity = 32, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        heldTcpIncoming.put(key, incoming)?.close()
+        val sessionId = "tcp:$key"
+        val reader = viewModelScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+            val buffer = ByteArray(4096)
+            try {
+                val input = socket.getInputStream()
+                while (!socket.isClosed) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (count == 0) continue
+                    val packet = buffer.copyOf(count)
+                    connectionEngine.inbound(sessionId)
+                    incoming.trySend(packet)
+                    append("TCP $key RX ($count bytes): " + String(packet, Charsets.UTF_8).take(500))
+                }
+            } catch (e: Exception) {
+                if (!socket.isClosed) append("TCP $key receive error: ${e.message ?: "I/O error"}")
+            } finally {
+                if (heldTcpSessions.remove(key, socket)) {
+                    connectionEngine.disconnected(sessionId, "Remote TCP peer closed or receive stream failed")
+                    append("TCP $key session lost; attempting bounded recovery.")
+                    scheduleHeldTcpReconnect(key)
+                }
+                incoming.close()
+                kotlinx.coroutines.currentCoroutineContext()[Job]?.let { heldTcpReaders.remove(key, it) }
+            }
+        }
+        heldTcpReaders[key] = reader
+        reader.start()
+    }
+
+    /**
+     * Recover a previously user-opened TCP session after its real socket drops.
+     * Recovery is bounded (3 attempts), preserves the original host/port, and
+     * never sends an application payload during reconnect.
+     */
+    private fun scheduleHeldTcpReconnect(key: String) {
+        val config = heldTcpReconnectConfigs[key] ?: return
+        if (heldTcpReconnectJobs[key]?.isActive == true) return
+        val job = viewModelScope.launch(Dispatchers.IO) {
+            for (attempt in 1..3) {
+                if (heldTcpReconnectConfigs[key] != config || heldTcpSessions.containsKey(key)) return@launch
+                delay(1000L shl (attempt - 1))
+                if (heldTcpReconnectConfigs[key] != config || heldTcpSessions.containsKey(key)) return@launch
+                try {
+                    connectionEngine.reconnecting("tcp:$key", "TCP recovery attempt $attempt of 3")
+                    append("TCP $key recovery attempt $attempt/3…")
+                    openHeldTcpSession(config.host, config.port, config.timeoutMs)
+                    append("TCP $key session restored; no payload sent.")
+                    return@launch
+                } catch (e: Exception) {
+                    append("TCP $key recovery attempt $attempt failed: ${e.message ?: "connection error"}")
+                }
+            }
+            heldTcpReconnectConfigs.remove(key, config)
+            append("TCP $key recovery stopped after 3 attempts; manual reconnect required.")
+        }
+        heldTcpReconnectJobs[key] = job
+        job.invokeOnCompletion { heldTcpReconnectJobs.remove(key, job) }
     }
 
     /** True only while this process still owns an open TCP socket for the target. */
@@ -745,8 +895,19 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
         .filter { isHeldTcpSession(host, it) }
 
     fun closeHeldTcpSession(host: String, port: Int? = null) {
-        val keys = heldTcpSessions.keys.filter { it.substringBeforeLast(":") == host && (port == null || it == "$host:$port") }
-        keys.forEach { key -> heldTcpSessions.remove(key)?.let { runCatching { it.close() } } }
+        val keys = (heldTcpSessions.keys + heldTcpReconnectConfigs.keys).distinct()
+            .filter { it.substringBeforeLast(":") == host && (port == null || it == "$host:$port") }
+        keys.forEach { key ->
+            heldTcpReconnectConfigs.remove(key)
+            heldTcpReconnectJobs.remove(key)?.cancel()
+            heldTcpSessions.remove(key)?.let { socket ->
+                runCatching { socket.close() }
+                heldTcpReaders.remove(key)?.cancel()
+                heldTcpIncoming.remove(key)?.close()
+                heldTcpLocks.remove(key)
+                connectionEngine.closed("tcp:$key", "TCP session closed by Ghost Tap")
+            }
+        }
     }
 
     private fun append(line: String) {
@@ -908,6 +1069,23 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
                     type = (serviceInfo.serviceType ?: "").trimEnd('.')
                 )
                 nsdServices = (nsdServices + entry).sortedBy { it.host }
+                WorldEncounterRegistry.observe(
+                    targetId = "service:$key:${entry.host}:${entry.port}",
+                    domain = WorldDomain.SERVICE,
+                    evidence = WorldEvidence(
+                        channel = WorldChannel.MDNS_NSD,
+                        grade = WorldEvidenceGrade.OBSERVED,
+                        sourceId = "android.nsd.resolve",
+                        summary = "A local network service advertised '${entry.name}' as ${entry.type} at ${entry.host}:${entry.port}.",
+                        fingerprint = "nsd:${entry.type}:${entry.host}:${entry.port}",
+                        confidence = 0.8,
+                        metadata = mapOf(
+                            "serviceType" to entry.type,
+                            "host" to entry.host,
+                            "port" to entry.port.toString()
+                        )
+                    )
+                )
                 append("What's talking — ${entry.name} at ${entry.host}:${entry.port} (${entry.type})")
                 // Autonomous investigation trigger: a service that
                 // actually announced itself. Advertisement alone is NOT
@@ -1273,8 +1451,17 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
 
     override fun onCleared() {
         super.onCleared()
-        heldTcpSessions.values.forEach { runCatching { it.close() } }
+        heldTcpSessions.forEach { (key, socket) ->
+            runCatching { socket.close() }
+            heldTcpReaders.remove(key)?.cancel()
+            heldTcpIncoming.remove(key)?.close()
+            connectionEngine.closed("tcp:$key", "Network tools owner shut down")
+        }
         heldTcpSessions.clear()
+        heldTcpReconnectJobs.values.forEach { it.cancel() }
+        heldTcpReconnectJobs.clear()
+        heldTcpReconnectConfigs.clear()
+        heldTcpLocks.clear()
         runCatching { udpSocket?.close() }
         udpJob?.cancel()
         stopDiscoverServices()

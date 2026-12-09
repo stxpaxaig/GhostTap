@@ -257,7 +257,7 @@ class LiveTargetTest {
                 )
             )
         )
-        assertTrue(unknown.contains("not enough proof to name this one"))
+        assertTrue(unknown.contains("confirmed identity is still unknown"))
         assertFalse(unknown.contains("it calls itself"))
     }
 }

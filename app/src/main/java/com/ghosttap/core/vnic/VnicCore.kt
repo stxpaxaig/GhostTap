@@ -451,12 +451,28 @@ class VnicCore(
             if (report != null && report.findings.isNotEmpty()) {
                 findings = report.findings
                 for (f in findings) {
-                    memory.remember(
-                        VnicMemoryRecord(
-                            type = VnicMemoryClass.SEMANTIC,
-                            content = "${f.title} — ${f.snippet}",
-                            context = "source=${f.source} url=${f.url} confidence=${f.confidence} verified=${f.verified}",
-                            confidence = f.confidence
+                    val isRepository = f.url.contains("github.com", ignoreCase = true) ||
+                        f.url.contains("gitlab.com", ignoreCase = true) ||
+                        f.source.contains("repository", ignoreCase = true)
+                    val safeUrl = f.url.substringBefore("?").substringBefore("#")
+                    val referenceId = safeUrl.ifBlank { f.title }.take(600)
+                    WorldEncounterRegistry.observe(
+                        targetId = "reference:$referenceId",
+                        domain = if (observation.text.contains("protocol", ignoreCase = true) ||
+                            observation.text.contains("firmware", ignoreCase = true) ||
+                            observation.text.contains("device", ignoreCase = true)
+                        ) WorldDomain.PROTOCOL else WorldDomain.SOFTWARE,
+                        evidence = WorldEvidence(
+                            channel = if (isRepository) WorldChannel.REPOSITORY else WorldChannel.DOCUMENTATION,
+                            grade = WorldEvidenceGrade.REFERENCE,
+                            sourceId = f.source,
+                            summary = "${f.title} — ${f.snippet}".take(800),
+                            fingerprint = safeUrl.ifBlank { f.title },
+                            confidence = f.confidence.coerceIn(0.0, 1.0),
+                            metadata = mapOf(
+                                "url" to safeUrl,
+                                "sourceMarkedVerified" to f.verified.toString()
+                            )
                         )
                     )
                 }
@@ -472,19 +488,20 @@ class VnicCore(
                                 .split(Regex("\\W+")).filter { it.length >= 3 }.take(6)
                                 .joinToString(" ").take(80)
                             if (findingConcept.length >= 3 && findingConcept != subjectConcept) {
+                                val referenceConcept = "reference:$findingConcept"
                                 memory.addConcept(
                                     VnicConcept(
-                                        name = findingConcept,
-                                        definition = f.snippet.take(200),
-                                        confidence = f.confidence
+                                        name = referenceConcept,
+                                        definition = "REFERENCE ONLY — not verified against this target: ${f.snippet.take(180)}",
+                                        confidence = (f.confidence * 0.5).coerceIn(0.0, 1.0)
                                     )
                                 )
                                 memory.relate(
                                     VnicRelation(
                                         fromConcept = subjectConcept,
-                                        toConcept = findingConcept,
-                                        relation = "found-about",
-                                        strength = f.confidence
+                                        toConcept = referenceConcept,
+                                        relation = "reference-lead",
+                                        strength = (f.confidence * 0.5).coerceIn(0.0, 1.0)
                                     )
                                 )
                             }
@@ -600,9 +617,9 @@ class VnicCore(
             phases += "PLAN: no capability matches — missing-capability gap recorded"
             memory.remember(
                 VnicMemoryRecord(
-                    type = VnicMemoryClass.SEMANTIC,
-                    content = "Missing capability for: ${observation.text.take(200)}",
-                    context = "subject=${observation.subject}",
+                    type = VnicMemoryClass.EPISODIC,
+                    content = "Unresolved capability gap observed for: ${observation.text.take(200)}",
+                    context = "subject=${observation.subject}; evidence=not-found-in-current-registry",
                     confidence = 0.4
                 )
             )

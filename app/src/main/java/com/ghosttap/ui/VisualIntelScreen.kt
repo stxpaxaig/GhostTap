@@ -876,11 +876,19 @@ private fun VisualFindingsReport(
                 style = MaterialTheme.typography.bodySmall
             )
             Text(
-                "What it looks like: ${report.believedIdentity}",
+                "Confirmed identity: UNKNOWN",
                 color = Dim,
                 fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.bodySmall
             )
+            report.identityCandidate?.let { candidate ->
+                Text(
+                    "Unverified visual/name clue: $candidate",
+                    color = Dim,
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
             Text(
                 "How sure: ${report.confidence}",
                 color = Dim,

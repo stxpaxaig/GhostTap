@@ -293,7 +293,10 @@ class VnicCoreTest {
         assertEquals(1, result.findings.size)
         assertEquals(0.75, result.confidence, 1e-9)
         assertEquals(VnicExecutionState.RESEARCHED, result.executionState)
-        assertTrue(mem.recall("SYNTH-TARGET-01", 5, VnicMemoryClass.SEMANTIC).isNotEmpty())
+        // Research references are retained as encounter/episodic leads,
+        // never promoted to verified semantic facts.
+        assertTrue(mem.recall("SYNTH-TARGET-01", 5, VnicMemoryClass.EPISODIC).isNotEmpty())
+        assertTrue(mem.recall("Synthetic Test Target", 5, VnicMemoryClass.SEMANTIC).isEmpty())
     }
 
     @Test

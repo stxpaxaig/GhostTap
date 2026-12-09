@@ -87,9 +87,10 @@ data class InvestigationInput(
 )
 
 /**
- * The investigator's report on one target. [believedIdentity] is
- * "UNKNOWN" whenever the evidence was not enough to name the target —
- * the investigator never invents a device name, model, or brand.
+ * The investigator's report on one target. Every new target begins
+ * with [believedIdentity] = "UNKNOWN". [identityCandidate] stores an
+ * advertised name or classifier lead separately; it is never a confirmed
+ * manufacturer, model, or device identity.
  */
 data class FindingsReport(
     val targetLabel: String,
@@ -102,5 +103,9 @@ data class FindingsReport(
     val connectLabel: String,
     val stateChanging: Boolean,
     val answeredHandshake: Boolean,
-    val targetId: String? = null
+    val targetId: String? = null,
+    /** Origin of the evidence, retained for the unified world encounter model. */
+    val source: InvestigationSource = InvestigationSource.MANUAL,
+    /** Unverified name/clue from the target or classifier; never an identity claim. */
+    val identityCandidate: String? = null
 )

@@ -6,10 +6,9 @@ package com.ghosttap.core.investigate
  * Pure Kotlin: no network, no API keys, no Android framework imports.
  *
  * Hard rules, enforced here rather than left to callers:
- * - The believed identity comes ONLY from the evidence in the input.
- *   When the evidence is not enough to name the target, the identity
- *   is "UNKNOWN" and confidence is LOW. No name, model, or brand is
- *   ever invented.
+ * - Every fresh encounter begins with confirmed identity "UNKNOWN".
+ *   Advertised names and classifier output are stored only as unverified
+ *   candidates. A handshake proves communication, never identity.
  * - Signal text is passed through verbatim. It is never converted
  *   into a distance.
  * - A target is only said to have answered when [InvestigationInput.answeredHandshake]
@@ -24,37 +23,34 @@ object Investigator {
         val name = input.rawName?.trim().orEmpty()
         val hasName = name.isNotEmpty()
 
-        // ---- identity: from the device's own announced name, or UNKNOWN ----
-        // An address is NOT a name: an IP or hardware address only says
-        // WHERE the thing is, never WHAT it is. It stays the label (so
-        // the card still shows which device this is) but never becomes
-        // the believed identity — UNKNOWN is preferable to a bad guess.
-        val believedIdentity = if (hasName && !isAddressLike(name)) name else "UNKNOWN"
+        // ---- identity: every encounter starts UNKNOWN ----
+        // An advertised name is only a clue supplied by the target itself.
+        // Even a successful handshake proves communication, not make/model
+        // or identity. Keep the clue separate until a later identity-proof
+        // exchange explicitly verifies it.
+        val believedIdentity = "UNKNOWN"
+        val identityCandidate = name.takeIf {
+            hasName && !isAddressLike(it) &&
+                !it.equals("unknown device", ignoreCase = true) &&
+                !it.equals("unknown", ignoreCase = true)
+        }
 
-        // ---- corroborating evidence (services, protocol, readings) ----
         val serviceHint = input.rawDetails["service"]
             ?: input.rawDetails["services"]
         val protocolHint = input.rawDetails["protocol"]
         val tagTypeHint = input.rawDetails["tag_type"]
-        val hasCorroboration = !serviceHint.isNullOrBlank() ||
-            !protocolHint.isNullOrBlank() ||
-            !tagTypeHint.isNullOrBlank() ||
-            input.readableValues.isNotEmpty()
 
-        // No identity behind it means low confidence — never "Pretty
-        // sure" about a thing we could not name, however loudly it
-        // answered. A handshake proves it answers, not what it is.
-        val confidence = when {
-            believedIdentity == "UNKNOWN" -> Confidence.LOW
-            input.answeredHandshake -> Confidence.HIGH
-            hasCorroboration -> Confidence.MEDIUM
-            else -> Confidence.MEDIUM
-        }
+        // Confidence describes confirmed identity, not whether a radio
+        // happened to answer. Until identity-proof evidence exists it stays LOW.
+        val confidence = Confidence.LOW
 
         // ---- evidence lines, in plain words ----
         val evidence = mutableListOf<String>()
+        if (identityCandidate != null) {
+            evidence.add("It announced this name: $identityCandidate (not verified)")
+        }
         if (input.answeredHandshake) {
-            evidence.add("It answered when asked")
+            evidence.add("It answered when asked — this proves communication, not identity")
         } else {
             evidence.add("It did not answer yet")
         }
@@ -146,7 +142,9 @@ object Investigator {
             connectLabel = "Connect to this device",
             stateChanging = capabilities.any { !it.readOnly },
             answeredHandshake = input.answeredHandshake,
-            targetId = input.targetId
+            targetId = input.targetId,
+            source = input.source,
+            identityCandidate = identityCandidate
         )
     }
 

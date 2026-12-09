@@ -61,6 +61,8 @@ import androidx.core.app.ActivityCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghosttap.core.RawProtocolCapture
+import com.ghosttap.core.connection.ConnectionEngine
+import com.ghosttap.core.connection.ConnectionSnapshot
 import com.ghosttap.core.hexToBytes
 import com.ghosttap.core.toHexString
 import com.ghosttap.core.IntelEvent
@@ -78,12 +80,8 @@ import com.ghosttap.core.buildMagicWriteBlock0Prefix
 import com.ghosttap.core.isMagicAck
 import com.ghosttap.core.DeviceClassifier
 import com.ghosttap.core.DeviceSignals
-import com.ghosttap.core.vnic.WorldChannel
-import com.ghosttap.core.vnic.WorldDomain
 import com.ghosttap.core.vnic.WorldEncounter
-import com.ghosttap.core.vnic.WorldEvidence
-import com.ghosttap.core.vnic.WorldEvidenceGrade
-import com.ghosttap.core.vnic.WorldIdentityCandidate
+import com.ghosttap.core.vnic.WorldEncounterRegistry
 import com.ghosttap.core.Confidence
 import com.ghosttap.core.describeRssi
 import com.ghosttap.core.investigate.InvestigationInput
@@ -163,14 +161,17 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val targets = ConcurrentHashMap<String, ScanTarget>()
-    // Every newly observed target gets a fresh UNKNOWN-first world encounter.
-    // Classifier output is stored only as an unconfirmed candidate.
-    private val worldEncounters = ConcurrentHashMap<String, WorldEncounter>()
+    /** Shared world view; other discovery providers publish into the same registry. */
     val allWorldEncounters: List<WorldEncounter>
-        get() = worldEncounters.values.sortedByDescending { it.startedAt }
+        get() = WorldEncounterRegistry.all()
 
-    fun worldEncounter(targetId: String): WorldEncounter? = worldEncounters[targetId]
+    fun worldEncounter(targetId: String): WorldEncounter? =
+        WorldEncounterRegistry.get(targetId)
 
+    private val connectionEngine = ConnectionEngine.shared(appContext)
+    private val bleAutoReconnectTargets = ConcurrentHashMap.newKeySet<String>()
+    private val bleReconnectAttempts = ConcurrentHashMap<String, Int>()
+    private val pendingNotifyChanges = ConcurrentHashMap<String, Boolean>()
     private val gattMap = ConcurrentHashMap<String, BluetoothGatt>()
     /** In-flight BLE connect timeout watchdogs: targetId -> job. Cancelled on resolve. */
     private val connectTimeoutJobs = ConcurrentHashMap<String, Job>()
@@ -179,6 +180,8 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
     // Separate from BLE GATT — a device can only use one at a time.
     private val sppSockets = ConcurrentHashMap<String, BluetoothSocket>()
     private val sppReaders = ConcurrentHashMap<String, Job>()
+    private val sppAutoReconnectTargets = ConcurrentHashMap.newKeySet<String>()
+    private val sppReconnectAttempts = ConcurrentHashMap<String, Int>()
     private val sppStatus = ConcurrentHashMap<String, String>()
     /** SPP terminal log per target: timestamped TX/RX lines. */
     private val _sppLog = MutableStateFlow<Map<String, List<String>>>(emptyMap())
@@ -2315,6 +2318,8 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             return
         }
         setGattStatus(targetId, "CONNECTING…")
+        connectionEngine.begin(targetId, "BLE_GATT", "Opening Android BluetoothGatt session to $address")
+        bleAutoReconnectTargets.add(targetId)
         log("BLE", targetId, "Connecting to $address")
         // 15-second watchdog: a device that never answers must not hang the UI forever.
         connectTimeoutJobs[targetId]?.cancel()
@@ -2324,6 +2329,8 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             if (still != null && still.startsWith("CONNECTING")) {
                 runCatching { gattMap[targetId]?.close() }
                 gattMap.remove(targetId)
+                connectionEngine.disconnected(targetId, "BLE connect timed out before the remote device established a session")
+                if (bleReconnectAttempts.containsKey(targetId)) scheduleBleReconnect(targetId)
                 setGattStatus(
                     targetId,
                     "No answer — the device didn't pick up. That's normal: many devices " +
@@ -2335,11 +2342,17 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         }
         val gatt = device.connectGatt(appContext, false, object : BluetoothGattCallback() {
             override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+                val priorSessionState = connectionEngine.get(targetId)?.state
+                val hadLiveSession = connectionEngine.isLive(targetId) ||
+                    priorSessionState == com.ghosttap.core.connection.ConnectionState.CONNECTED ||
+                    priorSessionState == com.ghosttap.core.connection.ConnectionState.DEGRADED
                 val connected = newState == BluetoothGatt.STATE_CONNECTED
                 if (connected && status == BluetoothGatt.GATT_SUCCESS) {
                     connectTimeoutJobs[targetId]?.cancel()
                     connectTimeoutJobs.remove(targetId)
                     pairingNeeded.remove(targetId)
+                    bleReconnectAttempts.remove(targetId)
+                    connectionEngine.connected(targetId, "BLE GATT link established; service discovery pending")
                     setGattStatus(targetId, "CONNECTED — discovering services…")
                     // Event bus: a real BLE connection actually completed.
                     try {
@@ -2397,6 +2410,15 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                     gattMap.remove(targetId)
                 }
                 updateConnectionState(targetId, connected && status == BluetoothGatt.GATT_SUCCESS)
+                if (!connected && hadLiveSession) {
+                    connectionEngine.disconnected(targetId, "BLE link dropped (GATT status=$status)")
+                    scheduleBleReconnect(targetId)
+                } else if (!connected && bleReconnectAttempts.containsKey(targetId) && targetId in bleAutoReconnectTargets) {
+                    connectionEngine.disconnected(targetId, "BLE recovery attempt failed (GATT status=$status)")
+                    scheduleBleReconnect(targetId)
+                } else if (!connected && connectionEngine.get(targetId)?.state == com.ghosttap.core.connection.ConnectionState.CONNECTING) {
+                    connectionEngine.disconnected(targetId, "BLE connection attempt failed (GATT status=$status)")
+                }
                 log("BLE", targetId, "Connection state=$newState status=$status")
             }
 
@@ -2408,6 +2430,23 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                     return
                 }
                 bleServices[targetId] = gatt.services
+                connectionEngine.setCapabilities(targetId, gatt.services.flatMap { service ->
+                    service.characteristics.map { characteristic ->
+                        service.uuid.toString() + "/" + characteristic.uuid.toString() + ":" + decodeGattProperties(characteristic.properties).joinToString("+")
+                    }
+                }.toSet())
+                // Restore only subscriptions the user previously enabled and the device confirmed.
+                val rememberedSubscriptions = connectionEngine.get(targetId)?.rememberedSubscriptions.orEmpty()
+                if (rememberedSubscriptions.isNotEmpty()) {
+                    viewModelScope.launch(Dispatchers.Main) {
+                        rememberedSubscriptions.forEach { channel ->
+                            val parts = channel.split("|", limit = 2)
+                            if (parts.size == 2 && gattMap[targetId] === gatt) {
+                                bleSetNotify(targetId, parts[0], parts[1], true)
+                            }
+                        }
+                    }
+                }
                 val discovered = gatt.services.map { service ->
                     DiscoveredService(
                         uuid = service.uuid.toString(),
@@ -2516,6 +2555,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 val old = targets[targetId] ?: return
                 val updatedWatch = old.watchValues + (key to value.toHexString())
                 upsertTarget(old.copy(watchValues = updatedWatch, lastSeenMs = System.currentTimeMillis()))
+                connectionEngine.inbound(targetId)
                 recordPacket(
                     targetId, "RX",
                     characteristic.service.uuid.toString(), characteristic.uuid.toString(), value,
@@ -2529,6 +2569,27 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 )
             }
 
+            override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
+                val characteristic = descriptor.characteristic
+                val channel = characteristic.service.uuid.toString() + "|" + characteristic.uuid.toString()
+                val desired = pendingNotifyChanges.remove(targetId + "|" + channel)
+                if (status == BluetoothGatt.GATT_SUCCESS && desired != null &&
+                    connectionEngine.isLive(targetId) && gattMap[targetId] === gatt) {
+                    connectionEngine.subscriptionResult(targetId, channel, desired, true)
+                    notifyChannels = if (desired) {
+                        notifyChannels + (targetId to (notifyChannels[targetId].orEmpty() + channel))
+                    } else {
+                        val remaining = notifyChannels[targetId].orEmpty() - channel
+                        if (remaining.isEmpty()) notifyChannels - targetId
+                        else notifyChannels + (targetId to remaining)
+                    }
+                    uiTick++
+                } else if (status != BluetoothGatt.GATT_SUCCESS) {
+                    connectionEngine.healthCheck(targetId, false, "BLE subscription descriptor write failed (status=$status)")
+                    log("BLE", targetId, "Subscription confirmation failed for $channel (status=$status)")
+                }
+            }
+
             override fun onCharacteristicChanged(
                 gatt: BluetoothGatt,
                 characteristic: BluetoothGattCharacteristic,
@@ -2538,6 +2599,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 val old = targets[targetId] ?: return
                 val updatedWatch = old.watchValues + (key to value.toHexString())
                 upsertTarget(old.copy(watchValues = updatedWatch, lastSeenMs = System.currentTimeMillis()))
+                connectionEngine.inbound(targetId)
                 recordPacket(
                     targetId, "RX",
                     characteristic.service.uuid.toString(), characteristic.uuid.toString(), value,
@@ -2547,6 +2609,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             }
         })
         gattMap[targetId] = gatt
+        connectionEngine.attachHandle(targetId, gatt)
     }
 
     /** Decode a real GATT property bitmask into names. Unknown bits are ignored, never invented. */
@@ -2572,6 +2635,32 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         if (permissions and BluetoothGattCharacteristic.PERMISSION_WRITE_ENCRYPTED_MITM != 0) out += "WRITE_ENCRYPTED_MITM"
         return out
     }
+
+    private fun scheduleBleReconnect(targetId: String) {
+        if (targetId !in bleAutoReconnectTargets || targets[targetId] == null) return
+        val attempt = (bleReconnectAttempts[targetId] ?: 0) + 1
+        if (attempt > 3) {
+            bleAutoReconnectTargets.remove(targetId)
+            connectionEngine.disconnected(targetId, "Automatic BLE recovery stopped after 3 attempts; manual reconnect remains available")
+            log("BLE", targetId, "Automatic reconnect stopped after 3 attempts")
+            return
+        }
+        bleReconnectAttempts[targetId] = attempt
+        connectionEngine.reconnecting(targetId, "BLE link lost; recovery attempt $attempt/3")
+        viewModelScope.launch(Dispatchers.IO) {
+            delay(1000L * (1 shl (attempt - 1)))
+            if (targetId in bleAutoReconnectTargets && gattMap[targetId] == null) {
+                log("BLE", targetId, "Reconnecting after link loss (attempt $attempt/3)")
+                connectBle(targetId)
+            }
+        }
+    }
+
+    /** All transport sessions, including disconnected history. */
+    fun connectionSessions(): List<ConnectionSnapshot> = connectionEngine.all()
+
+    /** Only sessions whose state is connected AND whose native handle is still held. */
+    fun liveConnectionSessions(): List<ConnectionSnapshot> = connectionEngine.all().filter { connectionEngine.isLive(it.id) }
 
     private fun setGattStatus(targetId: String, status: String) {
         gattStatus[targetId] = status
@@ -2685,13 +2774,17 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         allTargets.filterNot { isTargetHidden(it.id) }
 
     fun disconnectBle(targetId: String) {
+        bleAutoReconnectTargets.remove(targetId)
+        bleReconnectAttempts.remove(targetId)
         rawSelection.remove(targetId)
         val gatt = gattMap[targetId]
         if (gatt == null) {
+            connectionEngine.closed(targetId, "BLE session already has no native handle")
             setGattStatus(targetId, "Not connected")
             updateConnectionState(targetId, false)
             return
         }
+        connectionEngine.healthCheck(targetId, false, "User requested disconnect; native GATT close is pending")
         setGattStatus(targetId, "Disconnecting…")
         runCatching { gatt.disconnect() }
         // The connection callback finalizes: status, map removal, gatt.close().
@@ -2703,6 +2796,8 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
      * watchdog, and says so plainly. Safe to call when nothing is connecting.
      */
     fun cancelBleConnect(targetId: String) {
+        bleAutoReconnectTargets.remove(targetId)
+        connectionEngine.closed(targetId, "User cancelled BLE connection")
         connectTimeoutJobs[targetId]?.cancel()
         connectTimeoutJobs.remove(targetId)
         runCatching { gattMap[targetId]?.close() }
@@ -2800,6 +2895,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
      * Must be called with a targetId like "bt:AA:BB:CC:DD:EE:FF".
      */
     fun connectSpp(targetId: String) {
+        sppAutoReconnectTargets.add(targetId)
         // Prevent duplicate connections.
         if (isSppConnected(targetId)) {
             setSppStatus(targetId, "Already connected")
@@ -2836,6 +2932,11 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 // Blocking connect — off the UI thread by design.
                 socket.connect()
                 sppSockets[targetId] = socket
+                connectionEngine.begin(targetId, "BLUETOOTH_RFCOMM", "RFCOMM socket connected")
+                connectionEngine.connected(targetId, "RFCOMM socket isConnected=true; reader active")
+                connectionEngine.setCapabilities(targetId, setOf("rfcomm.stream.read", "rfcomm.stream.write"))
+                connectionEngine.attachHandle(targetId, socket)
+                sppReconnectAttempts.remove(targetId)
                 setSppStatus(targetId, "Connected")
                 updateConnectionState(targetId, true)
                 appendSppLog(targetId, "— Connected to ${target.name} ($address) —")
@@ -2844,10 +2945,13 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 pubOp("spp.connect", true, "Classic Bluetooth connected to ${target.name} ($address).")
                 startSppReader(targetId, socket)
             } catch (e: SecurityException) {
+                sppAutoReconnectTargets.remove(targetId)
+                sppReconnectAttempts.remove(targetId)
                 setSppStatus(targetId, "Permission denied: ${e.message}")
                 log("SPP", targetId, "Connect failed (permission): ${e.message}")
                 pubErr("Classic Bluetooth connect", "Permission denied: ${e.message ?: "unknown"}")
             } catch (e: java.io.IOException) {
+                if (sppReconnectAttempts.containsKey(targetId)) scheduleSppReconnect(targetId)
                 // Most common: device doesn't offer SPP, is out of range, or
                 // refused the connection. Say so plainly — never fake it.
                 setSppStatus(targetId, "Couldn't connect: ${e.message ?: "the device didn't answer"}")
@@ -2855,6 +2959,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 appendSppLog(targetId, "— Couldn't connect: ${e.message ?: "this device may not support classic Bluetooth"} —")
                 pubErr("Classic Bluetooth connect", "Couldn't connect: ${e.message ?: "this device may not support classic Bluetooth"}")
             } catch (e: Exception) {
+                if (sppReconnectAttempts.containsKey(targetId)) scheduleSppReconnect(targetId)
                 setSppStatus(targetId, "Couldn't connect: ${e.message}")
                 log("SPP", targetId, "Connect failed: ${e.message}")
                 pubErr("Classic Bluetooth connect", e.message ?: "unknown problem")
@@ -2877,6 +2982,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                     }
                     if (n <= 0) break
                     val bytes = buf.copyOf(n)
+                    connectionEngine.inbound(targetId)
                     val hex = bytes.joinToString(" ") { "%02X".format(it) }
                     // Try ASCII, fall back to noting raw bytes.
                     val ascii = try { String(bytes, Charsets.UTF_8) } catch (_: Exception) { "" }
@@ -2895,6 +3001,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                     // Only mark disconnected if WE didn't already (e.g. user tapped disconnect).
                     if (sppSockets[targetId] === socket) {
                         disconnectSpp(targetId, reason = "REMOTE CLOSED")
+                        scheduleSppReconnect(targetId)
                     }
                 }
             }
@@ -3093,7 +3200,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             val out = socket.outputStream
             // Write off the UI thread; SPP writes are usually fast but can block.
             viewModelScope.launch(Dispatchers.IO) {
-                runCatching { out.write(data); out.flush() }
+                runCatching { out.write(data); out.flush(); connectionEngine.outbound(targetId) }
                     .onFailure { e ->
                         withContext(Dispatchers.Main) {
                             appendSppLog(targetId, "— Send failed: ${e.message} —")
@@ -3112,7 +3219,31 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private fun scheduleSppReconnect(targetId: String) {
+        if (targetId !in sppAutoReconnectTargets || targets[targetId] == null) return
+        val attempt = (sppReconnectAttempts[targetId] ?: 0) + 1
+        if (attempt > 3) {
+            sppAutoReconnectTargets.remove(targetId)
+            connectionEngine.disconnected(targetId, "Automatic RFCOMM recovery stopped after 3 attempts")
+            log("SPP", targetId, "Automatic reconnect stopped after 3 attempts")
+            return
+        }
+        sppReconnectAttempts[targetId] = attempt
+        connectionEngine.reconnecting(targetId, "RFCOMM link lost; recovery attempt $attempt/3")
+        viewModelScope.launch(Dispatchers.IO) {
+            delay(1000L * (1 shl (attempt - 1)))
+            if (targetId in sppAutoReconnectTargets && sppSockets[targetId] == null) {
+                log("SPP", targetId, "Reconnecting after link loss (attempt $attempt/3)")
+                connectSpp(targetId)
+            }
+        }
+    }
+
     fun disconnectSpp(targetId: String, reason: String = "USER") {
+        if (reason != "REMOTE CLOSED") {
+            sppAutoReconnectTargets.remove(targetId)
+            sppReconnectAttempts.remove(targetId)
+        }
         sppReaders[targetId]?.cancel()
         sppReaders.remove(targetId)
         val socket = sppSockets.remove(targetId)
@@ -3120,6 +3251,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             runCatching { socket?.inputStream?.close() }
             runCatching { socket?.outputStream?.close() }
             runCatching { socket?.close() }
+            connectionEngine.closed(targetId, "RFCOMM closed: $reason")
             withContext(Dispatchers.Main) {
                 setSppStatus(targetId, "Not connected")
                 updateConnectionState(targetId, false)
@@ -3133,7 +3265,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         val gatt = gattMap[targetId] ?: return
         val service = runCatching { gatt.getService(UUID.fromString(serviceUuid)) }.getOrNull() ?: return
         val characteristic = runCatching { service.getCharacteristic(UUID.fromString(charUuid)) }.getOrNull() ?: return
-        runCatching { gatt.readCharacteristic(characteristic) }
+        if (runCatching { gatt.readCharacteristic(characteristic) }.getOrDefault(false)) connectionEngine.outbound(targetId)
     }
 
     /**
@@ -3236,6 +3368,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             "Couldn't send to ${characteristic.uuid}."
         }
         if (sent) {
+            connectionEngine.outbound(targetId)
             recordPacket(targetId, "TX", serviceUuid, charUuid, payload, updateBaseline = false, kind = "WRITE")
         }
         log("BLE", targetId, result)
@@ -4033,38 +4166,45 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         val gatt = gattMap[targetId] ?: return
         val service = runCatching { gatt.getService(UUID.fromString(serviceUuid)) }.getOrNull() ?: return
         val characteristic = runCatching { service.getCharacteristic(UUID.fromString(charUuid)) }.getOrNull() ?: return
-        gatt.setCharacteristicNotification(characteristic, enable)
-        characteristic.descriptors.forEach { descriptor ->
-            if (descriptor.uuid == UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")) {
-                // Notify where supported, indication where only indicate is offered.
-                val value = if (enable) {
-                    if (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0)
-                        BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-                    else BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
-                } else BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    gatt.writeDescriptor(descriptor, value)
-                } else {
-                    @Suppress("DEPRECATION")
-                    descriptor.value = value
-                    @Suppress("DEPRECATION")
-                    gatt.writeDescriptor(descriptor)
-                }
-            }
+        val channelKey = "$serviceUuid|$charUuid"
+        val localEnabled = runCatching { gatt.setCharacteristicNotification(characteristic, enable) }.getOrDefault(false)
+        if (!localEnabled) {
+            connectionEngine.healthCheck(targetId, false, "Android rejected local BLE notification registration for $channelKey")
+            log("BLE", targetId, "NOTIFY request rejected locally for $channelKey")
+            return
         }
-        // Package 3 (A-15): record what was asked for, in the ViewModel, so
-        // every toggle on every panel reads the same state and a
-        // recomposition can never show a toggle the app didn't ask for.
-        val key = "$serviceUuid|$charUuid"
-        notifyChannels = if (enable) {
-            notifyChannels + (targetId to (notifyChannels[targetId].orEmpty() + key))
+        val cccd = characteristic.descriptors.firstOrNull {
+            it.uuid == UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+        }
+        if (cccd == null) {
+            connectionEngine.healthCheck(targetId, false, "Characteristic has no Client Characteristic Configuration Descriptor: $channelKey")
+            log("BLE", targetId, "NOTIFY unavailable: no CCCD descriptor for $channelKey")
+            return
+        }
+        // Notify where supported, indication where only indicate is offered.
+        val value = if (enable) {
+            if (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0)
+                BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+            else BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
+        } else BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE
+        pendingNotifyChanges[targetId + "|" + channelKey] = enable
+        connectionEngine.subscriptionResult(targetId, channelKey, enable, false)
+        val accepted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            gatt.writeDescriptor(cccd, value) == BluetoothStatusCodes.SUCCESS
         } else {
-            val remaining = notifyChannels[targetId].orEmpty() - key
-            if (remaining.isEmpty()) notifyChannels - targetId
-            else notifyChannels + (targetId to remaining)
+            @Suppress("DEPRECATION")
+            cccd.value = value
+            @Suppress("DEPRECATION")
+            gatt.writeDescriptor(cccd)
+        }
+        if (!accepted) {
+            pendingNotifyChanges.remove(targetId + "|" + channelKey)
+            connectionEngine.healthCheck(targetId, false, "Android rejected BLE descriptor write for $channelKey")
+            log("BLE", targetId, "NOTIFY descriptor write was not accepted for $channelKey")
+        } else {
+            log("BLE", targetId, "NOTIFY request submitted for $channelKey; awaiting device/stack confirmation")
         }
         uiTick++
-        log("BLE", targetId, "NOTIFY ${if (enable) "ENABLED" else "DISABLED"}")
     }
 
     fun networkRawRequest(targetId: String, method: String, path: String, body: String): String {
@@ -4331,97 +4471,11 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         uiTick++
     }
 
-    /**
-     * Converts every live ScanTarget source into evidence for the unified
-     * world model. A classifier label is a candidate only: identity remains
-     * UNKNOWN until a later, evidence-backed verification step confirms it.
-     */
+    /** Publish this real discovery result to the shared world encounter model. */
     private fun recordWorldEncounter(target: ScanTarget) {
-        val channel = when (target.type) {
-            TargetType.BLE -> WorldChannel.BLE
-            TargetType.BLUETOOTH_CLASSIC -> WorldChannel.BLUETOOTH_CLASSIC
-            TargetType.NFC -> WorldChannel.NFC
-            TargetType.USB -> WorldChannel.USB
-            TargetType.NETWORK -> WorldChannel.MDNS_NSD
-            TargetType.SENSOR -> WorldChannel.ANDROID_API
-        }
-        val domain = when (target.type) {
-            TargetType.BLE, TargetType.BLUETOOTH_CLASSIC, TargetType.NFC -> WorldDomain.RADIO
-            TargetType.USB -> WorldDomain.EMBEDDED
-            TargetType.NETWORK -> WorldDomain.NETWORK
-            TargetType.SENSOR -> WorldDomain.SENSOR
-        }
-        // Exclude volatile/private fields from the fingerprint. RSSI and
-        // timestamps are observations, not device identity.
-        val stableIdentity = target.identity
-            .filterKeys { key ->
-                !key.contains("serial", ignoreCase = true) &&
-                    !key.contains("password", ignoreCase = true) &&
-                    !key.contains("credential", ignoreCase = true)
-            }
-            .toSortedMap()
-        val fingerprint = buildString {
-            append(target.type.name)
-            append('|')
-            stableIdentity.forEach { (key, value) ->
-                append(key).append('=').append(value).append('|')
-            }
-            append("caps=").append(target.capabilities.map { it.id }.sorted().joinToString(","))
-        }.take(1200)
-
-        val current = worldEncounters[target.id] ?: WorldEncounter(domain = domain)
-        val existingEvidence = current.evidence.firstOrNull {
-            it.channel == channel && it.fingerprint == fingerprint
-        }
-        val evidence = existingEvidence ?: WorldEvidence(
-            channel = channel,
-            grade = WorldEvidenceGrade.OBSERVED,
-            sourceId = "android.discovery.${channel.name.lowercase()}",
-            summary = "Android observed a ${target.type.name.lowercase()} target named '${target.name}'. Advertised identity fields: ${stableIdentity.keys.joinToString().ifBlank { "none" }}.",
-            fingerprint = fingerprint,
-            observedAt = target.lastSeenMs,
-            confidence = 0.65
-        )
-        val withEvidence = if (existingEvidence == null) current.addEvidence(evidence) else current
-
-        val candidateLabel = target.likely?.takeIf {
-            it.isNotBlank() && !it.equals("unknown", ignoreCase = true)
-        }
-        val withCandidate = if (candidateLabel == null ||
-            withEvidence.candidates.any {
-                it.label == candidateLabel && evidence.id in it.supportingEvidenceIds
-            }
-        ) {
-            withEvidence
-        } else {
-            val candidateConfidence = when (target.confidence?.lowercase()) {
-                "high" -> 0.8
-                "medium" -> 0.6
-                "low" -> 0.35
-                else -> 0.25
-            }
-            withEvidence.addCandidate(
-                WorldIdentityCandidate(
-                    label = candidateLabel,
-                    confidence = candidateConfidence,
-                    supportingEvidenceIds = setOf(evidence.id),
-                    rationale = "Offline classifier suggestion; not a confirmed identity."
-                )
-            )
-        }
-        // Do not carry a confirmed identity across a changed fingerprint.
-        // A new observation remains UNKNOWN until it is independently checked.
-        worldEncounters[target.id] = if (
-            current.isIdentityConfirmed &&
-            current.evidence.lastOrNull()?.fingerprint == fingerprint
-        ) withCandidate.copy(
-            identity = current.identity,
-            manufacturer = current.manufacturer,
-            model = current.model,
-            protocol = current.protocol,
-            confirmedByEvidenceId = current.confirmedByEvidenceId
-        ) else withCandidate
+        WorldEncounterRegistry.observeScanTarget(target)
     }
+
 
     private fun hasPermission(permission: String): Boolean {
         return ActivityCompat.checkSelfPermission(appContext, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -4444,11 +4498,17 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         stopScan()
         runCatching { appContext.unregisterReceiver(usbPermissionReceiver) }
         if (bondReceiverRegistered) runCatching { appContext.unregisterReceiver(bondReceiver) }
-        gattMap.values.forEach { gatt ->
+        gattMap.forEach { (targetId, gatt) ->
             runCatching { gatt.disconnect() }
             runCatching { gatt.close() }
+            connectionEngine.closed(targetId, "Ghost Tap transport owner is shutting down")
         }
         gattMap.clear()
+        sppSockets.forEach { (targetId, socket) ->
+            runCatching { socket.close() }
+            connectionEngine.closed(targetId, "Ghost Tap transport owner is shutting down")
+        }
+        sppSockets.clear()
         super.onCleared()
     }
 }

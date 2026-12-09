@@ -14,6 +14,8 @@ import com.ghosttap.core.IntelSettings
 import com.ghosttap.core.TermuxPlanSelection
 import com.ghosttap.core.LoopState
 import com.ghosttap.core.esp32.VirtualEsp32Client
+import com.ghosttap.core.connection.ConnectionEngine
+import com.ghosttap.core.connection.ConnectionState
 import com.ghosttap.data.VnicDriveOutcome
 import com.ghosttap.data.VnicDrivePolicyState
 import com.ghosttap.data.VnicSessionStore
@@ -71,6 +73,7 @@ class VnicEngine(
     llmConfig: VnicLlmConfig = VnicLlmConfig()
 ) : VnicAiDiagnosticPort {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val connectionEngine = ConnectionEngine.shared(context.applicationContext)
     private val bridge = VnicCapabilityBridge(engine)
     private val execution = VnicExecution(engine)
     /**
@@ -211,6 +214,11 @@ class VnicEngine(
         private set
 
     init {
+        // All discovery engines publish into one world encounter index.
+        // Attach its persistence to the existing VNIC store; no parallel DB.
+        WorldEncounterRegistry.attachPersistence(scope) { encounter ->
+            WorldEncounterMemory(memory).retain(encounter)
+        }
         // Working-memory keys are restored, not rebuilt: the last subject
         // / action / state from the previous run come back (E-06).
         scope.launch {
@@ -251,7 +259,60 @@ class VnicEngine(
         scope.launch { runCatching { refreshStatus() } }
         // Keep the VNIC transport inventory synchronized with the embedded
         // C6 service as it moves from startup to READY/RUNNING/COMPLETE.
-        scope.launch { client.c6Status.collect { runCatching { refreshStatus() } } }
+        scope.launch {
+            client.c6Status.collect { status ->
+                if (status != null) {
+                    // C6 is a virtual RF laboratory. Its counters and packet
+                    // observations are useful intelligence, but remain
+                    // SIMULATED evidence and can never prove physical RF.
+                    val fingerprint = listOf(
+                        status.state,
+                        status.packetEdScans,
+                        status.channel26Injections,
+                        status.broadcasterTx,
+                        status.broadcasterRx,
+                        status.scannerEdScans,
+                        status.packetPeakDbm,
+                        status.rfInjections,
+                        status.channel26Tx,
+                        status.overlapTicks
+                    ).joinToString(":")
+                    runCatching {
+                        WorldEncounterRegistry.observe(
+                            targetId = "simulator:esp32-c6",
+                            domain = WorldDomain.EMBEDDED,
+                            evidence = WorldEvidence(
+                                channel = WorldChannel.SIMULATOR,
+                                grade = WorldEvidenceGrade.SIMULATED,
+                                sourceId = "embedded.esp32c6.simulator",
+                                summary = "ESP32-C6 simulation reports state=${status.state}; " +
+                                    "energy scans=${status.packetEdScans}; " +
+                                    "channel-26 injection events=${status.channel26Injections}; " +
+                                    "broadcast TX/RX=${status.broadcasterTx}/${status.broadcasterRx}; " +
+                                    "scanner energy scans=${status.scannerEdScans}; " +
+                                    "RF injections=${status.rfInjections}; " +
+                                    "channel-26 TX=${status.channel26Tx}; overlap ticks=${status.overlapTicks}.",
+                                fingerprint = "c6sim:$fingerprint",
+                                confidence = 1.0,
+                                metadata = mapOf(
+                                    "state" to status.state,
+                                    "packetEdScans" to status.packetEdScans.toString(),
+                                    "packetPeakDbm" to status.packetPeakDbm.toString(),
+                                    "channel26Injections" to status.channel26Injections.toString(),
+                                    "broadcasterTx" to status.broadcasterTx.toString(),
+                                    "broadcasterRx" to status.broadcasterRx.toString(),
+                                    "scannerEdScans" to status.scannerEdScans.toString(),
+                                    "rfInjections" to status.rfInjections.toString(),
+                                    "channel26Tx" to status.channel26Tx.toString(),
+                                    "overlapTicks" to status.overlapTicks.toString()
+                                )
+                            )
+                        )
+                    }
+                }
+                runCatching { refreshStatus() }
+            }
+        }
     }
 
     /** Runtime inventory distinguishes registered tools from actual live connections. */
@@ -290,6 +351,12 @@ class VnicEngine(
             "ESP32-C6" to caps.count { it.id.startsWith("esp32c6.") }
         )
         groups.forEach { (name, count) -> lines += "$name: $count registered operation(s); live connection is target-dependent" }
+        val allSessions = connectionEngine.all()
+        val liveSessions = allSessions.filter { connectionEngine.isLive(it.id) }
+        lines += "Maintained external sessions: ${liveSessions.size} live; ${allSessions.count { it.state == ConnectionState.RESTORE_REQUIRED }} require reconnection"
+        liveSessions.forEach { session ->
+            lines += "LIVE ${session.transport} ${session.id}: ${session.capabilities.size} confirmed capability descriptor(s); RX=${session.lastInboundAtMs ?: 0L}; TX=${session.lastOutboundAtMs ?: 0L}"
+        }
         lines += "Capability registry: ${caps.size} live operation(s) across all registered subsystems"
         return lines
     }
@@ -385,8 +452,18 @@ class VnicEngine(
         // Defect 1: a key saved after this engine was built takes effect
         // before this cycle reasons — no restart, no stale local fallback.
         runCatching { refreshReasonerFromSettings() }
+        val encounter = WorldEncounterRegistry.get(subject)
+        val liveConnectionContext = connectionEngine.all()
+            .filter { connectionEngine.isLive(it.id) }
+            .joinToString("; ") { session ->
+                "${session.transport} ${session.id}; capabilities=${session.capabilities.joinToString(",")}; lastRX=${session.lastInboundAtMs ?: "none"}; lastTX=${session.lastOutboundAtMs ?: "none"}"
+            }
+        val enrichedText = if (liveConnectionContext.isBlank()) text
+            else text + "\n\nGhost Tap maintained live connections: " + liveConnectionContext
+        val observation = encounter?.toVnicObservation(subject, enrichedText)
+            ?: VnicObservation(subject, enrichedText, source)
         val result = core.process(
-            VnicObservation(subject, text, source),
+            observation,
             capabilities = bridge.mapCapabilities(),
             executor = execution,
             bringUp = AndroidVnicBringUp(engine, vesp32Bridge),
@@ -419,6 +496,34 @@ class VnicEngine(
                 VnicDevelopedProcedure(developed.def.id, savedSteps, developed.testPassed, developed.notes)
             }
         )
+        if (encounter != null) {
+            val outcomeGrade = when (result.executionState) {
+                VnicExecutionState.CONNECTED -> WorldEvidenceGrade.CONNECTED
+                VnicExecutionState.VERIFIED, VnicExecutionState.CONTROLLABLE -> WorldEvidenceGrade.VERIFIED
+                else -> null
+            }
+            if (outcomeGrade != null) {
+                val latestEvidence = encounter.evidence.lastOrNull()
+                WorldEncounterRegistry.observe(
+                    targetId = subject,
+                    domain = encounter.domain,
+                    evidence = WorldEvidence(
+                        channel = latestEvidence?.channel ?: WorldChannel.OTHER,
+                        grade = outcomeGrade,
+                        sourceId = "vnic.execution",
+                        summary = result.executionEvidence.ifBlank {
+                            "VNIC execution reached ${result.executionState.name.lowercase()}."
+                        }.take(800),
+                        fingerprint = latestEvidence?.fingerprint,
+                        confidence = result.confidence.coerceIn(0.0, 1.0),
+                        metadata = mapOf(
+                            "executionState" to result.executionState.name,
+                            "phases" to result.phases.joinToString(" → ").take(500)
+                        )
+                    )
+                )
+            }
+        }
         refreshStatus(result)
         saveDriveOutcomeFor(result)
         recordTransportSession(result)
@@ -450,16 +555,32 @@ class VnicEngine(
         return developed
     }
 
-    /** Live research only (no cycle). Findings are stored as semantic memories. */
+    /** Live research only (no cycle). Findings enter the shared world index as reference-grade evidence. */
     suspend fun research(query: String): VnicResearchReport {
         val report = researcher.research(query)
-        for (f in report.findings) {
-            memory.remember(
-                VnicMemoryRecord(
-                    type = VnicMemoryClass.SEMANTIC,
-                    content = "${f.title} — ${f.snippet}",
-                    context = "source=${f.source} url=${f.url} confidence=${f.confidence} verified=${f.verified}",
-                    confidence = f.confidence
+        for (finding in report.findings) {
+            val isRepository = finding.url.contains("github.com", ignoreCase = true) ||
+                finding.url.contains("gitlab.com", ignoreCase = true) ||
+                finding.source.contains("repository", ignoreCase = true)
+            val safeUrl = finding.url.substringBefore("?").substringBefore("#")
+            val referenceId = safeUrl.ifBlank { finding.title }.take(600)
+            WorldEncounterRegistry.observe(
+                targetId = "reference:$referenceId",
+                domain = if (query.contains("protocol", ignoreCase = true) ||
+                    query.contains("firmware", ignoreCase = true) ||
+                    query.contains("device", ignoreCase = true)
+                ) WorldDomain.PROTOCOL else WorldDomain.SOFTWARE,
+                evidence = WorldEvidence(
+                    channel = if (isRepository) WorldChannel.REPOSITORY else WorldChannel.DOCUMENTATION,
+                    grade = WorldEvidenceGrade.REFERENCE,
+                    sourceId = finding.source,
+                    summary = "${finding.title} — ${finding.snippet}".take(800),
+                    fingerprint = safeUrl.ifBlank { finding.title },
+                    confidence = finding.confidence.coerceIn(0.0, 1.0),
+                    metadata = mapOf(
+                        "url" to safeUrl,
+                        "sourceMarkedVerified" to finding.verified.toString()
+                    )
                 )
             )
         }

@@ -226,8 +226,9 @@ fun aiPromptFor(report: FindingsReport): String = buildString {
     append("A device was found. Here is ONLY what was actually observed — do not invent anything beyond this:\n")
     append("Name shown: ${report.targetLabel}\n")
     append("Kind: ${report.targetKind}\n")
-    append("What it is believed to be: ${report.believedIdentity}\n")
-    append("How sure: ${report.confidence}\n")
+    append("Confirmed identity: ${report.believedIdentity} (every new target starts UNKNOWN)\n")
+    append("Unverified advertised/classifier clue: ${report.identityCandidate ?: "none"}\n")
+    append("Identity confidence: ${report.confidence}\n")
     append("Evidence:\n")
     report.evidence.forEach { append("- $it\n") }
     append("What Ghost Tap already knows it can do with it:\n")
@@ -241,10 +242,10 @@ fun aiPromptFor(report: FindingsReport): String = buildString {
     append("Risks:\n")
     report.risks.forEach { append("- ${it.plainText}\n") }
     append(
-        "In plain words a non-technical person understands, say: " +
-            "what you think this is, what Ghost Tap can connect to, read, write, " +
-            "and command on it, and what to be careful about. " +
-            "Say clearly when you are guessing. Keep it short."
+        "In plain words a non-technical person understands, explain what was observed, " +
+            "what the unverified clue might suggest, and what Ghost Tap can connect to, read, " +
+            "write, and command on it. Never promote an advertised name, successful connection, " +
+            "or generic response into confirmed identity. Say clearly what is unknown. Keep it short."
     )
 }
 
@@ -257,9 +258,10 @@ fun aiPromptFor(report: FindingsReport): String = buildString {
 fun localReasoningText(report: FindingsReport): String = buildString {
     append("What the app itself can tell you: ")
     if (report.believedIdentity == "UNKNOWN") {
-        append("not enough proof to name this one. ")
-    } else {
-        append("it calls itself \"${report.believedIdentity}\". ")
+        append("its confirmed identity is still unknown. ")
+    }
+    report.identityCandidate?.let { candidate ->
+        append("it announced the name \"$candidate\", but that is only an unverified clue. ")
     }
     if (report.evidence.isNotEmpty()) {
         append("Seen: ${report.evidence.joinToString("; ")}. ")

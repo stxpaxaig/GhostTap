@@ -146,6 +146,7 @@ fun GhostTapApp(
     visualIntelVm: com.ghosttap.VisualIntelViewModel,
     vesp32Client: com.ghosttap.core.esp32.VirtualEsp32Client,
     onNeedPermissions: () -> Unit,
+    onBluetoothScanRequested: () -> Unit,
     onSelectFirmware: () -> Unit,
     onPickImage: () -> Unit,
     intelVm: com.ghosttap.IntelViewModel,
@@ -745,12 +746,16 @@ fun GhostTapApp(
                         highlightLabel = AreaAState.highlightedLabel,
                         isEmulating = viewModel.isEmulating,
                         onScan = {
-                            onNeedPermissions()
-                            viewModel.startScan()
+                            nav.navigate("bluetooth") { launchSingleTop = true }
+                            onBluetoothScanRequested()
                         },
                         onDiscoverBluetooth = {
-                            onNeedPermissions()
-                            viewModel.discoverBluetooth()
+                            nav.navigate("bluetooth") { launchSingleTop = true }
+                            onBluetoothScanRequested()
+                        },
+                        onBluetoothScanRequested = {
+                            nav.navigate("bluetooth") { launchSingleTop = true }
+                            onBluetoothScanRequested()
                         },
                         onStop = viewModel::stopScan,
                         onSaveBaseline = viewModel::saveBaseline,
@@ -863,6 +868,24 @@ fun GhostTapApp(
                             }
                         }
                     }
+                }
+
+                composable("bluetooth") {
+                    BluetoothDiscoveryScreen(
+                        targets = targets.filter {
+                            it.type == TargetType.BLE || it.type == TargetType.BLUETOOTH_CLASSIC
+                        },
+                        status = status,
+                        btEnabled = btEnabled,
+                        isScanning = viewModel.isScanning(),
+                        onBack = { nav.popBackStack() },
+                        onScan = onBluetoothScanRequested,
+                        onStop = viewModel::stopScan,
+                        onOpenTarget = { id ->
+                            viewModel.selectTarget(id)
+                            nav.navigate("target/$id")
+                        }
+                    )
                 }
 
                 composable("logs") {
@@ -1354,6 +1377,7 @@ private fun HomeScreen(
     // DISCOVER (Home / Bluetooth): starts a fresh scan and checks
     // EVERYTHING it finds, including devices already known.
     onDiscoverBluetooth: () -> Unit = {},
+    onBluetoothScanRequested: () -> Unit = onDiscoverBluetooth,
     onStop: () -> Unit,
     onSaveBaseline: () -> Unit,
     onCompareBaseline: () -> Unit,
@@ -1528,7 +1552,7 @@ private fun HomeScreen(
                 GhostControlTile("Wi-Fi & network", "Find local services and reachable devices", "⌁", onOpenNetworkTools, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GhostControlTile("Bluetooth", "Scan, connect, map services and controls", "◉", onScan, Modifier.weight(1f))
+                GhostControlTile("Bluetooth", "Scan, connect, map services and controls", "◉", onBluetoothScanRequested, Modifier.weight(1f))
                 GhostControlTile("USB / hardware", "Connect boards, serial devices and adapters", "⌁", onOpenUsbUart, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -5339,6 +5363,68 @@ private fun BleGattPanel(
                             val next = !notifyEnabled
                             viewModel.bleSetNotify(target.id, svc.uuid, ch.uuid, next)
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BluetoothDiscoveryScreen(
+    targets: List<ScanTarget>,
+    status: String,
+    btEnabled: Boolean,
+    isScanning: Boolean,
+    onBack: () -> Unit,
+    onScan: () -> Unit,
+    onStop: () -> Unit,
+    onOpenTarget: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TerminalButton("Back", onBack)
+            TerminalButton(if (isScanning) "Scanning…" else "Scan nearby", onScan, enabled = !isScanning)
+            if (isScanning) TerminalButton("Stop", onStop)
+        }
+        Text("BLUETOOTH DISCOVERY", color = Accent, style = MaterialTheme.typography.titleLarge)
+        Text(
+            if (!btEnabled) "Bluetooth is disabled on this phone. Turn it on in Android settings, then scan again."
+            else if (isScanning) "Scanning for nearby Bluetooth devices…"
+            else "Ready to discover nearby Bluetooth devices.",
+            color = Dim, fontFamily = FontFamily.Monospace
+        )
+        if (status.startsWith("Permission denied")) {
+            Text(status, color = Color(0xFFFFB36B), fontFamily = FontFamily.Monospace)
+        }
+        Text("FOUND DEVICES (${targets.size})", color = Accent, style = MaterialTheme.typography.titleMedium)
+        if (targets.isEmpty()) {
+            Text(
+                "No Bluetooth devices found yet. Keep the device awake and discoverable, then run another scan.",
+                color = Dim, fontFamily = FontFamily.Monospace
+            )
+        } else {
+            targets.forEach { target ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenTarget(target.id) },
+                    color = Panel,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, Accent.copy(alpha = 0.3f))
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(target.name.ifBlank { "Unknown Bluetooth device" }, color = Color.White)
+                        Text(
+                            "${target.type} · ${if (target.connected) "CONNECTED" else "SEEN"} · RSSI ${target.rssi?.toString() ?: "unknown"}",
+                            color = Dim, fontFamily = FontFamily.Monospace
+                        )
+                        target.likely?.takeIf { it.isNotBlank() }?.let {
+                            Text("Possible identity: $it", color = Dim, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("Tap to inspect device and connection options", color = Accent, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
