@@ -5401,7 +5401,7 @@ private fun BluetoothDiscoveryScreen(
         if (status.startsWith("Permission denied")) {
             Text(status, color = Color(0xFFFFB36B), fontFamily = FontFamily.Monospace)
         }
-        Text("FOUND DEVICES (${dollar}{targets.size})", color = Accent, style = MaterialTheme.typography.titleMedium)
+        Text("FOUND DEVICES (${targets.size})", color = Accent, style = MaterialTheme.typography.titleMedium)
         if (targets.isEmpty()) {
             Text(
                 "No Bluetooth devices found yet. Keep the device awake and discoverable, then run another scan.",
@@ -5418,7 +5418,7 @@ private fun BluetoothDiscoveryScreen(
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(target.name.ifBlank { "Unknown Bluetooth device" }, color = Color.White)
                         Text(
-                            "${dollar}{target.type} · ${dollar}{if (target.connected) "CONNECTED" else "SEEN"} · RSSI ${dollar}{target.rssi?.toString() ?: "unknown"}",
+                            "${target.type} · ${if (target.connected) "CONNECTED" else "SEEN"} · RSSI ${target.rssi?.toString() ?: "unknown"}",
                             color = Dim, fontFamily = FontFamily.Monospace
                         )
                         target.likely?.takeIf { it.isNotBlank() }?.let {
