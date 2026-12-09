@@ -259,14 +259,6 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
         recentFirmware = recentStore.load()
     }
 
-    override fun onCleared() {
-        super.onCleared()
-        rxJob?.cancel()
-        usbManager.closeDevice()
-        usbManager.unregister()
-        runCatching { getApplication<Application>().unregisterReceiver(attachReceiver) }
-    }
-
     fun refreshDevices() {
         val devices = usbManager.findSupportedDevices()
         usbDevices = devices.map { usbManager.getDeviceInfo(it) }
@@ -1142,6 +1134,7 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
         activeConnectionId = null
         usbManager.closeDevice()
         usbManager.unregister()
+        runCatching { getApplication<Application>().unregisterReceiver(attachReceiver) }
         super.onCleared()
     }
 
