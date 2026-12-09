@@ -67,7 +67,7 @@ class ShizukuViewModel(application: Application) : AndroidViewModel(application)
         privilege = if (binderConnected) client.privilegeLabel() else "UNKNOWN"
         serviceConnected = client.isServiceConnected()
         status = when {
-            binderConnected && permissionGranted && serviceConnected -> "Connected. Read-only diagnostics are available."
+            binderConnected && permissionGranted && serviceConnected -> "Connected. Inspections and typed system actions are available."
             binderConnected && permissionGranted -> "Shizuku is running and permission is granted. Connecting the execution service…"
             binderConnected -> "Shizuku is running. Ghost Tap still needs your permission."
             managerInstalled -> "Shizuku is installed but its service is not running. Start it in Shizuku."
@@ -148,6 +148,31 @@ class ShizukuViewModel(application: Application) : AndroidViewModel(application)
             result = title + "\n" + if (outcome.ok) outcome.data else outcome.summary
             busy = false
         }
+    }
+
+    suspend fun runWriteOperation(operationId: String, packageName: String, permissionName: String = ""): com.ghosttap.core.OpResult {
+        if (!client.hasPermission()) {
+            refresh()
+            return com.ghosttap.core.OpResult(false, "Shizuku is not authorized for Ghost Tap.")
+        }
+        if (!client.isServiceConnected()) {
+            connect()
+            return com.ghosttap.core.OpResult(false, "Shizuku execution service is still connecting.")
+        }
+        val execution = withContext(Dispatchers.IO) {
+            runCatching { client.runWriteOperation(operationId, packageName.trim(), permissionName.trim()) }
+        }
+        return execution.fold(
+            onSuccess = { output ->
+                result = output
+                val ok = output.startsWith("SUCCESS (exit 0)")
+                status = if (ok) "Action command completed. Verify the resulting package or permission state." else "Action failed or was blocked by Android: ${output.take(300)}"
+                com.ghosttap.core.OpResult(ok, if (ok) "Action command completed; state verification is still required." else output.take(500), output)
+            },
+            onFailure = { error ->
+                com.ghosttap.core.OpResult(false, "Action failed: ${error.javaClass.simpleName}: ${error.message.orEmpty()}")
+            }
+        )
     }
 
     suspend fun healthCheck(): com.ghosttap.core.OpResult {
