@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Runs inside Shizuku's UserService process under the granted shell/root identity.
- * Only fixed, read-only system inspection commands are exposed; no shell-string input.
+ * Exposes fixed inspections plus narrowly typed package-management writes; no shell-string input.
  */
 class GhostTapShizukuUserService : IShizukuShellService.Stub() {
     private val stopped = AtomicBoolean(false)
@@ -82,6 +82,57 @@ class GhostTapShizukuUserService : IShizukuShellService.Stub() {
         }
     }
 
+
+    /**
+     * Executes a fixed package-management action. All arguments are validated and
+     * passed as individual argv entries; user input is never interpreted by a shell.
+     */
+    override fun runWriteOperation(operationId: String, packageName: String, permissionName: String): String {
+        if (stopped.get()) return "Service is stopped."
+        if (!PACKAGE_NAME.matches(packageName)) return "Invalid Android package name."
+        val argv = when (operationId) {
+            "package_force_stop" -> listOf("am", "force-stop", packageName)
+            "package_enable" -> listOf("pm", "enable", "--user", "current", packageName)
+            "package_disable" -> listOf("pm", "disable-user", "--user", "current", packageName)
+            "permission_grant", "permission_revoke" -> {
+                if (!PERMISSION_NAME.matches(permissionName)) return "Invalid Android permission name."
+                if (operationId == "permission_grant") listOf("pm", "grant", packageName, permissionName)
+                else listOf("pm", "revoke", packageName, permissionName)
+            }
+            else -> return "Write operation is not in Ghost Tap's typed allowlist."
+        }
+        return runArgv(argv, operationId)
+    }
+
+    private fun runArgv(argv: List<String>, operationId: String): String = try {
+        val process = ProcessBuilder(argv).redirectErrorStream(true).start()
+        val output = StringBuilder()
+        val reader = Thread {
+            runCatching {
+                process.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { line -> synchronized(output) {
+                        if (output.length < MAX_OUTPUT) output.append(line).append('\\n')
+                    } }
+                }
+            }
+        }.apply { isDaemon = true; start() }
+        val finished = process.waitFor(WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        if (!finished) {
+            process.destroy()
+            if (!process.waitFor(300, TimeUnit.MILLISECONDS)) process.destroyForcibly()
+        }
+        reader.join(500)
+        val body = synchronized(output) { output.toString().trim() }
+        when {
+            !finished -> "Timed out after $WRITE_TIMEOUT_SECONDS seconds.\\n$body"
+            process.exitValue() == 0 -> "SUCCESS (exit 0)\\n$body"
+            else -> "FAILED (exit ${process.exitValue()})\\n$body"
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "Shizuku write operation failed: $operationId", e)
+        "Could not execute operation: ${e.javaClass.simpleName}: ${e.message.orEmpty()}"
+    }
+
     override fun destroy() {
         stopped.set(true)
         System.exit(0)
@@ -91,5 +142,8 @@ class GhostTapShizukuUserService : IShizukuShellService.Stub() {
         private const val TAG = "GhostTapShizuku"
         private const val COMMAND_TIMEOUT_SECONDS = 8L
         private const val MAX_OUTPUT = 40_000
+        private const val WRITE_TIMEOUT_SECONDS = 12L
+        private val PACKAGE_NAME = Regex("[A-Za-z0-9_]+(\\\\.[A-Za-z0-9_]+)+")
+        private val PERMISSION_NAME = Regex("android\\\\.permission\\\\.[A-Z0-9_]+")
     }
 }
