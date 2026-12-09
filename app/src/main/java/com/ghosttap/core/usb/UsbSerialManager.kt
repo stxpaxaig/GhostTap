@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.util.Log
@@ -24,6 +25,9 @@ class UsbSerialManager(private val context: Context) {
 
     var driver: UsbSerialDriver? = null
         private set
+
+    /** Retain the Android USB host handle for the full serial session lifetime. */
+    private var activeUsbConnection: UsbDeviceConnection? = null
 
     var currentDevice: UsbDevice? = null
         private set
@@ -190,9 +194,10 @@ class UsbSerialManager(private val context: Context) {
             return false
         }
 
-        // Close old driver if any
-        driver?.close()
+        // Close any previous transport completely before replacing it.
+        closeDevice()
 
+        activeUsbConnection = connection
         driver = newDriver
         currentDevice = device
         permissionGranted = true
@@ -204,9 +209,15 @@ class UsbSerialManager(private val context: Context) {
         try {
             driver?.close()
         } catch (e: Exception) {
-            Log.e(TAG, "Close error", e)
+            Log.e(TAG, "Driver close error", e)
         } finally {
             driver = null
+            try {
+                activeUsbConnection?.close()
+            } catch (e: Exception) {
+                Log.e(TAG, "USB host connection close error", e)
+            }
+            activeUsbConnection = null
             // Keep currentDevice for reconnect
         }
     }
