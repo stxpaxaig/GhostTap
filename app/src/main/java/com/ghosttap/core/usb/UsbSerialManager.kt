@@ -169,6 +169,10 @@ class UsbSerialManager(private val context: Context) {
             return false
         }
 
+        // Release an existing interface before claiming the next one. Opening
+        // first and closing the old driver afterward could release the same
+        // interface underneath the newly opened driver.
+        closeDevice()
         val connection = usbManager.openDevice(device)
         if (connection == null) {
             Log.e(TAG, "Failed to open device connection")
@@ -193,9 +197,6 @@ class UsbSerialManager(private val context: Context) {
             connection.close()
             return false
         }
-
-        // Close any previous transport completely before replacing it.
-        closeDevice()
 
         activeUsbConnection = connection
         driver = newDriver
