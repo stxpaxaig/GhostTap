@@ -116,6 +116,7 @@ class ConnectionEngineTest {
         engine.begin(id, "USB_SERIAL", "Opening CH340")
         val driverHandle = Any()
         engine.attachHandle(id, driverHandle)
+        engine.setCapabilities(id, setOf("serial.rx", "serial.tx", "serial.configure", "serial.dtr", "serial.rts"))
         engine.connected(id, "CH340 opened at 115200 baud")
         assertTrue(engine.isLive(id))
         now = 110L
@@ -125,7 +126,7 @@ class ConnectionEngineTest {
         val active = engine.get(id)!!
         assertEquals(110L, active.lastOutboundAtMs)
         assertEquals(120L, active.lastInboundAtMs)
-        assertEquals(setOf("serial.rx", "serial.tx"), active.capabilities + emptySet<String>() - setOf("serial.configure", "serial.dtr", "serial.rts"))
+        assertEquals(setOf("serial.rx", "serial.tx", "serial.configure", "serial.dtr", "serial.rts"), active.capabilities)
         engine.disconnected(id, "USB device physically removed")
         assertFalse(engine.isLive(id))
         assertFalse(engine.hasHandle(id))
