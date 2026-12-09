@@ -28,6 +28,7 @@ import com.ghosttap.data.UsbCommandHistoryStore
 import java.io.File
 import java.security.MessageDigest
 import android.provider.OpenableColumns
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -1033,9 +1034,21 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
             val buffer = ByteArray(1024)
             while (isConnected) {
                 try {
-                    val driver = usbManager.driver ?: break
+                    val driver = usbManager.driver
+                    if (driver == null) {
+                        withContext(Dispatchers.Main) {
+                            activeConnectionId?.let { id ->
+                                connectionEngine.disconnected(id, "USB serial driver handle disappeared")
+                            }
+                            activeConnectionId = null
+                            isConnected = false
+                            usbStatus = "USB connection ended — reconnect the cable and connect again"
+                            pubUsbState(false, usbStatus)
+                        }
+                        break
+                    }
                     val len = driver.read(buffer, 100)
-                    if (len < 0 && !usbManager.isDeviceAttached(usbManager.currentDevice)) {
+                    if (!driver.isOpen || (len < 0 && !usbManager.isDeviceAttached(usbManager.currentDevice))) {
                         withContext(Dispatchers.Main) {
                             val id = activeConnectionId
                             if (id != null) connectionEngine.disconnected(id, "USB device was physically removed")
@@ -1092,6 +1105,8 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
                             }
                         }
                     }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (e: Exception) {
                     // Connection lost
                     withContext(Dispatchers.Main) {
