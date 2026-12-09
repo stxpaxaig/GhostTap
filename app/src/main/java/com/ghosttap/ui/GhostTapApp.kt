@@ -5432,6 +5432,7 @@ private fun BluetoothDiscoveryScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LogsScreen(
     entries: List<LogEntry>,
