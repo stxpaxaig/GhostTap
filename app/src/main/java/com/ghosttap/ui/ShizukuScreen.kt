@@ -54,15 +54,15 @@ fun ShizukuScreen(viewModel: ShizukuViewModel, onBack: () -> Unit) {
             TerminalButton("CONNECT EXECUTION SERVICE") { viewModel.connect() }
         }
 
-        PanelBox("READ-ONLY DEVICE DIAGNOSTICS") {
-            Text("These tests use fixed commands inside a Shizuku UserService. No arbitrary command text is accepted and these checks do not change device settings.",
+        PanelBox("DEVICE & EXECUTION IDENTITY") {
+            Text("These tools inspect Android system services through a fixed command catalog. No arbitrary shell text is accepted. Inspection does not change device settings.",
                 color = Dim, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             TerminalButton("CHECK EXECUTION IDENTITY") { viewModel.runDiagnostic("identity", "Execution identity") }
             TerminalButton("READ DEVICE INFORMATION") { viewModel.runDiagnostic("device", "Device information") }
             TerminalButton("LIST USER-INSTALLED APPS") { viewModel.runDiagnostic("third_party_apps", "User-installed apps") }
             TerminalButton("READ BATTERY STATE") { viewModel.runDiagnostic("battery", "Battery state") }
             TerminalButton("READ WI-FI STATE") { viewModel.runDiagnostic("wifi_state", "Wi-Fi state") }
-            if (viewModel.busy) Text("Running diagnostic…", color = Accent, fontFamily = FontFamily.Monospace)
+            if (viewModel.busy) Text("Running inspection…", color = Accent, fontFamily = FontFamily.Monospace)
             if (viewModel.result.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
                 Text(viewModel.result, color = Dim, fontFamily = FontFamily.Monospace,
@@ -70,6 +70,36 @@ fun ShizukuScreen(viewModel: ShizukuViewModel, onBack: () -> Unit) {
             }
         }
 
+        PanelBox("RADIO, NETWORK & LOCATION") {
+            TerminalButton("BLUETOOTH SERVICE") { viewModel.runDiagnostic("bluetooth_state", "Bluetooth service") }
+            TerminalButton("WI-FI SERVICE DETAIL") { viewModel.runDiagnostic("wifi_detail", "Wi-Fi service") }
+            TerminalButton("CONNECTIVITY & ROUTING") { viewModel.runDiagnostic("connectivity", "Connectivity") }
+            TerminalButton("LOCATION SERVICES") { viewModel.runDiagnostic("location", "Location services") }
+            TerminalButton("NETWORK STATISTICS") { viewModel.runDiagnostic("netstats", "Network statistics") }
+        }
+        PanelBox("HARDWARE & POWER") {
+            TerminalButton("USB SUBSYSTEM") { viewModel.runDiagnostic("usb", "USB subsystem") }
+            TerminalButton("SENSOR INVENTORY") { viewModel.runDiagnostic("sensors", "Sensor service") }
+            TerminalButton("POWER MANAGEMENT") { viewModel.runDiagnostic("power", "Power management") }
+            TerminalButton("THERMAL STATUS") { viewModel.runDiagnostic("thermal", "Thermal status") }
+            TerminalButton("MOUNTED FILESYSTEMS") { viewModel.runDiagnostic("mounts", "Mounted filesystems") }
+        }
+        PanelBox("ANDROID RUNTIME & PACKAGES") {
+            TerminalButton("ALL INSTALLED PACKAGES") { viewModel.runDiagnostic("packages_all", "Installed packages") }
+            TerminalButton("PACKAGE FEATURES") { viewModel.runDiagnostic("package_features", "Package features") }
+            TerminalButton("SHARED LIBRARIES") { viewModel.runDiagnostic("package_libraries", "Shared libraries") }
+            TerminalButton("ACTIVITY SERVICES") { viewModel.runDiagnostic("activity_services", "Activity services") }
+            TerminalButton("ACTIVITY PROCESSES") { viewModel.runDiagnostic("activity_processes", "Activity processes") }
+            TerminalButton("SCHEDULED JOBS") { viewModel.runDiagnostic("jobs", "Scheduled jobs") }
+            TerminalButton("ALARMS") { viewModel.runDiagnostic("alarms", "Alarms") }
+            TerminalButton("NOTIFICATIONS") { viewModel.runDiagnostic("notifications", "Notification service") }
+            TerminalButton("DEVICE IDLE / DOZE") { viewModel.runDiagnostic("device_idle", "Device idle") }
+        }
+        PanelBox("LOW-LEVEL SYSTEM") {
+            TerminalButton("SYSTEM PROPERTIES") { viewModel.runDiagnostic("properties", "System properties") }
+            TerminalButton("KERNEL INFORMATION") { viewModel.runDiagnostic("kernel", "Kernel information") }
+            TerminalButton("SELINUX ENFORCEMENT") { viewModel.runDiagnostic("selinux", "SELinux") }
+        }
         Text("Privilege is not root by default. A Shizuku session started through wireless debugging normally runs as Android shell (UID 2000); Sui or a root-started Shizuku service may run as UID 0. Availability still depends on Android version and OEM restrictions.",
             color = Dim, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
         TerminalButton("BACK") { onBack() }
