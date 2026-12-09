@@ -745,9 +745,18 @@ fun GhostTapApp(
                         highlightTargetId = AreaAState.highlightedTargetId,
                         highlightLabel = AreaAState.highlightedLabel,
                         isEmulating = viewModel.isEmulating,
-                        onScan = onBluetoothScanRequested,
-                        onDiscoverBluetooth = onBluetoothScanRequested,
-                        onBluetoothScanRequested = onBluetoothScanRequested,
+                        onScan = {
+                            nav.navigate("bluetooth") { launchSingleTop = true }
+                            onBluetoothScanRequested()
+                        },
+                        onDiscoverBluetooth = {
+                            nav.navigate("bluetooth") { launchSingleTop = true }
+                            onBluetoothScanRequested()
+                        },
+                        onBluetoothScanRequested = {
+                            nav.navigate("bluetooth") { launchSingleTop = true }
+                            onBluetoothScanRequested()
+                        },
                         onStop = viewModel::stopScan,
                         onSaveBaseline = viewModel::saveBaseline,
                         onCompareBaseline = viewModel::compareWithBaseline,
@@ -859,6 +868,24 @@ fun GhostTapApp(
                             }
                         }
                     }
+                }
+
+                composable("bluetooth") {
+                    BluetoothDiscoveryScreen(
+                        targets = targets.filter {
+                            it.type == TargetType.BLE || it.type == TargetType.BLUETOOTH_CLASSIC
+                        },
+                        status = status,
+                        btEnabled = btEnabled,
+                        isScanning = viewModel.isScanning(),
+                        onBack = { nav.popBackStack() },
+                        onScan = onBluetoothScanRequested,
+                        onStop = viewModel::stopScan,
+                        onOpenTarget = { id ->
+                            viewModel.selectTarget(id)
+                            nav.navigate("target/$id")
+                        }
+                    )
                 }
 
                 composable("logs") {
@@ -5344,6 +5371,67 @@ private fun BleGattPanel(
 }
 
 @OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BluetoothDiscoveryScreen(
+    targets: List<ScanTarget>,
+    status: String,
+    btEnabled: Boolean,
+    isScanning: Boolean,
+    onBack: () -> Unit,
+    onScan: () -> Unit,
+    onStop: () -> Unit,
+    onOpenTarget: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TerminalButton("Back", onBack)
+            TerminalButton(if (isScanning) "Scanning…" else "Scan nearby", onScan, enabled = !isScanning)
+            if (isScanning) TerminalButton("Stop", onStop)
+        }
+        Text("BLUETOOTH DISCOVERY", color = Accent, style = MaterialTheme.typography.titleLarge)
+        Text(
+            if (!btEnabled) "Bluetooth is disabled on this phone. Turn it on in Android settings, then scan again."
+            else if (isScanning) "Scanning for nearby Bluetooth devices…"
+            else "Ready to discover nearby Bluetooth devices.",
+            color = Dim, fontFamily = FontFamily.Monospace
+        )
+        if (status.startsWith("Permission denied")) {
+            Text(status, color = Color(0xFFFFB36B), fontFamily = FontFamily.Monospace)
+        }
+        Text("FOUND DEVICES (${dollar}{targets.size})", color = Accent, style = MaterialTheme.typography.titleMedium)
+        if (targets.isEmpty()) {
+            Text(
+                "No Bluetooth devices found yet. Keep the device awake and discoverable, then run another scan.",
+                color = Dim, fontFamily = FontFamily.Monospace
+            )
+        } else {
+            targets.forEach { target ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenTarget(target.id) },
+                    color = Panel,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, Accent.copy(alpha = 0.3f))
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(target.name.ifBlank { "Unknown Bluetooth device" }, color = Color.White)
+                        Text(
+                            "${dollar}{target.type} · ${dollar}{if (target.connected) "CONNECTED" else "SEEN"} · RSSI ${dollar}{target.rssi?.toString() ?: "unknown"}",
+                            color = Dim, fontFamily = FontFamily.Monospace
+                        )
+                        target.likely?.takeIf { it.isNotBlank() }?.let {
+                            Text("Possible identity: $dollar" + "it", color = Dim, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("Tap to inspect device and connection options", color = Accent, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun LogsScreen(
     entries: List<LogEntry>,
