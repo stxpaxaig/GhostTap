@@ -176,6 +176,26 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
     /** In-flight BLE connect timeout watchdogs: targetId -> job. Cancelled on resolve. */
     private val connectTimeoutJobs = ConcurrentHashMap<String, Job>()
     private val bleServices = ConcurrentHashMap<String, List<BluetoothGattService>>()
+    /** A write is pending until Android reports its GATT callback; API acceptance is not completion. */
+    private data class BlePendingWrite(
+        val serviceUuid: String,
+        val characteristicUuid: String,
+        val payload: ByteArray,
+        val writeType: Int
+    )
+    private val pendingBleWrites = ConcurrentHashMap<String, BlePendingWrite>()
+    private fun bleWriteKey(targetId: String, serviceUuid: String, characteristicUuid: String) =
+        "${targetId}|${serviceUuid.lowercase()}|${characteristicUuid.lowercase()}"
+
+    private fun clearPendingBleWrites(targetId: String, reason: String) {
+        val keys = pendingBleWrites.keys.filter { it.startsWith("${targetId}|") }
+        keys.forEach { key ->
+            if (pendingBleWrites.remove(key) != null) {
+                log("BLE", targetId, "Pending write cleared ($reason): ${key.substringAfter('|')}")
+                pubOp("ble.write", false, "Write did not complete: $reason")
+            }
+        }
+    }
     // Classic Bluetooth SPP (RFCOMM) connections: targetId -> socket.
     // Separate from BLE GATT — a device can only use one at a time.
     private val sppSockets = ConcurrentHashMap<String, BluetoothSocket>()
@@ -2403,6 +2423,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                     } else {
                         setGattStatus(targetId, gattFailMessage(status))
                     }
+                    clearPendingBleWrites(targetId, "GATT connection failed")
                     runCatching { gatt.close() }
                     gattMap.remove(targetId)
                 } else {
@@ -2417,6 +2438,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                     }
                     setGattStatus(targetId, msg)
                     rawSelection.remove(targetId)
+                    clearPendingBleWrites(targetId, "BLE link disconnected")
                     runCatching { gatt.close() }
                     gattMap.remove(targetId)
                 }
@@ -2578,6 +2600,51 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                     "ble.read", true,
                     "Read from ${characteristic.uuid}: ${value.toHexString().take(200)}"
                 )
+            }
+
+            override fun onCharacteristicWrite(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int
+            ) {
+                // A callback from a replaced/closed GATT session must never complete a newer operation.
+                if (gattMap[targetId] !== gatt) return
+                val serviceUuid = characteristic.service?.uuid?.toString() ?: return
+                val characteristicUuid = characteristic.uuid.toString()
+                val key = bleWriteKey(targetId, serviceUuid, characteristicUuid)
+                val pending = pendingBleWrites.remove(key) ?: return
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    connectionEngine.outbound(targetId)
+                    recordPacket(
+                        targetId, "TX", pending.serviceUuid, pending.characteristicUuid,
+                        pending.payload, updateBaseline = false, kind = "WRITE"
+                    )
+                    val mode = if (pending.writeType == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) {
+                        "WRITE_NO_RESPONSE"
+                    } else {
+                        "WRITE"
+                    }
+                    val summary = "$mode GATT callback completed for $characteristicUuid; " +
+                        "local transport completion only — remote state is not verified."
+                    log("BLE", targetId, summary)
+                    pubOp("ble.write", true, summary)
+                } else {
+                    if (status == 5 || status == 15) {
+                        pairingNeeded[targetId] = true
+                        setGattStatus(
+                            targetId,
+                            "Needs pairing — this device requires an authenticated connection before writing."
+                        )
+                    }
+                    connectionEngine.healthCheck(
+                        targetId, false, "BLE characteristic write callback failed (status=$status)"
+                    )
+                    val summary = "GATT write to $characteristicUuid failed (status=$status)."
+                    log("BLE", targetId, summary)
+                    pubErr("Bluetooth write", summary)
+                    pubOp("ble.write", false, summary)
+                }
+                uiTick++
             }
 
             override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
@@ -3360,60 +3427,98 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
     }
 
     /**
-     * Write a hex payload to a GATT characteristic. Honors the characteristic's
-     * real write type: WRITE_NO_RESPONSE-only characteristics are written with
-     * WRITE_TYPE_NO_RESPONSE, never forced to WRITE_TYPE_DEFAULT.
-     * Returns a human-readable result for the RAW panel.
+     * Submit a characteristic write. The return value reports local API acceptance only;
+     * completion and failure are reported from onCharacteristicWrite.
      */
-    fun bleWrite(targetId: String, serviceUuid: String, charUuid: String, hexPayload: String): String {
+    private fun submitBleWrite(
+        targetId: String,
+        serviceUuid: String,
+        charUuid: String,
+        payload: ByteArray
+    ): String {
         val gatt = gattMap[targetId] ?: return "Not connected — connect first, then try again."
-        val service = runCatching { gatt.getService(UUID.fromString(serviceUuid)) }.getOrNull()
+        if (!connectionEngine.isLive(targetId)) return "The BLE session is not live — reconnect before writing."
+        val serviceId = runCatching { UUID.fromString(serviceUuid) }.getOrNull()
+            ?: return "Invalid service UUID."
+        val charId = runCatching { UUID.fromString(charUuid) }.getOrNull()
+            ?: return "Invalid characteristic UUID."
+        val service = runCatching { gatt.getService(serviceId) }.getOrNull()
             ?: return "That feature wasn't found on this device."
-        val characteristic = runCatching { service.getCharacteristic(UUID.fromString(charUuid)) }.getOrNull()
+        val characteristic = runCatching { service.getCharacteristic(charId) }.getOrNull()
             ?: return "That feature wasn't found on this device."
-        val payload = hexPayload.hexToBytes()
-            ?: return "That isn't valid hex — use pairs like 41 54."
         val props = characteristic.properties
-        val noResponseOnly = (props and BluetoothGattCharacteristic.PROPERTY_WRITE == 0) &&
-            (props and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0)
-        val sent = runCatching {
+        val canWrite = props and BluetoothGattCharacteristic.PROPERTY_WRITE != 0
+        val canWriteNoResponse = props and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0
+        if (!canWrite && !canWriteNoResponse) {
+            return "This characteristic does not advertise a writable property; no write was attempted."
+        }
+        if (payload.isEmpty()) return "The payload is empty."
+        if (payload.size > 512) return "Payload is ${payload.size} bytes; BLE characteristic writes are limited here to 512 bytes."
+        val writeType = if (canWrite) {
+            BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        } else {
+            BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        }
+        val actualServiceUuid = service.uuid.toString()
+        val actualCharUuid = characteristic.uuid.toString()
+        val key = bleWriteKey(targetId, actualServiceUuid, actualCharUuid)
+        val pending = BlePendingWrite(
+            serviceUuid = actualServiceUuid,
+            characteristicUuid = actualCharUuid,
+            payload = payload.copyOf(),
+            writeType = writeType
+        )
+        if (pendingBleWrites.putIfAbsent(key, pending) != null) {
+            return "A write to this characteristic is already awaiting its GATT callback."
+        }
+        val accepted = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val writeType = if (noResponseOnly) {
-                    BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-                } else {
-                    BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-                }
-                gatt.writeCharacteristic(characteristic, payload, writeType) == BluetoothStatusCodes.SUCCESS
+                gatt.writeCharacteristic(characteristic, payload.copyOf(), writeType) == BluetoothStatusCodes.SUCCESS
             } else {
                 @Suppress("DEPRECATION")
-                characteristic.writeType = if (noResponseOnly) {
-                    BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-                } else {
-                    BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-                }
+                characteristic.writeType = writeType
+                @Suppress("DEPRECATION")
+                characteristic.value = payload.copyOf()
                 @Suppress("DEPRECATION")
                 gatt.writeCharacteristic(characteristic)
             }
-        }.getOrDefault(false)
-        val result = if (sent) {
-            "Sent to ${characteristic.uuid}: ${payload.toHexString()}"
+        }.getOrElse {
+            log("BLE", targetId, "Write API threw before acceptance: ${it.message}")
+            false
+        }
+        if (!accepted) {
+            pendingBleWrites.remove(key, pending)
+            val result = "Android rejected the GATT write request for $actualCharUuid; nothing was reported as sent."
+            log("BLE", targetId, result)
+            pubErr("Bluetooth write", result)
+            pubOp("ble.write", false, result)
+            return result
+        }
+        val mode = if (writeType == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) {
+            "WRITE_NO_RESPONSE"
         } else {
-            "Couldn't send to ${characteristic.uuid}."
+            "WRITE"
         }
-        if (sent) {
-            connectionEngine.outbound(targetId)
-            recordPacket(targetId, "TX", serviceUuid, charUuid, payload, updateBaseline = false, kind = "WRITE")
-        }
+        val result = "$mode request accepted by Android for $actualCharUuid; awaiting GATT callback. " +
+            "This is not yet confirmation of remote device action."
         log("BLE", targetId, result)
-        // Intelligence: a real write attempt with its real outcome.
-        pubOp("ble.write", sent, result)
+        pubOp("ble.write", false, "Queued/accepted: $result")
         return result
     }
 
     /**
+     * Write a hex payload to a GATT characteristic. Supports only properties
+     * actually advertised by that characteristic.
+     */
+    fun bleWrite(targetId: String, serviceUuid: String, charUuid: String, hexPayload: String): String {
+        val payload = hexPayload.hexToBytes()
+            ?: return "That isn't valid hex — use pairs like 41 54."
+        return submitBleWrite(targetId, serviceUuid, charUuid, payload)
+    }
+
+    /**
      * Write with a plain-text option: ASCII encodes the input as UTF-8 bytes,
-     * HEX parses pairs like "A1 03". The RAW panel shows which one is active
-     * so the user always knows what the bytes will be.
+     * HEX parses pairs like "A1 03".
      */
     fun bleWritePayload(
         targetId: String,
@@ -3424,46 +3529,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
     ): String {
         if (ascii) {
             if (input.isEmpty()) return "Type something first."
-            val gatt = gattMap[targetId] ?: return "Not connected — connect first, then try again."
-            val service = runCatching { gatt.getService(UUID.fromString(serviceUuid)) }.getOrNull()
-                ?: return "That feature wasn't found on this device."
-            val characteristic = runCatching { service.getCharacteristic(UUID.fromString(charUuid)) }.getOrNull()
-                ?: return "That feature wasn't found on this device."
-            val payload = bleTextLanguage.encode(input)
-            val props = characteristic.properties
-            val noResponseOnly = (props and BluetoothGattCharacteristic.PROPERTY_WRITE == 0) &&
-                (props and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0)
-            val sent = runCatching {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    val writeType = if (noResponseOnly) {
-                        BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-                    } else {
-                        BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-                    }
-                    gatt.writeCharacteristic(characteristic, payload, writeType) == BluetoothStatusCodes.SUCCESS
-                } else {
-                    @Suppress("DEPRECATION")
-                    characteristic.writeType = if (noResponseOnly) {
-                        BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-                    } else {
-                        BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-                    }
-                    @Suppress("DEPRECATION")
-                    gatt.writeCharacteristic(characteristic)
-                }
-            }.getOrDefault(false)
-            val result = if (sent) {
-                "Sent text \"$input\" to ${characteristic.uuid} (${payload.toHexString()})"
-            } else {
-                "Couldn't send to ${characteristic.uuid}."
-            }
-            if (sent) {
-                recordPacket(targetId, "TX", serviceUuid, charUuid, payload, updateBaseline = false, kind = "WRITE")
-            }
-            log("BLE", targetId, result)
-            // Intelligence: a real write attempt with its real outcome.
-            pubOp("ble.write", sent, result)
-            return result
+            return submitBleWrite(targetId, serviceUuid, charUuid, bleTextLanguage.encode(input))
         }
         return bleWrite(targetId, serviceUuid, charUuid, input)
     }
@@ -4532,6 +4598,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         runCatching { appContext.unregisterReceiver(usbPermissionReceiver) }
         if (bondReceiverRegistered) runCatching { appContext.unregisterReceiver(bondReceiver) }
         gattMap.forEach { (targetId, gatt) ->
+            clearPendingBleWrites(targetId, "Ghost Tap transport owner is shutting down")
             runCatching { gatt.disconnect() }
             runCatching { gatt.close() }
             connectionEngine.closed(targetId, "Ghost Tap transport owner is shutting down")
