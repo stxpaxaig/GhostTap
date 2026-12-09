@@ -185,3 +185,18 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
   - `a12405bb85e7fb7d1fe39c716e0ffefe7a2924c8` — VNIC investigation receives current encounter evidence.
 - GitHub Actions run 745, ID `48066180640`, is the current validation run for commit `a12405bb85e7fb7d1fe39c716e0ffefe7a2924c8`. Do not claim success until both JVM tests and Android APK build complete successfully.
 - Scope still in progress: Wi-Fi scan results are currently owned by `NetworkToolsViewModel` and are not yet routed into the same encounter model; remaining discovery surfaces, persistent encounter retrieval, broader provider contracts, and domain coverage must be integrated incrementally. This foundation is not a claim that every protocol or physical radio is already supported.
+
+
+## 15. Mainline promotion and maintained connection integration (2026-12-08)
+
+- Pull request #15, "Ghost Tap: unified intelligence, maintained connections, and Bluetooth workspace", was merged into `main`.
+- Merge commit: `82c9b6644b03409a9983c10ee7a45b79e8f8bddf`.
+- Promoted development head: `0e875fad0cada4d02175d541873343ee3a9e5083`.
+- The promotion contained 121 commits across 23 changed files (1,964 additions / 303 deletions).
+- GitHub Actions run #939 on the promoted head passed both JVM unit tests and Android debug APK packaging. Artifact: `ghosttap-debug`, artifact ID `16234742601`, approximately 43.2 MB. Run: https://github.com/stxpaxaig/GhostTap/actions/runs/48195893464
+- The artifact was produced from the development head immediately before merge. A separate main-branch build after merge should be checked before treating it as a main-built artifact.
+- The latest implementation includes the shared maintained-connection engine/session store, BLE GATT lifecycle, Bluetooth Classic RFCOMM socket lifecycle, TCP retained-socket lifecycle, and a dedicated Bluetooth discovery workspace route.
+- Bluetooth workspace navigation is source-implemented and passed CI compilation/tests. It remains unverified on the user's Revvl 8 until installed and tapped on-device.
+- Wi-Fi scan results already feed `WorldEncounterRegistry.observe` in `NetworkToolsViewModel.processWifiScanResults`, with OBSERVED-grade WIFI evidence and metadata. The earlier statement that Wi-Fi scan results were not yet routed into the world encounter model is stale and must not be repeated.
+- Remaining integration work includes stronger automated TCP recovery tests, USB/UART integration into the shared maintained-session engine, and validation of discovery/workspace click paths on actual hardware.
+- Source/build success is not a claim of physical radio coverage, hardware identity, or successful device-side operation.
