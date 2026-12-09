@@ -1040,6 +1040,7 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
                             activeConnectionId?.let { id ->
                                 connectionEngine.disconnected(id, "USB serial driver handle disappeared")
                             }
+                            usbManager.closeDevice()
                             activeConnectionId = null
                             isConnected = false
                             usbStatus = "USB connection ended — reconnect the cable and connect again"
