@@ -12,15 +12,36 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import com.ghosttap.ShizukuViewModel
 
 @Composable
 fun ShizukuScreen(viewModel: ShizukuViewModel, onBack: () -> Unit) {
+    var targetPackage by remember { mutableStateOf("") }
+    var targetPermission by remember { mutableStateOf("android.permission.CAMERA") }
+    var actionRunning by remember { mutableStateOf(false) }
+    var actionOutput by remember { mutableStateOf("") }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun perform(action: String) {
+        if (targetPackage.isBlank() || actionRunning) return
+        actionRunning = true
+        actionOutput = "Executing " + action + "…"
+        scope.launch {
+            val outcome = viewModel.runWriteOperation(action, targetPackage, targetPermission)
+            actionOutput = if (outcome.ok) outcome.data.ifBlank { outcome.summary } else "FAILED: " + outcome.summary
+            actionRunning = false
+        }
+    }
     LaunchedEffect(Unit) {
         viewModel.refresh()
         viewModel.requestAccessIfNeeded()
@@ -55,7 +76,7 @@ fun ShizukuScreen(viewModel: ShizukuViewModel, onBack: () -> Unit) {
         }
 
         PanelBox("DEVICE & EXECUTION IDENTITY") {
-            Text("These tools inspect Android system services through a fixed command catalog. No arbitrary shell text is accepted. Inspection does not change device settings.",
+            Text("Inspections use a fixed catalog. The package-action section adds validated typed writes; arbitrary shell text is never accepted.",
                 color = Dim, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             TerminalButton("CHECK EXECUTION IDENTITY") { viewModel.runDiagnostic("identity", "Execution identity") }
             TerminalButton("READ DEVICE INFORMATION") { viewModel.runDiagnostic("device", "Device information") }
@@ -70,6 +91,22 @@ fun ShizukuScreen(viewModel: ShizukuViewModel, onBack: () -> Unit) {
             }
         }
 
+        PanelBox("AUTHORIZED PACKAGE ACTIONS") {
+            Text("These are real write operations executed under the Shizuku/Sui identity. Enter the exact package name. Android may reject actions based on app ownership, target SDK, permission protection level, OEM policy, or shell/root privilege. The result is not treated as verified until the state is checked again.",
+                color = Dim, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(value = targetPackage, onValueChange = { targetPackage = it.trim() },
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth(), label = { Text("Android package name") }, singleLine = true)
+            TerminalButton("FORCE-STOP PACKAGE") { perform("package_force_stop") }
+            TerminalButton("ENABLE PACKAGE FOR CURRENT USER") { perform("package_enable") }
+            TerminalButton("DISABLE PACKAGE FOR CURRENT USER") { perform("package_disable") }
+            Text("Runtime permission actions", color = Accent, fontFamily = FontFamily.Monospace)
+            OutlinedTextField(value = targetPermission, onValueChange = { targetPermission = it.trim() },
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth(), label = { Text("Permission (android.permission.*)") }, singleLine = true)
+            TerminalButton("GRANT RUNTIME PERMISSION") { perform("permission_grant") }
+            TerminalButton("REVOKE RUNTIME PERMISSION") { perform("permission_revoke") }
+            if (actionRunning) Text("Action running…", color = Accent, fontFamily = FontFamily.Monospace)
+            if (actionOutput.isNotBlank()) Text(actionOutput, color = Dim, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+        }
         PanelBox("RADIO, NETWORK & LOCATION") {
             TerminalButton("BLUETOOTH SERVICE") { viewModel.runDiagnostic("bluetooth_state", "Bluetooth service") }
             TerminalButton("WI-FI SERVICE DETAIL") { viewModel.runDiagnostic("wifi_detail", "Wi-Fi service") }
