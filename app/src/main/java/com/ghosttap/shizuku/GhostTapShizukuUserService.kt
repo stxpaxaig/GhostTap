@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Runs inside Shizuku's UserService process under the granted shell/root identity.
- * Only fixed, read-only diagnostic commands are exposed; no shell-string input.
+ * Only fixed, read-only system inspection commands are exposed; no shell-string input.
  */
 class GhostTapShizukuUserService : IShizukuShellService.Stub() {
     private val stopped = AtomicBoolean(false)
@@ -24,7 +24,29 @@ class GhostTapShizukuUserService : IShizukuShellService.Stub() {
             "memory" -> listOf("cat", "/proc/meminfo")
             "network_interfaces" -> listOf("ip", "addr")
             "app_permissions" -> listOf("cmd", "package", "list", "packages", "-g", "-f")
-            else -> return "This diagnostic is not in Ghost Tap's read-only allowlist."
+            "bluetooth_state" -> listOf("dumpsys", "bluetooth_manager")
+            "connectivity" -> listOf("dumpsys", "connectivity")
+            "wifi_detail" -> listOf("dumpsys", "wifi")
+            "location" -> listOf("dumpsys", "location")
+            "sensors" -> listOf("dumpsys", "sensorservice")
+            "usb" -> listOf("dumpsys", "usb")
+            "power" -> listOf("dumpsys", "power")
+            "thermal" -> listOf("dumpsys", "thermalservice")
+            "activity_services" -> listOf("dumpsys", "activity", "services")
+            "activity_processes" -> listOf("dumpsys", "activity", "processes")
+            "packages_all" -> listOf("cmd", "package", "list", "packages")
+            "package_features" -> listOf("pm", "list", "features")
+            "package_libraries" -> listOf("pm", "list", "libraries")
+            "jobs" -> listOf("dumpsys", "jobscheduler")
+            "alarms" -> listOf("dumpsys", "alarm")
+            "notifications" -> listOf("dumpsys", "notification")
+            "device_idle" -> listOf("dumpsys", "deviceidle")
+            "netstats" -> listOf("dumpsys", "netstats")
+            "mounts" -> listOf("mount")
+            "kernel" -> listOf("uname", "-a")
+            "properties" -> listOf("getprop")
+            "selinux" -> listOf("getenforce")
+            else -> return "This operation is not in Ghost Tap's fixed read-only allowlist."
         }
 
         return try {
@@ -68,6 +90,6 @@ class GhostTapShizukuUserService : IShizukuShellService.Stub() {
     companion object {
         private const val TAG = "GhostTapShizuku"
         private const val COMMAND_TIMEOUT_SECONDS = 8L
-        private const val MAX_OUTPUT = 20_000
+        private const val MAX_OUTPUT = 40_000
     }
 }
