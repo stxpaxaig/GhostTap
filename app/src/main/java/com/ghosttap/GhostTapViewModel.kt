@@ -181,16 +181,20 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         val serviceUuid: String,
         val characteristicUuid: String,
         val payload: ByteArray,
-        val writeType: Int
+        val writeType: Int,
+        @Volatile var timeoutJob: Job? = null
     )
     private val pendingBleWrites = ConcurrentHashMap<String, BlePendingWrite>()
+    private val bleWriteLocks = ConcurrentHashMap<String, Any>()
     private fun bleWriteKey(targetId: String, serviceUuid: String, characteristicUuid: String) =
         "${targetId}|${serviceUuid.lowercase()}|${characteristicUuid.lowercase()}"
 
     private fun clearPendingBleWrites(targetId: String, reason: String) {
         val keys = pendingBleWrites.keys.filter { it.startsWith("${targetId}|") }
         keys.forEach { key ->
-            if (pendingBleWrites.remove(key) != null) {
+            val pending = pendingBleWrites.remove(key)
+            if (pending != null) {
+                pending.timeoutJob?.cancel()
                 log("BLE", targetId, "Pending write cleared ($reason): ${key.substringAfter('|')}")
                 pubOp("ble.write", false, "Write did not complete: $reason")
             }
@@ -2613,6 +2617,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 val characteristicUuid = characteristic.uuid.toString()
                 val key = bleWriteKey(targetId, serviceUuid, characteristicUuid)
                 val pending = pendingBleWrites.remove(key) ?: return
+                pending.timeoutJob?.cancel()
                 if (status == BluetoothGatt.GATT_SUCCESS) {
                     connectionEngine.outbound(targetId)
                     recordPacket(
@@ -3468,8 +3473,17 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             payload = payload.copyOf(),
             writeType = writeType
         )
-        if (pendingBleWrites.putIfAbsent(key, pending) != null) {
-            return "A write to this characteristic is already awaiting its GATT callback."
+        val writeLock = bleWriteLocks.computeIfAbsent(targetId) { Any() }
+        val reserved = synchronized(writeLock) {
+            if (pendingBleWrites.keys.any { it.startsWith("${targetId}|") }) {
+                false
+            } else {
+                pendingBleWrites[key] = pending
+                true
+            }
+        }
+        if (!reserved) {
+            return "Another GATT write for this device is already awaiting completion; writes are serialized per device."
         }
         val accepted = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -3502,7 +3516,19 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         val result = "$mode request accepted by Android for $actualCharUuid; awaiting GATT callback. " +
             "This is not yet confirmation of remote device action."
         log("BLE", targetId, result)
-        pubOp("ble.write", false, "Queued/accepted: $result")
+        val timeoutJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(12000)
+            if (pendingBleWrites.remove(key, pending)) {
+                connectionEngine.healthCheck(targetId, false, "BLE write callback timed out after 12 seconds")
+                val timeoutMessage = "No GATT write callback arrived for $actualCharUuid within 12 seconds; completion is unknown."
+                log("BLE", targetId, timeoutMessage)
+                pubErr("Bluetooth write", timeoutMessage)
+                pubOp("ble.write", false, timeoutMessage)
+                uiTick++
+            }
+        }
+        pending.timeoutJob = timeoutJob
+        if (pendingBleWrites[key] !== pending) timeoutJob.cancel()
         return result
     }
 
