@@ -209,8 +209,10 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Received serial bytes update inbound activity; successful writes update outbound activity.
 - User disconnect closes the session and releases the native handle.
 - USB device presence is checked after negative bulk reads; a normal bulk-transfer timeout is not treated as a cable disconnect. When the device is no longer in Android's USB device list, the session is marked disconnected and the driver is closed.
-- ViewModel cleanup cancels the RX job, closes the session and USB driver, and unregisters the permission receiver.
+- The manager retains the actual `UsbDeviceConnection` alongside the serial driver and explicitly closes both on disconnect/replacement; this prevents leaving the Android USB host handle open after releasing the serial interface.
+- The RX loop distinguishes coroutine cancellation from transport failure, checks the physical device list after negative reads (a normal bulk timeout is not a disconnect), and clears stale state if the driver handle disappears.
+- ViewModel cleanup cancels the RX job, closes the session and USB driver/host connection, and unregisters the permission receiver.
 - Added a JVM test for USB session handle ownership, bidirectional activity, and disconnect cleanup.
 - Commits: `51ac0c72edba5a90857772dec563f96882f69fad`, `5183597244d69b945600d4cdbeae42335d5319c3`, `c2417482d49ebde398bb5bc116e079e458b798f8`, `141558a689dae143eae8f5952fc659c09aee3dab`.
-- CI run #946 on main is validating the latest application/test tree. Do not claim the changes are build-verified until both JVM tests and Android APK packaging pass.
+- CI run #949 on main is validating the latest application/test tree at `cff84c09388de57b74747494e2f2432f3be9b273`. Do not claim the changes are build-verified until both JVM tests and Android APK packaging pass. Run: https://github.com/stxpaxaig/GhostTap/actions/runs/48213331448.
 - Remaining USB work: validate attach/remove/reconnect against physical USB-UART hardware, and consider automatic bounded recovery only after Android reports a new attached device and permission is granted. Do not blindly retry a detached USB transport.
