@@ -115,11 +115,11 @@ class ShizukuClient(private val context: Context) {
         require(operationId in setOf("package_force_stop", "package_enable", "package_disable", "permission_grant", "permission_revoke")) {
             "Write operation is not allowlisted"
         }
-        require(Regex("[A-Za-z0-9_]+(\\\\.[A-Za-z0-9_]+)+").matches(packageName)) {
+        require(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+").matches(packageName)) {
             "Invalid Android package name"
         }
         if (operationId.startsWith("permission_")) {
-            require(Regex("android\\\\.permission\\\\.[A-Z0-9_]+").matches(permissionName)) {
+            require(Regex("android\\.permission\\.[A-Z0-9_]+").matches(permissionName)) {
                 "Invalid Android permission name"
             }
         }
