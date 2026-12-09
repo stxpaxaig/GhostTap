@@ -109,6 +109,29 @@ class ConnectionEngineTest {
         assertFalse(engine.hasHandle(closed.id))
     }
 
+    @Test fun usbSerialSessionRequiresDriverHandleAndTracksBidirectionalTraffic() {
+        var now = 100L
+        val engine = ConnectionEngine(now = { now })
+        val id = "usb:1a86:7523:/dev/bus/usb/001/002"
+        engine.begin(id, "USB_SERIAL", "Opening CH340")
+        val driverHandle = Any()
+        engine.attachHandle(id, driverHandle)
+        engine.connected(id, "CH340 opened at 115200 baud")
+        assertTrue(engine.isLive(id))
+        now = 110L
+        engine.outbound(id)
+        now = 120L
+        engine.inbound(id)
+        val active = engine.get(id)!!
+        assertEquals(110L, active.lastOutboundAtMs)
+        assertEquals(120L, active.lastInboundAtMs)
+        assertEquals(setOf("serial.rx", "serial.tx"), active.capabilities + emptySet<String>() - setOf("serial.configure", "serial.dtr", "serial.rts"))
+        engine.disconnected(id, "USB device physically removed")
+        assertFalse(engine.isLive(id))
+        assertFalse(engine.hasHandle(id))
+        assertEquals(ConnectionState.DISCONNECTED, engine.get(id)!!.state)
+    }
+
     @Test fun restoredMetadataIsNeverReportedAsLive() {
         val engine = ConnectionEngine()
         val restored = engine.restoreRequired("usb:one", "USB_SERIAL", 5L, "process restarted")
