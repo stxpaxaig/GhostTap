@@ -16,6 +16,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghosttap.core.usb.UsbDeviceInfo
 import com.ghosttap.core.usb.UsbSerialManager
+import com.ghosttap.core.connection.ConnectionEngine
 import com.ghosttap.core.esp32.Esp32Protocol
 import com.ghosttap.core.esp32.Esp32Flasher
 import com.ghosttap.core.esp32.FirmwareValidator
@@ -49,6 +50,11 @@ import java.io.InputStream
 class UsbUartViewModel(application: Application) : AndroidViewModel(application) {
 
     private val usbManager = UsbSerialManager(application)
+    private val connectionEngine = ConnectionEngine.shared(application)
+    private var activeConnectionId: String? = null
+
+    private fun usbConnectionId(device: UsbDevice): String =
+        "usb:${device.vendorId.toString(16)}:${device.productId.toString(16)}:${device.deviceName}"
 
     /**
      * How plain text becomes bytes before sending. RawBytes is today's
@@ -447,15 +453,25 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
             withContext(Dispatchers.Main) {
                 usbStatus = "Connecting…"
             }
+            val connectionId = usbConnectionId(devInfo.device)
+            connectionEngine.begin(connectionId, "USB_SERIAL", "Opening ${devInfo.driverName} at $baudRate baud")
             val success = usbManager.openDevice(devInfo.device, baudRate)
             withContext(Dispatchers.Main) {
                 if (success) {
+                    activeConnectionId = connectionId
+                    usbManager.driver?.let { driver ->
+                        connectionEngine.attachHandle(connectionId, driver)
+                        connectionEngine.setCapabilities(connectionId, setOf("serial.rx", "serial.tx", "serial.configure", "serial.dtr", "serial.rts"))
+                    }
+                    connectionEngine.connected(connectionId, "${devInfo.driverName} opened at $baudRate baud")
                     isConnected = true
                     usbStatus = "Connected — ready to use"
                     log("Connected to ${devInfo.driverName} at $baudRate baud")
                     startRxLoop()
                     pubUsbState(true, "Connected to ${devInfo.driverName} (speed $baudRate)")
                 } else {
+                    connectionEngine.disconnected(connectionId, "USB serial driver failed to open")
+                    activeConnectionId = null
                     usbStatus = "Connection failed — try again"
                     log("Connection failed")
                     pubUsbState(false, "Connection failed — try again")
@@ -466,7 +482,10 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
 
     fun disconnect() {
         rxJob?.cancel()
+        val id = activeConnectionId
         usbManager.closeDevice()
+        if (id != null) connectionEngine.closed(id, "USB serial link closed by user")
+        activeConnectionId = null
         isConnected = false
         usbStatus = "Not connected"
         log("Disconnected")
@@ -605,6 +624,7 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
             val written = driver.write(data, 1000)
             withContext(Dispatchers.Main) {
                 if (written > 0) {
+                    activeConnectionId?.let(connectionEngine::outbound)
                     val display = if (hexMode) txText else txText
                     rxText += "PHONE → ESP32: $display\n"
                     log("TX: $written bytes")
@@ -1016,6 +1036,7 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
                     val driver = usbManager.driver ?: break
                     val len = driver.read(buffer, 100)
                     if (len > 0) {
+                        activeConnectionId?.let(connectionEngine::inbound)
                         val data = buffer.copyOf(len)
                         withContext(Dispatchers.Main) {
                             val display = if (hexMode) {
@@ -1062,6 +1083,14 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
                     // Connection lost
                     withContext(Dispatchers.Main) {
                         log("RX error: ${e.message}")
+                        activeConnectionId?.let { id ->
+                            connectionEngine.disconnected(id, "USB serial read failed: ${e.message ?: "transport error"}")
+                        }
+                        usbManager.closeDevice()
+                        activeConnectionId = null
+                        isConnected = false
+                        usbStatus = "USB connection lost — reconnect the cable and connect again"
+                        pubUsbState(false, usbStatus)
                     }
                     break
                 }
