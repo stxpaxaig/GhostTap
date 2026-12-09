@@ -111,7 +111,7 @@ class GhostTapShizukuUserService : IShizukuShellService.Stub() {
             runCatching {
                 process.inputStream.bufferedReader().useLines { lines ->
                     lines.forEach { line -> synchronized(output) {
-                        if (output.length < MAX_OUTPUT) output.append(line).append('\\n')
+                        if (output.length < MAX_OUTPUT) output.append(line).append('\n')
                     } }
                 }
             }
