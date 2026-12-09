@@ -113,14 +113,36 @@ private fun registerShizukuOperations() {
         "storage" to "Inspect device storage",
         "memory" to "Inspect system memory",
         "network_interfaces" to "Inspect network interfaces",
-        "app_permissions" to "Inspect app permission declarations"
+        "app_permissions" to "Inspect app permission declarations",
+        "bluetooth_state" to "Inspect Bluetooth service state",
+        "connectivity" to "Inspect connectivity and network routing",
+        "wifi_detail" to "Inspect detailed Wi-Fi service state",
+        "location" to "Inspect location service state",
+        "sensors" to "Inspect registered sensors and sensor service",
+        "usb" to "Inspect USB host and device state",
+        "power" to "Inspect power-management state",
+        "thermal" to "Inspect thermal status",
+        "activity_services" to "Inspect Android services",
+        "activity_processes" to "Inspect Android activity processes",
+        "packages_all" to "Inventory installed packages",
+        "package_features" to "Inventory device hardware and software features",
+        "package_libraries" to "Inventory shared system libraries",
+        "jobs" to "Inspect scheduled system jobs",
+        "alarms" to "Inspect scheduled alarms",
+        "notifications" to "Inspect notification service state",
+        "device_idle" to "Inspect Doze and device-idle state",
+        "netstats" to "Inspect network statistics",
+        "mounts" to "Inspect mounted filesystems",
+        "kernel" to "Read kernel and OS information",
+        "properties" to "Read Android system properties",
+        "selinux" to "Check SELinux enforcement state"
     )
     tools.forEach { (commandId, title) ->
         OperationRegistry.register(
             Operation(
                 id = "system.shizuku.$commandId",
                 title = title,
-                description = "Runs a fixed read-only Android command through Shizuku/Sui and returns its actual output.",
+                description = "Runs a fixed read-only Android system inspection through Shizuku/Sui and returns its actual output.",
                 area = OperationArea.SYSTEM,
                 execute = { context ->
                     val backend = context.shizuku
