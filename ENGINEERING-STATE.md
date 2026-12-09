@@ -184,7 +184,7 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
   - `21125897806ec24f4e4848de5c7caa216fcc6d19` — test updated for strict verification evidence.
   - `a12405bb85e7fb7d1fe39c716e0ffefe7a2924c8` — VNIC investigation receives current encounter evidence.
 - GitHub Actions run 745, ID `48066180640`, is the current validation run for commit `a12405bb85e7fb7d1fe39c716e0ffefe7a2924c8`. Do not claim success until both JVM tests and Android APK build complete successfully.
-- Scope still in progress: Wi-Fi scan results are currently owned by `NetworkToolsViewModel` and are not yet routed into the same encounter model; remaining discovery surfaces, persistent encounter retrieval, broader provider contracts, and domain coverage must be integrated incrementally. This foundation is not a claim that every protocol or physical radio is already supported.
+- Scope still in progress: Wi-Fi scan results are already routed into `WorldEncounterRegistry` as OBSERVED-grade WIFI evidence. Remaining discovery surfaces, persistent encounter retrieval, broader provider contracts, and domain coverage must be integrated incrementally. This foundation is not a claim that every protocol or physical radio is already supported.
 
 
 ## 15. Mainline promotion and maintained connection integration (2026-12-08)
@@ -200,3 +200,17 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Wi-Fi scan results already feed `WorldEncounterRegistry.observe` in `NetworkToolsViewModel.processWifiScanResults`, with OBSERVED-grade WIFI evidence and metadata. The earlier statement that Wi-Fi scan results were not yet routed into the world encounter model is stale and must not be repeated.
 - Remaining integration work includes stronger automated TCP recovery tests, USB/UART integration into the shared maintained-session engine, and validation of discovery/workspace click paths on actual hardware.
 - Source/build success is not a claim of physical radio coverage, hardware identity, or successful device-side operation.
+
+
+## 16. USB/UART maintained connection integration (2026-12-09)
+
+- USB serial ViewModel now uses the process-wide `ConnectionEngine.shared(application)`.
+- On successful driver open, it attaches the active `UsbSerialDriver` as the retained native transport handle, marks the session connected, and records serial RX/TX/configuration/DTR/RTS capabilities.
+- Received serial bytes update inbound activity; successful writes update outbound activity.
+- User disconnect closes the session and releases the native handle.
+- USB device presence is checked after negative bulk reads; a normal bulk-transfer timeout is not treated as a cable disconnect. When the device is no longer in Android's USB device list, the session is marked disconnected and the driver is closed.
+- ViewModel cleanup cancels the RX job, closes the session and USB driver, and unregisters the permission receiver.
+- Added a JVM test for USB session handle ownership, bidirectional activity, and disconnect cleanup.
+- Commits: `51ac0c72edba5a90857772dec563f96882f69fad`, `5183597244d69b945600d4cdbeae42335d5319c3`, `c2417482d49ebde398bb5bc116e079e458b798f8`, `141558a689dae143eae8f5952fc659c09aee3dab`.
+- CI run #946 on main is validating the latest application/test tree. Do not claim the changes are build-verified until both JVM tests and Android APK packaging pass.
+- Remaining USB work: validate attach/remove/reconnect against physical USB-UART hardware, and consider automatic bounded recovery only after Android reports a new attached device and permission is granted. Do not blindly retry a detached USB transport.
