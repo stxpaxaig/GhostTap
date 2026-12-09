@@ -143,7 +143,7 @@ class GhostTapShizukuUserService : IShizukuShellService.Stub() {
         private const val COMMAND_TIMEOUT_SECONDS = 8L
         private const val MAX_OUTPUT = 40_000
         private const val WRITE_TIMEOUT_SECONDS = 12L
-        private val PACKAGE_NAME = Regex("[A-Za-z0-9_]+(\\\\.[A-Za-z0-9_]+)+")
-        private val PERMISSION_NAME = Regex("android\\\\.permission\\\\.[A-Z0-9_]+")
+        private val PACKAGE_NAME = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
+        private val PERMISSION_NAME = Regex("android\\.permission\\.[A-Z0-9_]+")
     }
 }
