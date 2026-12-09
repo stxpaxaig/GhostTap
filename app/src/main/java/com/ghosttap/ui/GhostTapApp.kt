@@ -5422,7 +5422,7 @@ private fun BluetoothDiscoveryScreen(
                             color = Dim, fontFamily = FontFamily.Monospace
                         )
                         target.likely?.takeIf { it.isNotBlank() }?.let {
-                            Text("Possible identity: $dollar" + "it", color = Dim, style = MaterialTheme.typography.bodySmall)
+                            Text("Possible identity: $it", color = Dim, style = MaterialTheme.typography.bodySmall)
                         }
                         Text("Tap to inspect device and connection options", color = Accent, style = MaterialTheme.typography.bodySmall)
                     }
