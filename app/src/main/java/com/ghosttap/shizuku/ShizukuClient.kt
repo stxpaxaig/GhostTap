@@ -11,8 +11,7 @@ import rikka.shizuku.Shizuku
 /**
  * Official Shizuku/Sui API adapter.
  *
- * The UserService is intentionally limited to a fixed read-only system-inspection
- * allowlist. Ghost Tap does not accept arbitrary shell text through this API.
+ * The UserService exposes fixed inspections and typed package writes. Arbitrary shell text is never accepted.
  */
 class ShizukuClient(private val context: Context) {
     companion object {
@@ -109,6 +108,23 @@ class ShizukuClient(private val context: Context) {
         require(commandId in ALLOWED_DIAGNOSTICS) { "Diagnostic is not allowlisted" }
         val service = remote ?: throw IllegalStateException("Shizuku execution service is not connected")
         return service.runReadOnly(commandId)
+    }
+
+    @Throws(RemoteException::class)
+    fun runWriteOperation(operationId: String, packageName: String, permissionName: String = ""): String {
+        require(operationId in setOf("package_force_stop", "package_enable", "package_disable", "permission_grant", "permission_revoke")) {
+            "Write operation is not allowlisted"
+        }
+        require(Regex("[A-Za-z0-9_]+(\\\\.[A-Za-z0-9_]+)+").matches(packageName)) {
+            "Invalid Android package name"
+        }
+        if (operationId.startsWith("permission_")) {
+            require(Regex("android\\\\.permission\\\\.[A-Z0-9_]+").matches(permissionName)) {
+                "Invalid Android permission name"
+            }
+        }
+        val service = remote ?: throw IllegalStateException("Shizuku execution service is not connected")
+        return service.runWriteOperation(operationId, packageName, permissionName)
     }
 
     fun unbind() {
