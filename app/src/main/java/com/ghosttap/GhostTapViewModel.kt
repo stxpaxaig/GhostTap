@@ -2313,7 +2313,17 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             log("BLE", targetId, "Already connected/connecting — ignoring duplicate CONNECT")
             return
         }
-        val device = bluetoothAdapter?.getRemoteDevice(address) ?: run {
+        val device = try {
+            bluetoothAdapter?.getRemoteDevice(address)
+        } catch (e: IllegalArgumentException) {
+            log("BLE", targetId, "Rejected invalid Bluetooth address '$address': ${e.message}")
+            setGattStatus(targetId, "This device has an invalid Bluetooth address — scan again and retry.")
+            return
+        } catch (e: SecurityException) {
+            log("BLE", targetId, "Bluetooth address lookup blocked by Android: ${e.message}")
+            setGattStatus(targetId, "Android blocked Bluetooth access — check the Nearby devices permission.")
+            return
+        } ?: run {
             setGattStatus(targetId, "This phone has no Bluetooth — can't connect.")
             return
         }
@@ -2340,7 +2350,8 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             }
             connectTimeoutJobs.remove(targetId)
         }
-        val gatt = device.connectGatt(appContext, false, object : BluetoothGattCallback() {
+        val gatt = try {
+            device.connectGatt(appContext, false, object : BluetoothGattCallback() {
             override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
                 val priorSessionState = connectionEngine.get(targetId)?.state
                 val hadLiveSession = connectionEngine.isLive(targetId) ||
@@ -2607,7 +2618,29 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 )
                 log("BLE", targetId, "NOTIFY ${characteristic.uuid} = ${value.toHexString()}")
             }
-        })
+            })
+        } catch (e: SecurityException) {
+            connectTimeoutJobs[targetId]?.cancel()
+            connectTimeoutJobs.remove(targetId)
+            connectionEngine.disconnected(targetId, "Android denied BLE connection access: ${e.message}")
+            setGattStatus(targetId, "Android blocked the Bluetooth connection — check Nearby devices permission, then retry.")
+            log("BLE", targetId, "connectGatt blocked by Android: ${e.message}")
+            return
+        } catch (e: IllegalArgumentException) {
+            connectTimeoutJobs[targetId]?.cancel()
+            connectTimeoutJobs.remove(targetId)
+            connectionEngine.disconnected(targetId, "Android rejected BLE connection parameters: ${e.message}")
+            setGattStatus(targetId, "Android rejected this Bluetooth connection request — scan again and retry.")
+            log("BLE", targetId, "connectGatt rejected request: ${e.message}")
+            return
+        } catch (e: RuntimeException) {
+            connectTimeoutJobs[targetId]?.cancel()
+            connectTimeoutJobs.remove(targetId)
+            connectionEngine.disconnected(targetId, "BLE connection setup failed: ${e.message}")
+            setGattStatus(targetId, "Bluetooth connection couldn't start: ${e.message ?: "Android error"}.")
+            log("BLE", targetId, "connectGatt runtime failure: ${e.message}")
+            return
+        }
         gattMap[targetId] = gatt
         connectionEngine.attachHandle(targetId, gatt)
     }
