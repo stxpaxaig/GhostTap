@@ -211,6 +211,12 @@ class UsbSerialManager(private val context: Context) {
         }
     }
 
+    /** Physical attachment check; a bulkTransfer timeout alone is not a disconnect. */
+    fun isDeviceAttached(device: UsbDevice?): Boolean {
+        if (device == null) return false
+        return usbManager.deviceList.values.any { it.deviceName == device.deviceName }
+    }
+
     fun isConnected(): Boolean = driver?.isOpen == true
 }
 
