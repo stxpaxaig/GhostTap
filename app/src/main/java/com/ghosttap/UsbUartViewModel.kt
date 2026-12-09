@@ -1035,6 +1035,19 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
                 try {
                     val driver = usbManager.driver ?: break
                     val len = driver.read(buffer, 100)
+                    if (len < 0 && !usbManager.isDeviceAttached(usbManager.currentDevice)) {
+                        withContext(Dispatchers.Main) {
+                            val id = activeConnectionId
+                            if (id != null) connectionEngine.disconnected(id, "USB device was physically removed")
+                            usbManager.closeDevice()
+                            activeConnectionId = null
+                            isConnected = false
+                            usbStatus = "USB device disconnected — reconnect the cable and connect again"
+                            log(usbStatus)
+                            pubUsbState(false, usbStatus)
+                        }
+                        break
+                    }
                     if (len > 0) {
                         activeConnectionId?.let(connectionEngine::inbound)
                         val data = buffer.copyOf(len)
@@ -1105,6 +1118,15 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
         if (rawLog.length > 20000) {
             rawLog = rawLog.takeLast(16000)
         }
+    }
+
+    override fun onCleared() {
+        rxJob?.cancel()
+        activeConnectionId?.let { connectionEngine.closed(it, "USB UART workspace closed") }
+        activeConnectionId = null
+        usbManager.closeDevice()
+        usbManager.unregister()
+        super.onCleared()
     }
 
     fun copyLog(): String = rawLog
