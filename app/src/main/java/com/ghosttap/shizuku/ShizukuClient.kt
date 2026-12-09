@@ -17,8 +17,8 @@ class ShizukuClient(private val context: Context) {
     companion object {
         const val REQUEST_PERMISSION_CODE = 0x4754
         const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
-        private const val SERVICE_TAG = "ghosttap.readonly.diagnostics"
-        private const val SERVICE_VERSION = 1
+        private const val SERVICE_TAG = "ghosttap.execution.v2"
+        private const val SERVICE_VERSION = 2
         private val ALLOWED_DIAGNOSTICS = setOf("identity", "device", "third_party_apps", "battery", "wifi_state", "processes", "storage", "memory", "network_interfaces", "app_permissions", "bluetooth_state", "connectivity", "wifi_detail", "location", "sensors", "usb", "power", "thermal", "activity_services", "activity_processes", "packages_all", "package_features", "package_libraries", "jobs", "alarms", "notifications", "device_idle", "netstats", "mounts", "kernel", "properties", "selinux")
     }
 
