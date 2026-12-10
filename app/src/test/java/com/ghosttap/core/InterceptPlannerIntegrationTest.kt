@@ -77,4 +77,16 @@ class InterceptPlannerIntegrationTest {
         assertEquals("stations", step.args["group"])
         assertTrue(step.auto)
     }
+    @Test fun droneRemoteIdIntentSelectsSharedObservationReview() {
+        val id = "intel.intercept.remote-id-observations"
+        register(id)
+        val plan = Planner.planFor(
+            IntelTarget(kind = "MANUAL", title = "Find drones using Remote ID", text = "Show nearby UAV broadcasts"),
+            CapabilityRegistry
+        )
+        val step = plan.firstOrNull { it.capabilityId == id }
+        assertNotNull(step)
+        assertEquals("24", step!!.args["hours"])
+        assertTrue(step.auto)
+    }
 }
