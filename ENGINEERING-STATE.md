@@ -401,3 +401,11 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Added `InterceptSatnogsProvider` and READ operation `intel.intercept.lookup-satellite-transmitters`. It queries only the requested NORAD ID, normalizes frequency ranges, preserves transmitter modes/status/baud/service and publishes CC BY-SA 4.0 REFERENCE evidence into the existing CelesTrak satellite encounter.
 - The provider uses bounded HTTPS fetches, a 2 MB response cap, 8-second timeouts and 24-hour per-NORAD caching with stale-cache fallback. The source attribution/license is included in both evidence metadata and `licenses/SATNOGS-DB-ATTRIBUTION.md`.
 - Tests cover parsing, filtering, empty results, license attribution and shared-encounter evidence grading. The new commit's CI run must pass before this provider is considered build-verified.
+
+
+## 36. SatNOGS Planner routing and bounded Android-compatible fetch (2026-12-10)
+
+- Corrected the SatNOGS evidence test to verify the encounter through `WorldEncounterRegistry.get(targetId)`; `WorldEncounter` itself has a generated `id`, not a `targetId` property.
+- Added Planner routing for ISS transmitter-frequency requests (NORAD 25544), explicit NORAD frequency requests, and a non-auto lookup step when the satellite ID is missing. Satellite-frequency requests no longer get misrouted to a generic CelesTrak TLE refresh.
+- Replaced Java 9 `InputStream.readNBytes` with a bounded streaming reader for compatibility with the Android min-SDK, and renamed the URL builder to avoid a same-name default-argument ambiguity.
+- Build #1024 / run `48578107109` exposed one test compile error: the test incorrectly expected a `targetId` property on `WorldEncounter`. The assertion has been corrected to query the registry by the target key. The next CI run is the validation boundary; no SatNOGS APK is declared ready until tests and APK packaging both pass.

@@ -1098,4 +1098,4 @@
 | Pinned iNTERCEPT source | Ghost Tap implementation | Status |
 |---|---|---|
 | `utils/kiwisdr.py` | `KiwiSdrProtocol`, `KiwiSdrSessionManager`, `KiwiSdrPlaybackService`, `ConnectionEngine.shared` | Partial: live remote session, foreground lifetime and shared connection state; automatic reconnect and live-device validation remain |
-| `utils/satnogs.py` | `InterceptSatnogsProvider`, `intel.intercept.lookup-satellite-transmitters` | Integrated: per-NORAD public API lookup, CC BY-SA attribution, shared satellite encounter and tests |
+| `utils/satnogs.py` | `InterceptSatnogsProvider`, `intel.intercept.lookup-satellite-transmitters`, Planner satellite-radio route | Implementation committed; CI rerun pending: per-NORAD public API lookup, CC BY-SA attribution, shared satellite encounter and tests |

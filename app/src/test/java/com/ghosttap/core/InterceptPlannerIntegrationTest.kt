@@ -31,6 +31,47 @@ class InterceptPlannerIntegrationTest {
         assertTrue(step.auto)
     }
 
+    @Test fun issTransmitterFrequencyIntentSelectsSatnogsReferenceLookup() {
+        val id = "intel.intercept.lookup-satellite-transmitters"
+        register(id)
+        val plan = Planner.planFor(
+            IntelTarget(kind = "MANUAL", title = "What frequencies does the ISS use?", text = "Show downlink and uplink information"),
+            CapabilityRegistry
+        )
+        val step = plan.firstOrNull { it.capabilityId == id }
+        assertNotNull(step)
+        assertEquals("25544", step!!.args["norad_id"])
+        assertTrue(step.auto)
+        assertFalse(plan.any { it.capabilityId == "intel.intercept.refresh-satellite-elements" })
+    }
+
+    @Test fun explicitNoradFrequencyIntentRoutesToSatnogsLookup() {
+        val id = "intel.intercept.lookup-satellite-transmitters"
+        register(id)
+        val plan = Planner.planFor(
+            IntelTarget(kind = "MANUAL", title = "Show downlink frequencies for NORAD 28654", text = "Satellite transmitter catalog"),
+            CapabilityRegistry
+        )
+        val step = plan.firstOrNull { it.capabilityId == id }
+        assertNotNull(step)
+        assertEquals("28654", step!!.args["norad_id"])
+        assertTrue(step.auto)
+    }
+
+    @Test fun satelliteFrequencyWithoutIdRequestsInputInsteadOfRefreshingTles() {
+        val id = "intel.intercept.lookup-satellite-transmitters"
+        register(id)
+        val plan = Planner.planFor(
+            IntelTarget(kind = "MANUAL", title = "What are the satellite transmitter frequencies?", text = "Show uplinks and downlinks"),
+            CapabilityRegistry
+        )
+        val step = plan.firstOrNull { it.capabilityId == id }
+        assertNotNull(step)
+        assertTrue(step!!.args.isEmpty())
+        assertFalse(step.auto)
+        assertFalse(plan.any { it.capabilityId == "intel.intercept.refresh-satellite-elements" })
+    }
+
     @Test fun satelliteIntentSelectsRelevantCelestrakGroup() {
         val id = "intel.intercept.refresh-satellite-elements"
         register(id)

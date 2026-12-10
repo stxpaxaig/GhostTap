@@ -96,7 +96,9 @@ class InterceptSatnogsProviderTest {
         )
 
         val encounter = InterceptSatnogsProvider.recordReport(report)
-        assertEquals("public:satellite:norad:25544", encounter.targetId)
+        val sharedEncounter = WorldEncounterRegistry.get("public:satellite:norad:25544")
+        assertNotNull(sharedEncounter)
+        assertEquals(encounter.id, sharedEncounter!!.id)
         assertEquals(WorldDomain.INFRASTRUCTURE, encounter.domain)
         assertFalse(encounter.isIdentityConfirmed)
         assertEquals(WorldEvidenceGrade.REFERENCE, encounter.evidence.single().grade)

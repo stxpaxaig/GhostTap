@@ -232,8 +232,29 @@ object Planner {
             )
         }
 
+        val satelliteRadioIntent =
+            Regex("(?i)\\b(satellite|iss|norad)\\b").containsMatchIn(text) &&
+                Regex("(?i)\\b(frequencies?|freq|transmitter|downlink|uplink|beacon|radio|mode)\\b").containsMatchIn(text)
+        if (satelliteRadioIntent) {
+            val noradId = Regex("(?i)\\bNORAD\\s*#?\\s*(\\d{1,6})\\b").find(text)
+                ?.groupValues?.get(1)
+                ?: if (Regex("(?i)\\bISS\\b|International Space Station").containsMatchIn(text)) "25544" else null
+            val args = buildMap {
+                noradId?.let { put("norad_id", it) }
+            }
+            add(
+                PlanStep(
+                    "intel.intercept.lookup-satellite-transmitters",
+                    args,
+                    why = "Asked for satellite transmitter/downlink/uplink information — query the attributed SatNOGS catalogue. Records are reference data, not live RF observations.",
+                    auto = noradId != null
+                )
+            )
+        }
+
         if (Regex("(?i)\\b(satellite|tle|orbital\\s+elements|celestrak|satnogs)\\b").containsMatchIn(text) &&
-            !Regex("(?i)\\b(pass|passes|overhead|visible|over me)\\b").containsMatchIn(text)
+            !Regex("(?i)\\b(pass|passes|overhead|visible|over me)\\b").containsMatchIn(text) &&
+            !satelliteRadioIntent
         ) {
             val group = when {
                 lower.contains("starlink") -> "starlink"

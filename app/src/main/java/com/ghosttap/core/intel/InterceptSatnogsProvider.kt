@@ -12,7 +12,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -112,7 +114,7 @@ object InterceptSatnogsProvider {
     private data class CacheEntry(val report: SatnogsTransmitterReport, val fetchedAtMs: Long)
     private val cache = ConcurrentHashMap<Int, CacheEntry>()
 
-    fun apiUrl(noradId: Int): String {
+    fun buildApiUrl(noradId: Int): String {
         require(noradId in 1..999_999) { "NORAD ID is out of range." }
         return "${API_BASE_URL}?satellite__norad_cat_id=$noradId&format=json"
     }
@@ -126,7 +128,7 @@ object InterceptSatnogsProvider {
             return@withContext cached.report
         }
 
-        val url = apiUrl(noradId)
+        val url = buildApiUrl(noradId)
         try {
             val retrievedAt = System.currentTimeMillis()
             val report = parseTransmitterList(fetchJson(url), noradId, retrievedAt, url)
@@ -150,7 +152,7 @@ object InterceptSatnogsProvider {
         json: String,
         noradId: Int,
         retrievedAtMs: Long,
-        apiUrl: String = apiUrl(noradId)
+        apiUrl: String = buildApiUrl(noradId)
     ): SatnogsTransmitterReport {
         require(noradId in 1..999_999 && retrievedAtMs > 0L)
         require(json.toByteArray(Charsets.UTF_8).size <= MAX_RESPONSE_BYTES) {
@@ -251,12 +253,25 @@ object InterceptSatnogsProvider {
         try {
             val status = connection.responseCode
             if (status !in 200..299) throw IOException("SatNOGS DB returned HTTP $status")
-            val bytes = connection.inputStream.use { it.readNBytes(MAX_RESPONSE_BYTES + 1) }
-            if (bytes.size > MAX_RESPONSE_BYTES) throw IOException("SatNOGS response exceeded the 2 MB limit")
+            val bytes = connection.inputStream.use { it.readBounded(MAX_RESPONSE_BYTES) }
             return bytes.toString(Charsets.UTF_8)
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun InputStream.readBounded(maxBytes: Int): ByteArray {
+        val output = ByteArrayOutputStream(minOf(maxBytes, 8_192))
+        val buffer = ByteArray(8_192)
+        var total = 0
+        while (true) {
+            val count = read(buffer)
+            if (count < 0) break
+            total += count
+            if (total > maxBytes) throw IOException("SatNOGS response exceeded the 2 MB limit")
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
     }
 
     private fun JSONObject.text(key: String): String =
