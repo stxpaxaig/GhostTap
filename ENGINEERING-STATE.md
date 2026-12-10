@@ -453,3 +453,13 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Corrected the extension scope. Tightened baseline eligibility to local radio/proximity channels only, excluded remote HTTP/API sessions, and added native Wi-Fi frequency/RSSI metadata so actual Android scan observations can contribute useful baseline measurements.
 - The existing VNIC fallback can be in-memory when Room is unavailable. Baseline capture now requires the Room-backed durable store; the in-memory fallback cannot falsely report a persistent baseline.
 - Added regression tests for the visibility fix, remote-session exclusion, non-durable memory fallback, and Wi-Fi frequency/RSSI aggregation. Next exact-head CI run is the validation gate.
+
+
+## 41. Build #1044 — TSCM baseline and evidence correlation validated (2026-12-10)
+
+- Canonical main head validated: `4d6a14172359fb92a3cd9ee827d2d75b02076b7c`.
+- GitHub Actions run: https://github.com/stxpaxaig/GhostTap/actions/runs/48629128310. Both jobs completed successfully: Android APK build/package and JVM compile/unit tests.
+- JVM report artifact: `ghosttap-jvm-test-reports`, artifact ID `16447830792`. Downloaded report archive contains 90 HTML class reports and records **1,935 tests, 0 failures, 3 ignored**. Focused reports: `InterceptEvidenceCorrelationEngineTest` 6/0/0; `InterceptTscmBaselineEngineTest` 7/0/0; `InterceptPlannerIntegrationTest` 15/0/0 (tests/failures/ignored).
+- APK artifact: `ghosttap-debug`, artifact ID `16448940547`; extracted `app-debug.apk` size **62,590,462 bytes**; SHA-256 `0d160b71f7f78f423ab84814c85cf1c281726eaf8bb50fa70a3d4d91af9b7ba7`.
+- Android workflow steps verified ESP32-C6 runtime staging, debug APK build, embedded C6 classes/native linkage, and APK artifact upload.
+- This validates the baseline/correlation source at the exact head and packages an installable debug APK. It does not prove live TSCM coverage, physical radio behavior, or runtime operation on the user's phone.
