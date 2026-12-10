@@ -2,6 +2,7 @@ package com.ghosttap.core.intel
 
 import com.ghosttap.core.vnic.WorldEncounterRegistry
 import com.ghosttap.core.vnic.WorldEvidenceGrade
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -45,7 +46,7 @@ class InterceptTleProviderTest {
         assertTrue(InterceptTleProvider.parseTleSet(raw).isEmpty())
     }
 
-    @Test fun rejectsUnsupportedGroupsAndOversizedPayloads() {
+    @Test fun rejectsUnsupportedGroupsAndOversizedPayloads() = runBlocking {
         assertNotNull(runCatching { InterceptTleProvider.fetchAndPublish("all") }.exceptionOrNull())
         assertNotNull(runCatching { InterceptTleProvider.parseTleSet("x".repeat(2_000_001)) }.exceptionOrNull())
     }
