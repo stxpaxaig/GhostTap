@@ -1,8 +1,9 @@
 # Ghost Tap — Engineering State / Handoff Checkpoint
 
-Checkpoint date: 2026-12-09 (America/Los_Angeles)
+Checkpoint date: 2026-12-10 (America/Los_Angeles)
 Canonical repository: https://github.com/stxpaxaig/GhostTap
 Canonical branch: `main`
+Current main head at checkpoint: `752c7e8a9ac6efa34c604beb3e76ab83587faa20` (documentation reconciled after the `3a250cfd` source commit).
 Historical baseline: `5d53804987e663a871445acc3817abc08f5a5810` (2026-12-01); see Section 17 for current build and handoff state.
 
 This file is the engineering handoff record. Update it whenever implementation, protocol references, verified behavior, or build status changes. Do not infer implementation from a capability catalog or roadmap.
