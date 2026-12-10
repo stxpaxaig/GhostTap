@@ -1,0 +1,106 @@
+package com.ghosttap.core.vnic
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class WorldEvidenceIngestionTest {
+    @Test fun remoteReferenceKeepsProviderAndSeparateSourceAndRetrievalTimes() {
+        WorldEncounterRegistry.clear()
+        try {
+            val sourceTime = 1_700_000_000_000L
+            val retrievedTime = sourceTime + 60_000L
+            val evidence = WorldEvidence(
+                channel = WorldChannel.HTTP_API,
+                grade = WorldEvidenceGrade.REFERENCE,
+                sourceId = "test.public-feed",
+                summary = "Public feed snapshot",
+                confidence = 0.9
+            )
+            val encounter = WorldEvidenceIngestion.publish(
+                targetId = "public:test-feed",
+                domain = WorldDomain.ENERGY,
+                evidence = evidence,
+                provenance = EvidenceProvenance(
+                    sourceFamily = "intercept.public-space-weather",
+                    acquisition = "remote-public-api",
+                    sourceUri = "https://example.org/feed.json",
+                    sourceRevision = "test-revision",
+                    sourceObservedAtMs = sourceTime,
+                    retrievedAtMs = retrievedTime
+                )
+            )
+            val stored = encounter.evidence.single()
+            assertEquals(sourceTime, stored.observedAt)
+            assertEquals("intercept.public-space-weather", stored.metadata["provenance.source_family"])
+            assertEquals("remote-public-api", stored.metadata["provenance.acquisition"])
+            assertEquals(retrievedTime.toString(), stored.metadata["provenance.retrieved_at_ms"])
+            assertEquals("https://example.org/feed.json", stored.metadata["provenance.source_uri"])
+            assertEquals("test-revision", stored.metadata["provenance.source_revision"])
+            assertEquals("UNKNOWN", encounter.identity)
+            assertFalse(encounter.isIdentityConfirmed)
+        } finally {
+            WorldEncounterRegistry.clear()
+        }
+    }
+
+    @Test fun intakeDoesNotPromoteReferenceToPhysicalObservation() {
+        WorldEncounterRegistry.clear()
+        try {
+            val encounter = WorldEvidenceIngestion.publish(
+                targetId = "remote:receiver",
+                domain = WorldDomain.RADIO,
+                evidence = WorldEvidence(
+                    channel = WorldChannel.REPOSITORY,
+                    grade = WorldEvidenceGrade.REFERENCE,
+                    sourceId = "remote.receiver.directory",
+                    summary = "Receiver directory entry"
+                ),
+                provenance = EvidenceProvenance(
+                    sourceFamily = "intercept.remote-receiver-directory",
+                    acquisition = "remote-directory"
+                ),
+                candidateLabel = "Possible KiwiSDR receiver",
+                candidateConfidence = 0.8
+            )
+            assertEquals(WorldEvidenceGrade.REFERENCE, encounter.evidence.single().grade)
+            assertFalse(encounter.evidence.single().isPhysicalWorldEvidence)
+            assertEquals("UNKNOWN", encounter.identity)
+            assertEquals("Possible KiwiSDR receiver", encounter.leadingCandidate()?.label)
+        } finally {
+            WorldEncounterRegistry.clear()
+        }
+    }
+
+    @Test fun identityProofCannotEnterIntakeWithoutVerifiedGrade() {
+        val error = runCatching {
+            WorldEvidenceIngestion.publish(
+                targetId = "target",
+                domain = WorldDomain.DEVICE,
+                evidence = WorldEvidence(
+                    channel = WorldChannel.BLE,
+                    grade = WorldEvidenceGrade.OBSERVED,
+                    sourceId = "test.adapter",
+                    summary = "Observed device",
+                    identityProof = true
+                ),
+                provenance = EvidenceProvenance(
+                    sourceFamily = "android-native",
+                    acquisition = "live-scan"
+                )
+            )
+        }.exceptionOrNull()
+        assertNotNull(error)
+        assertTrue(error?.message.orEmpty().contains("VERIFIED"))
+    }
+
+    @Test fun nonHttpsProviderUrlIsRejected() {
+        val error = runCatching {
+            EvidenceProvenance(
+                sourceFamily = "external",
+                acquisition = "api",
+                sourceUri = "http://example.org/feed"
+            )
+        }.exceptionOrNull()
+        assertNotNull(error)
+    }
+}

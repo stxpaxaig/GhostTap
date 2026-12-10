@@ -5,8 +5,9 @@ import com.ghosttap.core.vnic.WorldChannel
 import com.ghosttap.core.vnic.WorldDomain
 import com.ghosttap.core.vnic.WorldEvidence
 import com.ghosttap.core.vnic.WorldEvidenceGrade
+import com.ghosttap.core.vnic.EvidenceProvenance
+import com.ghosttap.core.vnic.WorldEvidenceIngestion
 import com.ghosttap.core.vnic.WorldEncounter
-import com.ghosttap.core.vnic.WorldEncounterRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -200,10 +201,17 @@ object InterceptSpaceWeatherProvider {
                 "stale" to snapshot.stale.toString()
             )
         )
-        return WorldEncounterRegistry.observe(
+        return WorldEvidenceIngestion.publish(
             targetId = "public:space-weather:noaa-swpc",
             domain = WorldDomain.ENERGY,
-            evidence = evidence
+            evidence = evidence,
+            provenance = EvidenceProvenance(
+                sourceFamily = "intercept.public-space-weather",
+                acquisition = "remote-public-api",
+                sourceUri = SOURCE_BASE,
+                sourceObservedAtMs = parseUtcMillis(snapshot.kpTime ?: snapshot.solarWindTime),
+                retrievedAtMs = snapshot.retrievedAtMs
+            )
         )
     }
 

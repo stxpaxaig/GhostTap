@@ -4,8 +4,9 @@ import com.ghosttap.core.vnic.WorldChannel
 import com.ghosttap.core.vnic.WorldDomain
 import com.ghosttap.core.vnic.WorldEvidence
 import com.ghosttap.core.vnic.WorldEvidenceGrade
+import com.ghosttap.core.vnic.EvidenceProvenance
+import com.ghosttap.core.vnic.WorldEvidenceIngestion
 import com.ghosttap.core.vnic.WorldEncounter
-import com.ghosttap.core.vnic.WorldEncounterRegistry
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.UUID
@@ -251,10 +252,16 @@ object SignalIntelligenceEngine {
                 put("warnings", warnings.joinToString(" | ").take(1000))
             }
         )
-        val encounter = WorldEncounterRegistry.observe(
+        val encounter = WorldEvidenceIngestion.publish(
             targetId = targetId,
             domain = WorldDomain.RADIO,
             evidence = evidence,
+            provenance = EvidenceProvenance(
+                sourceFamily = "ghosttap.signal-analysis",
+                acquisition = acquisition,
+                sourceUri = "https://github.com/stxpaxaig/GhostTap",
+                sourceRevision = "cba48ada882fa614e2dde08aa90fcc90eebee9a8"
+            ),
             candidateLabel = protocolId,
             candidateConfidence = confidence.coerceIn(0.0, 1.0),
             candidateRationale = "A local timing decoder validated the capture as $protocolId. This identifies a protocol candidate, not the transmitting device."
