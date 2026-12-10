@@ -366,3 +366,14 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Full user directive is now preserved verbatim at `docs/GHOSTTAP-INTERCEPT-MASTER-DIRECTIVE.md`; archive SHA-256: `5451f42ba33620a22521b5e7269fa85b4b769e8c083ebd6be3e7c97ba13f0ac0`.
 - Latest code commit before this bookmark update: `ee6839738d82712aaab1d6c354fa061899d2248a`. Matching CI run #985 / ID `48542537593` was in progress at the time of this note; do not treat it as a successful artifact until both jobs and artifact are verified.
 - This remains staged integration, not completion of all 35 modes or every upstream utility. Next priorities: SGP4 pass prediction/ground tracks, KiwiSDR WebSocket session/audio, remaining software-only public data and remote-agent trust, imported DSP/audio paths, and hardware-specific SDR adapters.
+
+
+## 32. iNTERCEPT signal intelligence expansion and verified simulator build (2026-12-10)
+
+- The full directive archive is preserved at `docs/GHOSTTAP-INTERCEPT-MASTER-DIRECTIVE.md`; exact archive SHA-256 `5451f42ba33620a22521b5e7269fa85b4b769e8c083ebd6be3e7c97ba13f0ac0`. Its two named URLs are the official iNTERCEPT site and `smittix/intercept` repository (same project, not two separate codebases).
+- Complete pinned source manifest: 676 files, 59 routes, 140 utility modules, 137 tests, revision `d1a655e41123ee25d5b2179d7706be90cbd568b7`.
+- Source tool/dependency census and per-family integration status are documented in `docs/INTERCEPT-INTEGRATION-AUDIT.md`. Full Apache-2.0 license and selected-port attribution notice are under `licenses/`. No uncleared third-party dataset is bundled.
+- New code prepared for canonical `main`: 20-entry frequency/modulation heuristic engine; SigID Wiki semantic API provider; combined READ operation and Planner route; tests for regional/frequency/modulation/bandwidth scoring, semantic metadata parsing/ranking, URL validation and evidence grades. These additions must pass their own CI before being called build-verified.
+- Previous mainline build #1015 / run ID `48548118524` passed JVM unit tests and APK packaging at SHA `aeaa7bd679ed6f7783c96376ce6fce86b8a0878b`. ESP32sim native runtime build and embedded C6 class/native-link verification succeeded. Artifact `ghosttap-debug` ID `16407972098`, 43,317,794 bytes, SHA-256 `d1df82d23256d3cf105f83771e46ae1ed0a0c7afcfd6b190eead575dfaa81fe4`.
+- Build #1015 includes public ADS-B with readsb seconds-to-ms conversion, `seen_pos` observation time and ADS-B/MLAT/TIS-B metadata; SGP4/SDP4 pass prediction and trajectory/ground-track generation; ASTM F3411 Remote ID BLE parser/ingestion; and provenance-aware native scan intake. It does not prove physical RF reception.
+- Signal heuristic/SigID Wiki files are the next validation boundary. KiwiSDR is still directory-only; remaining protocol families and host/hardware tools remain open. Continue full source audit and implementation; the bookmark is a continuity record, never a scope limit.

@@ -156,6 +156,42 @@ object Planner {
 
         // iNTERCEPT software-only sources: route natural-language intent into
         // the same registered operations and world-evidence pipeline.
+
+        val signalFrequencyMatch = Regex("(?i)\b(\d+(?:\.\d+)?)\s*(ghz|mhz|khz|hz)\b").find(text)
+        if (signalFrequencyMatch != null && Regex("(?i)\b(signal|frequency|freq|rf|protocol|identify|guess|what)\b").containsMatchIn(text)) {
+            val value = signalFrequencyMatch.groupValues[1].toDoubleOrNull()
+            val unit = signalFrequencyMatch.groupValues[2].lowercase()
+            val multiplier = when (unit) { "ghz" -> 1_000_000_000.0; "mhz" -> 1_000_000.0; "khz" -> 1_000.0; else -> 1.0 }
+            val frequencyHz = value?.takeIf { it.isFinite() && it > 0.0 }?.let { (it * multiplier).toLong() }
+            if (frequencyHz != null) {
+                val modulation = Regex("(?i)\b(NFM|WFM|FM|AM|FSK|GFSK|OOK|ASK|OFDM|PPM|CW|SSB|USB|LSB|LORA|DSSS|FHSS|D-STAR|DMR)\b")
+                    .find(text)?.value?.uppercase()
+                val bandwidthMatch = Regex("(?i)\b(\d+(?:\.\d+)?)\s*(khz|mhz)\s*(?:bandwidth|bw)\b").find(text)
+                val bandwidthHz = bandwidthMatch?.let { match ->
+                    val amount = match.groupValues[1].toDoubleOrNull() ?: return@let null
+                    (amount * if (match.groupValues[2].equals("mhz", true)) 1_000_000.0 else 1_000.0).toLong()
+                }
+                val region = when {
+                    lower.contains("uk/eu") || lower.contains("europe") -> "UK/EU"
+                    lower.contains("global") -> "GLOBAL"
+                    else -> "US"
+                }
+                val args = buildMap {
+                    put("frequency_hz", frequencyHz.toString())
+                    modulation?.let { put("modulation", it) }
+                    bandwidthHz?.let { put("bandwidth_hz", it.toString()) }
+                    put("region", region)
+                }
+                add(
+                    PlanStep(
+                        "intel.intercept.identify-signal", args,
+                        why = "Asked to identify a signal frequency — run the local iNTERCEPT heuristic and enrich it with public SigID Wiki references.",
+                        auto = true
+                    )
+                )
+            }
+        }
+
         if (Regex("(?i)\\b(kiwisdr|kiwi\\s+sdr|websdr|remote\\s+sdr|shortwave\\s+receiver)\\b").containsMatchIn(text)) {
             val frequencyMatch = Regex("(?i)\\b(\\d+(?:\\.\\d+)?)\\s*(khz|mhz)\\b").find(text)
             val frequencyKhz = frequencyMatch?.let { match ->

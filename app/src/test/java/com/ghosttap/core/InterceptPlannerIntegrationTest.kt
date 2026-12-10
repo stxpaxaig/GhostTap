@@ -90,4 +90,21 @@ class InterceptPlannerIntegrationTest {
         assertEquals("24", step!!.args["hours"])
         assertTrue(step.auto)
     }
+
+    @Test fun measuredSignalFrequencyIntentSelectsLocalAndWikiIdentification() {
+        val id = "intel.intercept.identify-signal"
+        register(id)
+        val plan = Planner.planFor(
+            IntelTarget(kind = "MANUAL", title = "Identify the signal at 433.92 MHz with OOK modulation and 12.5 kHz bandwidth", text = "What protocol could this be?"),
+            CapabilityRegistry
+        )
+        val step = plan.firstOrNull { it.capabilityId == id }
+        assertNotNull(step)
+        assertEquals("433920000", step!!.args["frequency_hz"])
+        assertEquals("OOK", step.args["modulation"])
+        assertEquals("12500", step.args["bandwidth_hz"])
+        assertEquals("US", step.args["region"])
+        assertTrue(step.auto)
+    }
+
 }

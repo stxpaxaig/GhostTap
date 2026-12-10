@@ -203,8 +203,45 @@ The original master directive is preserved verbatim in `docs/GHOSTTAP-INTERCEPT-
 - Upstream capability family: iNTERCEPT `routes/adsb.py`, aircraft database and event/position pipeline. The original route is primarily a local SDR/dump1090 orchestration service; Ghost Tap does not port the Linux process manager or imply that the phone can receive ADS-B RF.
 - Software-only provider: `https://api.adsb.lol/v2/point/{lat}/{lon}/{radiusNm}`. The API supports unauthenticated public position snapshots, a maximum 250 nautical-mile radius, and returns the readsb-style aircraft array plus feed/server timestamps. Requests are bounded by HTTPS host allowlist, 10-second connect/read timeouts, a 2 MB response cap, radius validation and a short observer-specific cache.
 - Ghost Tap implementation: `InterceptAdsbProvider`; canonical operation `intel.intercept.find-public-aircraft`; planner routes nearby-aircraft intent to the operation and uses the phone's last-known location when coordinates are omitted. The operation returns an actionable permission/location error if no usable fix exists.
-- Every aircraft record enters `WorldEvidenceIngestion` → `WorldEncounterRegistry` as HTTP_API / REFERENCE evidence under `public:aircraft:icao:{hex}`. Feed time and per-aircraft `seen` age are preserved separately from local retrieval time. ICAO/callsign/registration remain unconfirmed candidates; no local RF reception or verified physical identity is claimed.
+- Every aircraft record enters `WorldEvidenceIngestion` → `WorldEncounterRegistry` as HTTP_API / REFERENCE evidence under `public:aircraft:address:{hex}`. readsb Unix-second `now` is converted to milliseconds; `seen_pos` determines position-observation time, while `seen` remains separate last-message age. ADS-B, MLAT and TIS-B source types and field lists are preserved. Transponder address/callsign/registration remain unconfirmed candidates; no local RF reception or verified physical identity is claimed.
 - Dataset/API license: adsb.lol publishes the feed under ODbL 1.0; Ghost Tap includes provider attribution and records `license=ODbL-1.0` in each observation. ODbL share-alike obligations apply to derivative databases; this integration does not bundle a static aircraft database.
 - Tests: parser and malformed-record handling, endpoint allowlist, source/retrieval timestamp separation, ODbL metadata, reference-grade non-promotion, and natural-language planner selection.
 - Remaining limitation: this stage is a bounded live public-feed lookup, not an aircraft history store, RF decoder, alert service, or complete ADS-B Exchange/iNTERCEPT route port. Feed availability, rate limits and geographic coverage are external.
 
+
+
+## 19. Complete iNTERCEPT file census and tool inventory
+
+- `docs/INTERCEPT-SOURCE-MANIFEST.md` records all 676 blobs from the pinned recursive Git tree, including 59 route modules, 140 utility modules, 137 test files and every other tracked UI/data/configuration/docs/deployment file. The tree was not truncated.
+- The source project website advertises 35 modes and 200+ protocols; this is broader than the subset currently ported.
+- Python dependencies: Flask, Flask-WTF, Flask-Compress, Flask-Limiter, Requests, Werkzeug, Flask-Sock, simple-websocket, websocket-client, Skyfield, PySerial and Bleak. Optional packages include psycopg2-binary, SciPy, NumPy, Pillow, Meshtastic, MeshCore, Scapy, qrcode[pil], cryptography, psutil, Paho-MQTT, Gunicorn and gevent. Development dependencies include pytest, coverage/mocking/timeouts, Ruff, Black, mypy, types-flask and pre-commit.
+- OS tools found across `utils/dependencies.py`, `docs/HARDWARE.md`, `setup.sh` and route modules: rtl_fm, rtl_test, rtl_power, rtl_433, rtl_adsb, rtl_tcp, multimon-ng, dump1090/readsb, acarsdec, dumpvdl2, AIS-catcher, direwolf, rtlamr, auto_rx.py, SatDump, slowrx, ffmpeg, Icecast, airmon-ng, airodump-ng, aireplay-ng, aircrack-ng, hcxdumptool, hcxpcapngtool, hcitool, bluetoothctl, hciconfig, SoapySDRUtil, rx_fm, LimeUtil, SoapyLMS7, hackrf_info, SoapyHackRF, hackrf_transfer, hackrf_sweep, GPSD, Docker and MQTT.
+- Linux host binaries are not Android APIs. Hardware-bound tools require compatible SDR/radio/USB hardware, a separate host process or an explicitly trusted remote sensor. No arbitrary shell execution or silent hardware emulation is introduced.
+- The 594-record signal dataset, OUI database, TSCM frequency tables, WeFax stations, satellite/ATC datasets and other data/media assets have individual licensing/provenance questions. They are not automatically cleared by the source-code Apache license and are not bundled unless individually cleared.
+
+## 20. Signal-frequency heuristic and SigID Wiki reference integration
+
+- `InterceptSignalGuessEngine` ports all 20 `SignalTypeDefinition` entries and scoring logic from pinned `utils/signal_guess.py`. It uses frequency ranges, region, modulation, bandwidth and burst/repetition observations. It returns a primary candidate, alternatives, LOW/MEDIUM/HIGH confidence and an explicit hypothesis explanation.
+- Every local heuristic result is published as `WorldChannel.USER_SUPPLIED` / `WorldEvidenceGrade.HYPOTHESIS` through `WorldEvidenceIngestion`; confidence is capped below identity verification. An unmatched frequency is described as absent from the current heuristic table, not as unused.
+- `InterceptSigIdWikiProvider` ports the upstream `routes/signalid.py` Semantic MediaWiki workflow: exact frequency variants, search fallback, bounded response size/timeouts, fixed HTTPS API host, cached results, frequency-distance/mode/modulation ranking and validated SigID Wiki page URLs. It stores only title/frequency/mode/modulation metadata and links; it does not copy wiki page text or bundle the 594-record dataset.
+- New operation `intel.intercept.identify-signal` combines local heuristic hypotheses with optional public SigID Wiki reference evidence. The existing Planner routes measured-frequency natural-language requests to it.
+- Tests cover representative frequency definitions, regional allocation differences, modulation/bandwidth/burst ranking, unknown-frequency caveats, Semantic MediaWiki parsing/ranking, page URL validation, and REFERENCE/HYPOTHESIS evidence separation.
+- Selected code is attributed to iNTERCEPT at pinned revision `d1a655e41123ee25d5b2179d7706be90cbd568b7`; full Apache-2.0 text and porting notice are retained under `licenses/`. External SigID Wiki page content is not redistributed.
+
+## 21. Current validated build and next validation boundary
+
+- Build #1015 / run ID `48548118524`, source SHA `aeaa7bd679ed6f7783c96376ce6fce86b8a0878b`: **JVM unit tests passed and APK packaging passed**.
+- ESP32sim checkout, Rust target setup, embedded C6 native runtime build/stage, debug APK build, and embedded C6 class/native-link verification all completed successfully.
+- Artifact: `ghosttap-debug`, ID `16407972098`, 43,317,794 bytes, SHA-256 `d1df82d23256d3cf105f83771e46ae1ed0a0c7afcfd6b190eead575dfaa81fe4`, expires 2027-03-10. Run: https://github.com/stxpaxaig/GhostTap/actions/runs/48548118524.
+- This artifact contains the ESP32sim C6 runtime/firmware staged by the workflow, plus ADS-B source/timestamp semantics, SGP4 pass engine, Remote ID BLE path and provenance-aware native scan intake. It does not include the new signal heuristic/SigID Wiki files until their own mainline CI run passes.
+- This artifact proves packaged simulator classes/native linkage, not physical ESP32-C6 radio behavior.
+
+## 22. Open iNTERCEPT work remains
+
+- KiwiSDR: public directory discovery only; WebSocket session, PCM audio, tuning and keepalive are not yet integrated.
+- ADS-B: remote feed provider only; no local RTL-SDR decoder, track history or alerting workspace.
+- Remote ID: BLE Basic ID/Location only; Wi-Fi beacon monitor-mode ingestion, multi-message aggregation and RF detector correlation remain.
+- Signal identification: local 20-entry heuristic and SigID Wiki metadata lookup; no bundled 594-entry signal database or broad demodulator/decoder suite.
+- AIS, ACARS, VDL2, APRS, DSC, pager, RTL-AMR, radiosonde, weather-satellite, SatDump, SSTV, WeFax, Meshtastic/MeshCore and Bluetooth tracker-signature algorithms remain unported or require separate host/hardware integration.
+- Distributed agents require a new authenticated, typed, replay-resistant trust protocol; do not port the upstream arbitrary-command agent as-is.
+- The source manifest is an exhaustive path census, not a claim of exhaustive semantic porting. Every route/utility/data asset still needs an explicit status, license decision, compatibility decision, operation/UI wiring and tests.

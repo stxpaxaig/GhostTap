@@ -179,3 +179,10 @@ The shared intake is no longer limited to the new iNTERCEPT providers. Android W
 The existing Planner now routes natural-language KiwiSDR/WebSDR, satellite/TLE/CelesTrak and space-weather intent to their real registered operations. This connects the newly acquired software-only providers to Ghost Tap's command-and-investigation path rather than leaving them as isolated operations.
 
 The exact user directive is stored at `docs/GHOSTTAP-INTERCEPT-MASTER-DIRECTIVE.md`. The source audit remains open: every upstream component still requires per-component implementation, license, compatibility and test status; a shared intake does not imply every source utility is already ported.
+
+
+## iNTERCEPT signal-intelligence expansion — 2026-12-10
+
+The iNTERCEPT frequency heuristic is ported as a local, region-aware scoring engine. It uses frequency ranges, modulation hints, bandwidth and burst/repetition traits to produce ranked candidates with LOW/MEDIUM/HIGH confidence, always as HYPOTHESIS evidence. A bounded SigID Wiki metadata provider enriches results with page links and frequency/mode/modulation metadata as REFERENCE evidence; no page text or uncleared 594-entry database is bundled.
+
+These results use the existing Planner, operation registry and shared `WorldEvidenceIngestion` / `WorldEncounterRegistry`. They do not create a parallel signal database or identity store. The implementation and tests must pass their own CI before being treated as build-verified.

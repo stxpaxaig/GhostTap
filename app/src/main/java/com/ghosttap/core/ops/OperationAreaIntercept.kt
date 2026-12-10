@@ -3,6 +3,13 @@ package com.ghosttap.core.ops
 import com.ghosttap.core.OpResult
 import com.ghosttap.core.vnic.WorldEncounterRegistry
 import com.ghosttap.core.vnic.WorldDomain
+import com.ghosttap.core.vnic.WorldEvidenceIngestion
+import com.ghosttap.core.vnic.WorldEvidenceGrade
+import com.ghosttap.core.vnic.WorldEvidence
+import com.ghosttap.core.vnic.WorldChannel
+import com.ghosttap.core.vnic.EvidenceProvenance
+import com.ghosttap.core.intel.InterceptSigIdWikiProvider
+import com.ghosttap.core.intel.InterceptSignalGuessEngine
 import com.ghosttap.core.SignalIntelligenceEngine
 import com.ghosttap.core.intel.InterceptSpaceWeatherProvider
 import com.ghosttap.core.intel.InterceptTleProvider
@@ -309,6 +316,102 @@ fun registerInterceptSignalOperations() {
                     append("\\nThese are received BLE broadcasts. Identity/operator claims remain unverified.")
                 }
                 OpResult(true, summary, "source=android.ble.remote-id; evidence=OBSERVED; window_hours=$hours; count=${encounters.size}")
+            }
+        )
+    )
+
+
+    OperationRegistry.register(
+        Operation(
+            id = "intel.intercept.identify-signal",
+            title = "Identify a radio signal",
+            description = "Combines iNTERCEPT frequency/modulation heuristics with a bounded SigID Wiki public-reference lookup. Heuristic output is HYPOTHESIS evidence; external pages remain REFERENCE evidence. No signal is decoded by this operation.",
+            area = OperationArea.INVESTIGATIONS,
+            prerequisites = listOf("Provide a measured center frequency. Modulation and bandwidth improve ranking but are optional."),
+            inputs = listOf("frequency_hz", "frequency_mhz", "modulation", "bandwidth_hz", "duration_ms", "repetition_count", "region"),
+            riskLevel = "READ",
+            verified = false,
+            sourceMethods = listOf(
+                "InterceptSignalGuessEngine.guess",
+                "InterceptSigIdWikiProvider.lookup",
+                "InterceptSigIdWikiProvider.publishReport",
+                "WorldEvidenceIngestion.publish"
+            ),
+            execute = { context ->
+                val args = context.pendingArgs
+                val frequencyHz = args["frequency_hz"]?.toLongOrNull() ?: args["frequency_mhz"]?.toDoubleOrNull()
+                    ?.takeIf { it.isFinite() && it in 0.000001..100_000.0 }?.let { (it * 1_000_000.0).toLong() }
+                    ?: return@Operation OpResult(false, "Provide frequency_hz or frequency_mhz between 1 kHz and 100 GHz.")
+                val modulation = args["modulation"]?.trim()?.takeIf { it.isNotBlank() }
+                val bandwidth = args["bandwidth_hz"]?.toLongOrNull()
+                val duration = args["duration_ms"]?.toLongOrNull()
+                val repetitions = args["repetition_count"]?.toIntOrNull()
+                val region = args["region"]?.takeIf { it.isNotBlank() } ?: "US"
+                val guess = runCatching {
+                    InterceptSignalGuessEngine.guess(frequencyHz, modulation, bandwidth, duration, repetitions, region)
+                }.getOrElse { error ->
+                    return@Operation OpResult(false, "Signal heuristic rejected the measurement: " + (error.message ?: "invalid input"))
+                }
+                val now = System.currentTimeMillis()
+                val modKey = modulation?.uppercase()?.replace(Regex("[^A-Z0-9_-]"), "") ?: "unknown"
+                val evidence = WorldEvidence(
+                    channel = WorldChannel.USER_SUPPLIED,
+                    grade = WorldEvidenceGrade.HYPOTHESIS,
+                    sourceId = "intercept.signal-guess",
+                    summary = guess.explanation,
+                    fingerprint = "signal-guess:$frequencyHz:$modKey",
+                    observedAt = now,
+                    confidence = guess.confidenceValue,
+                    metadata = mapOf(
+                        "frequency_hz" to frequencyHz.toString(),
+                        "frequency_mhz" to (frequencyHz / 1_000_000.0).toString(),
+                        "modulation" to modulation.orEmpty(),
+                        "bandwidth_hz" to (bandwidth?.toString() ?: ""),
+                        "duration_ms" to (duration?.toString() ?: ""),
+                        "repetition_count" to (repetitions?.toString() ?: ""),
+                        "region" to guess.region,
+                        "primary_label" to guess.primaryLabel,
+                        "confidence" to guess.confidence.name,
+                        "tags" to guess.tags.joinToString(","),
+                        "alternatives" to guess.alternatives.joinToString(";") { it.label + ":" + it.confidence.name }
+                    )
+                )
+                WorldEvidenceIngestion.publish(
+                    targetId = "signal:frequency:$frequencyHz:$modKey",
+                    domain = WorldDomain.RADIO,
+                    evidence = evidence,
+                    provenance = EvidenceProvenance(
+                        sourceFamily = "intercept.signal-guess",
+                        acquisition = "frequency-modulation-heuristic",
+                        sourceRevision = InterceptSignalGuessEngine.SOURCE_REVISION,
+                        sourceObservedAtMs = now,
+                        retrievedAtMs = now
+                    ),
+                    candidateLabel = guess.primaryLabel.takeIf { it != "Unknown Signal" },
+                    candidateConfidence = guess.confidenceValue,
+                    candidateRationale = guess.explanation
+                )
+                val wikiReport = runCatching {
+                    InterceptSigIdWikiProvider.lookup(frequencyHz / 1_000_000.0, modulation, 5)
+                }.getOrNull()
+                val references = wikiReport?.let {
+                    InterceptSigIdWikiProvider.publishReport(it, frequencyHz / 1_000_000.0, modulation)
+                }.orEmpty()
+                val message = buildString {
+                    append(guess.explanation)
+                    guess.alternatives.forEach {
+                        append('\n').append("Alternative: ").append(it.label).append(" (").append(it.confidence).append(").")
+                    }
+                    if (wikiReport != null && wikiReport.matches.isNotEmpty()) {
+                        append('\n').append(wikiReport.summary())
+                    } else {
+                        append("\nSigID Wiki returned no matching reference pages or was unavailable; local heuristic results are still available.")
+                    }
+                }
+                OpResult(
+                    true, message,
+                    "frequency_hz=$frequencyHz; heuristic=HYPOTHESIS; wiki_references=" + references.size + "; external_data=REFERENCE"
+                )
             }
         )
     )
