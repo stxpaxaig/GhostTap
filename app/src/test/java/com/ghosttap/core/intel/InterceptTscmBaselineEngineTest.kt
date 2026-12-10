@@ -59,12 +59,12 @@ class InterceptTscmBaselineEngineTest {
 
     @Test fun captureUsesOnlyFreshPhysicalEvidenceAndDoesNotPersistDeviceIdentifiers() = runBlocking {
         val encounters = listOf(
-            encounter("wifi-1", WorldChannel.WIFI, protocol = "802.11", frequencyHz = 2_437_000_000L, rssi = -55),
-            encounter("ble-1", WorldChannel.BLE, grade = WorldEvidenceGrade.REFERENCE),
-            encounter("sim-1", WorldChannel.SIMULATOR, grade = WorldEvidenceGrade.SIMULATED),
+            encounter("wifi-1", WorldChannel.WIFI, protocol = "802.11", frequencyHz = 2_437_000_000L, rssi = -55, observedAt = 1_500_000L),
+            encounter("ble-1", WorldChannel.BLE, grade = WorldEvidenceGrade.REFERENCE, observedAt = 1_500_000L),
+            encounter("sim-1", WorldChannel.SIMULATOR, grade = WorldEvidenceGrade.SIMULATED, observedAt = 1_500_000L),
             encounter("old-1", WorldChannel.WIFI, observedAt = 1L)
         )
-        val result = InterceptTscmBaselineEngine.capture("Office", encounters, nowMs = 10_000L)
+        val result = InterceptTscmBaselineEngine.capture("Office", encounters, nowMs = 2_000_000L)
         assertEquals("office", result.name)
         assertEquals(1, result.evidenceCount)
         assertEquals(1, result.signatures.size)
