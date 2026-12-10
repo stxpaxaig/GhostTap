@@ -416,3 +416,22 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Added a bounded three-attempt reconnect policy with exponential backoff (1s, 2s, 4s) for unexpected socket loss after a previously verified session. The manager retains the receiver/frequency/mode context, revalidates DNS on each retry, replays the KiwiSDR handshake, and re-registers the new WebSocket handle/capabilities only after the replacement audio stream is accepted.
 - User disconnects and explicit receiver rejection/full responses suppress retries. Dead handles are removed immediately; exhausted recovery ends in ERROR with no live handle. The media foreground notification stays active and reports retry progress while recovery is underway.
 - Added policy and ConnectionEngine lifecycle tests. This change is committed to main; CI and a real receiver/Revvl 8 test are the validation gates.
+
+
+## 38. Build #1017 artifact review and current green baseline (2026-12-10)
+
+- Build #1017 / run `48549830363`, source SHA `1a0102907d6c254c474ed83d88d6154b291ae9a3`: APK packaging **succeeded**, including ESP32sim checkout, Rust Android target setup, embedded ESP32-C6 runtime build/stage, debug APK assembly and embedded C6 class/native-link verification.
+- Build #1017's JVM test job **failed**. The downloaded report archive records 612 tests, 1 failure and 1 ignored. The failing test was `InterceptSignalGuessEngineTest.unknownFrequencyIsNotClaimedAsUnused` at line 37. This is a test/implementation validation failure, not an APK packaging failure.
+- Build #1017 artifact: `ghosttap-debug`, artifact ID `16406254649`, archive size 43,349,808 bytes. Extracted APK size 61,958,703 bytes; SHA-256 `f5c81a77975764808201ad3dc755ba7c18e67eb60cca395a538c06f1a90ceaf6`.
+- Build #1017 JVM report artifact: `ghosttap-jvm-test-reports`, artifact ID `16408108637`.
+- Later green baseline: build #1027 / run `48582299054`, source SHA `c7250fd0c3b64030efc92b3f58d2492cef142695`. Both JVM tests and APK packaging passed; the report records 629 tests, 0 failures and 1 ignored. The APK workflow also verified the embedded ESP32-C6 classes and native linkage.
+- Build #1027 artifact: `ghosttap-debug`, artifact ID `16423631678`, archive size 43,947,225 bytes. Extracted APK size 62,557,694 bytes; SHA-256 `14214e6247cc3cbadf28cf4f02c403061c2898cc1d90a18d64770c4bfe090039`. Report artifact ID `16423281397`.
+- Build #1027 proves the source state at `c7250fd`, not the subsequent correlation-engine commits. The current mainline correlation implementation has its own pending CI validation.
+
+## 39. Shared-world evidence correlation implementation (2026-12-10)
+
+- Added `InterceptEvidenceCorrelationEngine.kt` and six JVM tests.
+- Added READ operation `intel.intercept.correlate-world-evidence` to the existing iNTERCEPT operation-registration function, using `WorldEncounterRegistry.all()`.
+- Added Planner routing and a five-minute natural-language routing test. Minute/second window parsing is bounded to one hour.
+- Latest source commit at this update: `3a250cfd0ad213e60eaa9c10e9c3cad3d8ab4f16`. CI for this exact head is the validation gate; do not use the older #1037 run as proof for this final head.
+- The output uses encounter IDs, not registry target keys, because `WorldEncounterRegistry.all()` returns `WorldEncounter` values whose IDs are generated encounter identifiers. Relationships remain advisory and non-identifying.
