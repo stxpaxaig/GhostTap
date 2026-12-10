@@ -227,3 +227,14 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Artifact `ghosttap-debug`, ID `16331170380`, size 43,183,561 bytes, SHA-256 `8e8a79e9351c4ea0a6f17c24a1c10b51f10483b97ffad955d30f5a3286295f5e`, reported expiry 2027-03-09. JVM report artifact `ghosttap-jvm-test-reports`, ID `16330582037`.
 - User explicitly confirmed on 2026-12-09 that this #968 APK has been installed. This is user-reported installation confirmation; it is not proof that every function or physical device path works.
 - For future deliveries, never reuse this old run as the current build. Build from the then-current `main` head and verify that the successful run's head SHA exactly matches it. Provide the Actions run link and `ghosttap-debug` artifact steps; do not fabricate direct APK URLs or describe a debug APK as a Play Store release.
+
+
+## 18. Governing cross-domain engineering and intelligence directive (2026-12-09)
+
+- Clarified and strengthened `ENGINEERING-PROTOCOL.md` at commit `36f0ee704cf89aa6bc97fc4ae6c26c779b4c5fc9`.
+- The protocol now explicitly makes unified cross-domain world intelligence the governing engineering objective, not Bluetooth or any other individual transport.
+- It requires all existing and future discovery/communication providers to contribute evidence and provenance to the shared world model where applicable; conservative cross-source correlation; unknown-device/protocol investigation; planner selection from real registered capabilities; and a complete audit of every provider and UI action.
+- It explicitly prohibits source-specific silos and parallel planners, registries, executors or memory stores, and prioritizes cross-cutting evidence, correlation, operation planning, maintained sessions, verification and persistent learning.
+- Every engineering handoff must inspect current `main` and read `ENGINEERING-PROTOCOL.md`, `GHOST-TAP-UNIFIED-INTELLIGENCE.md`, and `ENGINEERING-STATE.md`. Build tasks additionally read `BUILD-AND-INSTALL-PROTOCOL.md`.
+- The build/install procedure added in Section 17 remains in place as a separate operational supplement; it does not replace or redefine the governing intelligence/engineering protocol.
+- This commit updates the governing contract only. It does not claim the full cross-domain architecture or source audit is already implemented; that work must be verified against source code and tests.
