@@ -139,3 +139,18 @@ This is functional protocol analysis, not a catalog-only lookup. It does not cla
 ## 14. Removed unlicensed derived catalog from APK assets
 
 The bundled `signals-public.json` derived from the upstream Artemis-DB/GPL data is removed from Android assets together with its iNTERCEPT catalog metadata/license/notice files. The corresponding offline catalog parser and test are removed. The Android package no longer redistributes those catalog records. The app's Apache-licensed source integration remains independent of that derived dataset.
+
+
+## 10. Unified core intake implementation status — 2026-12-10
+
+The first cross-provider evidence-ingestion stage is now in Ghost Tap mainline:
+
+- `WorldEvidenceIngestion.kt` is a shared validation/provenance boundary that forwards into the existing `WorldEncounterRegistry`; it is not a second evidence registry or memory store.
+- Provenance distinguishes source family, acquisition mode, HTTPS source URI, pinned source revision, source observation time and local retrieval time.
+- The signal capture analyzer and NOAA SWPC provider now use this same intake.
+- Evidence grades are preserved. Imported capture = HYPOTHESIS; public API/remote reference = REFERENCE; simulator = SIMULATED; physical observation = OBSERVED; live session = CONNECTED; independently verified outcome = VERIFIED. No automatic grade promotion is permitted.
+- Tests enforce source/retrieval time separation, provenance retention, reference non-promotion, HTTPS URL policy and VERIFIED-only identity proof.
+
+This is a connected first stage, not completion of the extraction. Remaining iNTERCEPT source families must be implemented incrementally as real providers/adapters through the same world model and canonical operation system. Priority software-only candidates are satellite/TLE metadata and pass prediction, public ADS-B/AIS data, KiwiSDR/WebSDR remote receiver discovery/session, and other public space/weather sources. Hardware-bound SDR/DSP/decoder tools require a real compatible adapter, supported external host or trusted remote sensor. No Android software-only claim may imply missing physical RF hardware.
+
+The source repository's current audited pin remains `d1a655e41123ee25d5b2179d7706be90cbd568b7`. Recheck upstream before further work and continue the exhaustive per-component license/dependency/test audit. The complete inventory does not mean every binary/static asset was semantically inspected.

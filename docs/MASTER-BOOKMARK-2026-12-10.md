@@ -139,3 +139,37 @@ The user explicitly rejected a reference-only integration and directed that capa
 - Removed the former offline derived catalog and its packaged assets/test; no GPL-derived catalog data is redistributed in the APK.
 - Prior matching run #975 passed both jobs on older source `47ec5f0...`, before this code. It is not the artifact for the current integration.
 - This bookmark is a state pin, not a claim that run #977 passed. Refresh run #977 before build/artifact claims.
+
+
+## Master handoff — full-scope unified core directive (2026-12-10)
+
+This bookmark is the persistent engineering handoff. Resume from this state and read the linked governing documents before editing; do not treat the bookmark as a build-only note.
+
+### User-supplied source pair and directive
+- Official iNTERCEPT platform: https://www.intercept-sigint.com/
+- Canonical iNTERCEPT source: https://github.com/smittix/intercept
+- User's complete packaged directive: `GhostTap_Intercept_Core_Integration_Directive.zip` (text file `GhostTap_Intercept_Core_Integration_Directive.txt`). It commands a deep source-code audit and extraction of all useful tools, algorithms, datasets, adapters, providers, protocols, remote-agent design, and software-only functions into Ghost Tap's existing core. It is not a request to clone the web app or create a separate SIGINT silo.
+- Preserve the original Ghost Tap mission and every existing capability. The target is one unified, expandable external-world discovery, investigation, intelligence, communication and engineering command center.
+- The iNTERCEPT source audit is pinned at upstream commit `d1a655e41123ee25d5b2179d7706be90cbd568b7` (tree `b29dffb8e25800c0cdfb5903d92f30784f2ef582` per the inventory document). The complete recursive inventory reports 730 tree entries, 676 files and 54 directories. Recheck upstream main before the next extraction stage.
+
+### Canonical Ghost Tap core — do not duplicate
+- `WorldEncounterRegistry` / `WorldEvidence`: shared unknown-first evidence and encounter model.
+- `CapabilityRegistry`: only invokable capability source of truth.
+- `OperationRegistry` + `OperationRunner`: real operation lifecycle.
+- `IntelEngine`, `InvestigationLoop`, `Planner`: current investigation and execution coordination.
+- `VnicCore`, `VnicCapabilityBridge`, `VnicMemoryStore`: cognition, capability projection and persistent memory.
+- `ConnectionEngine.shared`: maintained connection/session infrastructure.
+- Keep Android-native, Termux, Shizuku, USB/UART, BLE, Wi-Fi/network, NFC/EMV, Flipper formats, Classic ESP32/QEMU, embedded ESP32-C6/ESP32sim, VirtualESP32, firmware and existing UI/workspaces intact. Do not regress them to a scanner, command list, standalone iNTERCEPT app or AI demo.
+
+### New unified evidence-intake implementation
+- Commit `3467bd786a694be6cce36374ce3f0ece6a9a29da` adds `WorldEvidenceIngestion.kt` as a common provenance-validating intake into the existing WorldEncounterRegistry.
+- Signal analysis and NOAA SWPC now use it. Provenance keeps source family, acquisition type, HTTPS source URI, source revision, source-observed time and retrieval time. Evidence grades are not upgraded; identity proof requires VERIFIED.
+- Test added: `WorldEvidenceIngestionTest.kt`.
+- The next code step is to extend the same intake to all relevant existing local providers/adapters, then add iNTERCEPT software-only providers (satellite/TLE, public ADS-B/AIS, KiwiSDR/WebSDR directory/session, public data) and hardware/remote adapters only through real supported transports. Map each upstream component to implementation, hardware/Android compatibility, license, provenance, risk, tests and status.
+- Never bulk-copy the Python/Flask platform, privileged shell tooling, or unsafe capabilities into Android. Port compatible algorithms/data only after per-file/per-dataset/dependency license review. Keep public/reference/remote observations separate from phone-local RF reception. Do not implement deauth, credential capture, auth bypass, jamming, spoofing, protected-comms decryption or non-consensual tracking.
+
+### Current exact state
+- Latest code commit currently on main: `3467bd786a694be6cce36374ce3f0ece6a9a29da`.
+- Previous verified build: run #977 / ID `48514578385`, source `cba48ada882fa614e2dde08aa90fcc90eebee9a8`, successful JVM and APK jobs, artifact `ghosttap-debug`. It predates the new unified intake commit and is not the current build.
+- A new Actions run must be verified for the exact current main SHA. Do not reuse the #977 artifact as if it contains this code.
+- Keep this bookmark and ENGINEERING-STATE.md updated after each meaningful mainline commit and exact CI result.

@@ -332,3 +332,15 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Run #976 / ID `48514525420` on intermediate commit `652d942adc73e8523075a377e6e67a29f5dab345` was cancelled by the immediate fixture assertion correction; it is not a failed validation result and produced no approved artifact.
 - Run #975 / ID `48513185355` passed both jobs, but it built earlier source `47ec5f0ce6eefc5ed3153beae5ab8b8947c9f91e` before executable signal analysis. It is not the artifact for this integration.
 - Refresh run #977 and verify the `ghosttap-debug` artifact before offering an install link.
+
+
+## 28. Unified iNTERCEPT evidence intake pushed to main (2026-12-10)
+
+- New canonical intake: `app/src/main/java/com/ghosttap/core/vnic/WorldEvidenceIngestion.kt`.
+- This is a shared ingestion gateway, not a second registry, planner, evidence store or memory system. It validates bounded source provenance and forwards enriched evidence into the existing `WorldEncounterRegistry`, which remains the common evidence surface for investigations, VNIC and persistent memory.
+- `EvidenceProvenance` keeps source family, acquisition method, HTTPS provider/source URL, pinned source revision, source-observation timestamp and retrieval timestamp distinct. Remote feed freshness is therefore not confused with the time Ghost Tap fetched it.
+- The iNTERCEPT-derived signal-analysis path and NOAA SWPC provider now publish through this same intake. File imports remain HYPOTHESIS, public provider data remains REFERENCE, simulator evidence remains SIMULATED, and physical observations/connections retain their real grades. The intake never upgrades evidence.
+- Identity-proof evidence is rejected unless its grade is VERIFIED; the existing encounter confirmation requirements still apply.
+- Added `WorldEvidenceIngestionTest` for provenance retention, source-vs-retrieval time, remote/reference non-promotion, identity-proof grade enforcement and HTTPS source validation.
+- Code commit: `3467bd786a694be6cce36374ce3f0ece6a9a29da`. This commit is directly on canonical `main`; CI must be checked against this exact SHA before claiming the integration build is ready.
+- This is the first cross-provider core-intake stage. It does NOT mean all 35 iNTERCEPT modes, every upstream utility, remote receiver, satellite/aircraft/maritime provider, SDR adapter or hardware tool has already been implemented. The source audit/inventory remains the extraction ledger; continue converting useful components into real providers/adapters that feed this same core.

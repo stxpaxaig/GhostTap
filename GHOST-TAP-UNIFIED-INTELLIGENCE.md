@@ -150,3 +150,12 @@ The first connected implementation now includes:
 - Investigation summaries filter raw readings, signals, credential-like values and long numeric identifiers before persistent world-memory retention.
 
 This is a connected foundation, not a claim of universal physical hardware support. Remaining implementation work includes deeper per-transport observation/verification hooks, richer protocol/source indexing, firmware and adapter intelligence, additional simulator and visual/electrical channels, and hardware-backed acceptance tests.
+
+
+## Unified cross-source ingestion implementation — 2026-12-10
+
+The first shared provider intake is now executable code: `WorldEvidenceIngestion` in the VNIC/world-model package. It is deliberately a thin boundary into the existing `WorldEncounterRegistry`, not a competing intelligence brain. Signal capture analysis and NOAA SWPC public data now use it.
+
+The intake attaches bounded provenance fields (source family, acquisition method, HTTPS source URI, source revision, source-observed time and retrieval time) to the canonical `WorldEvidence`. It never changes the evidence grade. Imported files remain hypotheses; public feeds and remote directories remain references; simulator results remain simulated; live phone/adapter observations must be backed by real callbacks/data; and identity proof must be VERIFIED before the existing encounter model can consider confirmation.
+
+The next integration stages must feed existing Android discovery, Termux/Shizuku operations, USB/UART, ESP32/VirtualESP32, trusted remote providers, public satellite/aircraft/maritime feeds and remote receiver sessions through this same world model and canonical capability/operation path. No parallel registry, planner, executor or memory store is permitted. See `docs/INTERCEPT-INTEGRATION-AUDIT.md` and `docs/INTERCEPT-SOURCE-TREE-INVENTORY.md` for the extraction ledger and licensing/hardware classifications.
