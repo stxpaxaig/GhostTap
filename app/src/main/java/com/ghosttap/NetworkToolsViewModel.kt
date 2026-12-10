@@ -520,6 +520,8 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
                     metadata = mapOf(
                         "security" to info.security,
                         "frequencyMhz" to info.frequencyMhz.toString(),
+                        "frequency_mhz" to info.frequencyMhz.toString(),
+                        "rssi_dbm" to info.levelDbm.toString(),
                         "channel" to (info.channel?.toString() ?: "unknown"),
                         "band" to info.band
                     )

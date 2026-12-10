@@ -27,6 +27,14 @@ data class TscmBaselineSignature(
         get() = listOf(channel, protocol.orEmpty(), frequencyBucketHz?.toString().orEmpty()).joinToString("|")
 }
 
+
+private fun TscmBaselineSignature.label(): String = buildString {
+    append(channel)
+    protocol?.let { append(" / ").append(it) }
+    frequencyBucketHz?.let { append(" / ").append(it).append(" Hz") }
+    append(" (").append(observationCount).append(" observation(s))")
+}
+
 data class TscmBaselineSnapshot(
     val name: String,
     val capturedAtMs: Long,
@@ -72,6 +80,11 @@ object InterceptTscmBaselineEngine {
     private const val DEFAULT_MAX_AGE_MS = 15 * 60 * 1000L
     private const val FREQUENCY_BUCKET_HZ = 100_000L
     private const val RSSI_SHIFT_THRESHOLD_DB = 12.0
+    private val BASELINE_CHANNELS = setOf(
+        WorldChannel.WIFI, WorldChannel.BLE, WorldChannel.BLUETOOTH_CLASSIC,
+        WorldChannel.NFC, WorldChannel.RFID, WorldChannel.INFRARED,
+        WorldChannel.SUB_GHZ, WorldChannel.IEEE_802154, WorldChannel.CELLULAR
+    )
 
     suspend fun capture(
         name: String,
@@ -178,15 +191,18 @@ object InterceptTscmBaselineEngine {
         maxAgeMs: Long
     ): List<Observation> = encounters.flatMap { encounter ->
         encounter.evidence.asSequence()
-            .filter { it.isPhysicalWorldEvidence && nowMs - it.observedAt in 0..maxAgeMs }
+            .filter { it.isPhysicalWorldEvidence && it.channel in BASELINE_CHANNELS && nowMs - it.observedAt in 0..maxAgeMs }
             .map { evidence ->
                 val protocol = evidence.metadata.entries.firstOrNull {
                     it.key.equals("protocol", true) || it.key.equals("protocol_id", true)
                 }?.value?.trim()?.lowercase()
                     ?.replace(Regex("[^a-z0-9._-]"), "")?.take(40)?.takeIf { it.isNotBlank() }
+                val frequencyMhz = evidence.metadata.entries.firstOrNull {
+                    it.key.equals("frequency_mhz", true) || it.key.equals("frequencyMhz", true)
+                }?.value?.toDoubleOrNull()
                 val frequencyHz = evidence.metadata["frequency_hz"]?.toDoubleOrNull()
                     ?: evidence.metadata["center_frequency_hz"]?.toDoubleOrNull()
-                    ?: evidence.metadata["frequency_mhz"]?.toDoubleOrNull()?.times(1_000_000.0)
+                    ?: frequencyMhz?.times(1_000_000.0)
                 val frequencyBucket = frequencyHz?.takeIf { it.isFinite() && it > 0.0 && it <= 100_000_000_000.0 }
                     ?.div(FREQUENCY_BUCKET_HZ)?.roundToLong()?.times(FREQUENCY_BUCKET_HZ)
                 val rssi = listOf("rssi_dbm", "rssi", "signal_dbm", "power_dbm", "level_dbm")
@@ -279,11 +295,4 @@ object InterceptTscmBaselineEngine {
         MessageDigest.getInstance("SHA-256")
             .digest(name.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }
-
-    private fun TscmBaselineSignature.label(): String = buildString {
-        append(channel)
-        protocol?.let { append(" / ").append(it) }
-        frequencyBucketHz?.let { append(" / ").append(it).append(" Hz") }
-        append(" (").append(observationCount).append(" observation(s))")
-    }
 }

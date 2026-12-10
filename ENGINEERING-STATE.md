@@ -447,3 +447,9 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Added READ operations for capture and comparison, plus natural-language Planner routing. Both publish derived results as HYPOTHESIS evidence through `WorldEvidenceIngestion`.
 - Added JVM tests for physical-evidence filtering, identifier exclusion, baseline persistence through the existing memory store, new/missing/unassessed channel handling, RSSI sample thresholds and Planner routing.
 - Validation: pending GitHub Actions for the exact mainline commit. CI success will verify code/tests/package only; it will not prove physical sensor coverage or TSCM efficacy on a phone.
+
+
+- Build #1042 / run `48628583275` exposed a Kotlin visibility error: the baseline signature label extension was private inside the engine object but called from the comparison data class. The JVM compile failed before tests executed; no test count or APK success is claimed for that run.
+- Corrected the extension scope. Tightened baseline eligibility to local radio/proximity channels only, excluded remote HTTP/API sessions, and added native Wi-Fi frequency/RSSI metadata so actual Android scan observations can contribute useful baseline measurements.
+- The existing VNIC fallback can be in-memory when Room is unavailable. Baseline capture now requires the Room-backed durable store; the in-memory fallback cannot falsely report a persistent baseline.
+- Added regression tests for the visibility fix, remote-session exclusion, non-durable memory fallback, and Wi-Fi frequency/RSSI aggregation. Next exact-head CI run is the validation gate.

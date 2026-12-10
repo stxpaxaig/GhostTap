@@ -295,3 +295,12 @@ The original master directive is preserved verbatim in `docs/GHOSTTAP-INTERCEPT-
 - Capture and compare are registered READ operations and Planner intents. Their derived results enter the shared world model as HYPOTHESIS evidence, not verified facts.
 - Hardware/provider coverage remains a hard boundary: the baseline can only summarize fresh observations already produced by enabled, permissioned providers. It cannot detect signals or devices outside their coverage.
 - JVM tests cover data filtering, identifier exclusion, persistence reuse, coverage-aware diff semantics, RSSI thresholds and Planner routing. CI validation is pending for the commit that adds this stage.
+
+
+### Baseline integration hardening follow-up
+
+- CI exposed and corrected the Kotlin visibility error in the comparison summary formatter.
+- Baseline evidence is now restricted to local radio/proximity channels (Wi-Fi, BLE, Bluetooth Classic, NFC, RFID, IR, Sub-GHz, 802.15.4 and cellular-capable adapters); remote HTTP/API session records and non-radio evidence cannot contaminate a local environmental baseline.
+- Android Wi-Fi scan evidence now carries its observed center frequency and RSSI in explicit normalized metadata fields. The baseline parser accepts the native frequency key and aggregates signal levels.
+- If VNIC has fallen back to volatile in-memory storage because Room could not open, baseline capture refuses to claim persistence. It requires the existing Room-backed VNIC store.
+- Added regression coverage for the above boundaries. Validation remains pending until both CI jobs pass on the exact mainline head.

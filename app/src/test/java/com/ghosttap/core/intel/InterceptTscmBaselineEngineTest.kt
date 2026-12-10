@@ -62,6 +62,7 @@ class InterceptTscmBaselineEngineTest {
             encounter("wifi-1", WorldChannel.WIFI, protocol = "802.11", frequencyHz = 2_437_000_000L, rssi = -55, observedAt = 1_500_000L),
             encounter("ble-1", WorldChannel.BLE, grade = WorldEvidenceGrade.REFERENCE, observedAt = 1_500_000L),
             encounter("sim-1", WorldChannel.SIMULATOR, grade = WorldEvidenceGrade.SIMULATED, observedAt = 1_500_000L),
+            encounter("remote-1", WorldChannel.HTTP_API, grade = WorldEvidenceGrade.CONNECTED, observedAt = 1_500_000L),
             encounter("old-1", WorldChannel.WIFI, observedAt = 1L)
         )
         val result = InterceptTscmBaselineEngine.capture("Office", encounters, nowMs = 2_000_000L)
@@ -130,4 +131,32 @@ class InterceptTscmBaselineEngineTest {
             InterceptTscmBaselineEngine.compare("missing", listOf(encounter("wifi", WorldChannel.WIFI)), nowMs = 10_000L)
         }.isFailure)
     }
+    @Test fun nonDurableVnicFallbackDoesNotClaimBaselineWasSaved() = runBlocking {
+        WorldEncounterRegistry.clear()
+        WorldEncounterRegistry.attachMemoryStore(memory, durable = false)
+        val local = listOf(encounter("wifi-1", WorldChannel.WIFI, protocol = "802.11"))
+        assertTrue(runCatching {
+            InterceptTscmBaselineEngine.capture("fallback", local, nowMs = 10_000L)
+        }.isFailure)
+        assertTrue(memory.recent(5).isEmpty())
+    }
+
+    @Test fun nativeWifiFrequencyAndRssiMetadataAreAggregated() = runBlocking {
+        val wifiEvidence = WorldEvidence(
+            channel = WorldChannel.WIFI,
+            grade = WorldEvidenceGrade.OBSERVED,
+            sourceId = "android.wifi.scan",
+            summary = "Wi-Fi observation",
+            observedAt = 10_000L,
+            metadata = mapOf("frequencyMhz" to "2437", "rssi_dbm" to "-60")
+        )
+        val result = InterceptTscmBaselineEngine.capture(
+            "wifi-lab",
+            listOf(WorldEncounter(id = "wifi-target", domain = WorldDomain.NETWORK, evidence = listOf(wifiEvidence))),
+            nowMs = 10_000L
+        )
+        assertEquals(2_400_000_000L, result.signatures.single().frequencyBucketHz)
+        assertEquals(-60.0, result.signatures.single().meanRssiDbm!!, 0.001)
+    }
+
 }
