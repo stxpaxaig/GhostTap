@@ -117,7 +117,7 @@ object InterceptTleProvider {
         val meanMotion = line2.substring(52, 63).trim().toDouble()
         require(inclination in 0.0..180.0)
         require(raan in 0.0..360.0 && argument in 0.0..360.0 && anomaly in 0.0..360.0)
-        require(eccentricity in 0.0..<1.0 && meanMotion > 0.0)
+        require(eccentricity >= 0.0 && eccentricity < 1.0 && meanMotion > 0.0)
         InterceptTleRecord(
             name = name.ifBlank { "NORAD $norad1" },
             noradId = norad1,
