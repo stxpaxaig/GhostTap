@@ -3,6 +3,7 @@ package com.ghosttap.core.ops
 import com.ghosttap.core.OpResult
 import com.ghosttap.core.SignalIntelligenceEngine
 import com.ghosttap.core.intel.InterceptSpaceWeatherProvider
+import com.ghosttap.core.intel.InterceptKiwiSdrProvider
 
 /** Connects iNTERCEPT-derived decoders and public data providers to Ghost Tap's canonical operations. */
 fun registerInterceptSignalOperations() {
@@ -85,4 +86,54 @@ fun registerInterceptSignalOperations() {
             }
         )
     )
+
+    OperationRegistry.register(
+        Operation(
+            id = "intel.intercept.find-remote-kiwisdr",
+            title = "Find remote KiwiSDR receivers",
+            description = "Queries the public KiwiSDR receiver directory over HTTPS, filters active receivers, and publishes receiver metadata as remote REFERENCE evidence. This uses remote receiver infrastructure; it does not claim that Ghost Tap's phone has an SDR.",
+            area = OperationArea.INVESTIGATIONS,
+            prerequisites = listOf("Internet access. Optional frequency_khz and latitude/longitude filters narrow the public receiver directory."),
+            inputs = listOf("frequency_khz", "latitude", "longitude"),
+            riskLevel = "READ",
+            verified = false,
+            sourceMethods = listOf(
+                "InterceptKiwiSdrProvider.fetchAndPublish",
+                "InterceptKiwiSdrProvider.parseDirectory",
+                "WorldEvidenceIngestion.publish"
+            ),
+            execute = { context ->
+                val args = context.pendingArgs
+                val frequency = args["frequency_khz"]?.toDoubleOrNull()
+                if (args["frequency_khz"] != null && (frequency == null || frequency < 0.0 || frequency > 30_000.0)) {
+                    return@Operation OpResult(false, "frequency_khz must be between 0 and 30000.")
+                }
+                val latitude = args["latitude"]?.toDoubleOrNull()
+                val longitude = args["longitude"]?.toDoubleOrNull()
+                if ((args["latitude"] != null && latitude == null) ||
+                    (args["longitude"] != null && longitude == null) ||
+                    ((latitude == null) != (longitude == null)) ||
+                    (latitude != null && latitude !in -90.0..90.0) ||
+                    (longitude != null && longitude !in -180.0..180.0)
+                ) {
+                    return@Operation OpResult(false, "Provide both valid latitude and longitude values, or omit both.")
+                }
+                val report = runCatching {
+                    InterceptKiwiSdrProvider.fetchAndPublish(
+                        frequencyKhz = frequency,
+                        latitude = latitude,
+                        longitude = longitude
+                    )
+                }.getOrElse { error ->
+                    return@Operation OpResult(false, "KiwiSDR directory request failed: ${error.message ?: "unknown error"}")
+                }
+                OpResult(
+                    true,
+                    report.summary(),
+                    "provider=public KiwiSDR directory; evidence=REFERENCE; retrieved_at=${report.retrievedAtMs}; receivers=${report.receivers.size}"
+                )
+            }
+        )
+    )
+
 }
