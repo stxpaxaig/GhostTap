@@ -156,8 +156,12 @@ object Planner {
 
 
         if (Regex("(?i)\\\\b(cross.?correlat|correlate (?:the )?(?:world )?(?:evidence|observations|encounters)|relationship analysis|TSCM (?:baseline|correlation))\\\\b").containsMatchIn(text)) {
-            val seconds = Regex("(?i)\\\\b(\\\\d{1,4})\\\\s*(?:seconds?|secs?)\\\\b").find(text)
-                ?.groupValues?.get(1)?.toLongOrNull()?.coerceIn(1L, 3600L) ?: 120L
+            val windowMatch = Regex("(?i)\\b(\\d{1,4})\\s*(seconds?|secs?|minutes?|mins?)\\b").find(text)
+            val windowAmount = windowMatch?.groupValues?.get(1)?.toLongOrNull()
+            val seconds = if (windowAmount == null) 120L else {
+                val multiplier = if (windowMatch.groupValues[2].startsWith("m", true)) 60L else 1L
+                (windowAmount * multiplier).coerceIn(1L, 3600L)
+            }
             add(
                 PlanStep(
                     "intel.intercept.correlate-world-evidence",
