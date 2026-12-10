@@ -94,3 +94,13 @@ At every new source/build milestone, update this file with the exact main SHA, c
 - Ghost Tap provider: `InterceptSpaceWeatherProvider` with bounded HTTPS, five-minute cache, partial parsing, provenance, and REFERENCE-only WorldEncounter evidence.
 - Canonical operation: `intel.intercept.space-weather-briefing`.
 - Tests added for parser, partial/malformed feeds and provenance. CI is pending at the time of this commit.
+
+
+
+## Master pin update — parser correction and active build
+- Current implementation commit: `222fe3db6e1d0a8db59a18c24f83a584d0cb7550` on `main`. Fix: `InterceptSignalReferenceIndex.kt` now calls its existing `stringValues()` JSON-array helper rather than nonexistent `toStringArray()`.
+- Latest matching build: run #974 / ID `48512511392`, source SHA exactly `222fe3db6e1d0a8db59a18c24f83a584d0cb7550`; URL https://github.com/stxpaxaig/GhostTap/actions/runs/48512511392. At pin time, both jobs are in progress (APK job `149034125044`; JVM job `149034125593`).
+- Failed predecessor: run #972 / ID `48511959118`, source SHA `8926abe1de888e0753311462020c9435451c1604`; JVM compile failed at `InterceptSignalReferenceIndex.kt:83:62` because of a nonexistent helper call. APK job was cancelled before artifact upload. No artifact is valid from that run.
+- Superseded run #973 / ID `48512445616`, source SHA `52ae9f5a40d7038fcd6558386691c1698363ea2a`, cancelled by the parser-fix push.
+- Source tree annex added: `docs/INTERCEPT-SOURCE-TREE-INVENTORY.md` (676 files, 54 directories, 730 entries). Official site checked; its `admin/admin` quick-start credential text conflicts with current repo security docs, which require a random first-run password. The safe repository behavior takes precedence.
+- This bookmark is a durable state pin, not a build-success claim. Refresh run #974 before making any build or artifact claim.

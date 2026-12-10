@@ -96,3 +96,25 @@ The source audit is pinned to the upstream commit above. The first Android imple
 - Results retain NOAA source URLs, source timestamps, retrieval time, alert count and stale status, then enter `WorldEncounterRegistry` as HTTP_API / REFERENCE evidence under one stable remote source identity. No local RF reception is claimed.
 - A canonical READ operation exposes the briefing through the existing OperationRegistry/CapabilityRegistry/VNIC route. Tests cover current Kp parsing, NOAA scale fields, solar-wind values, alerts, partial feeds, malformed/unavailable feeds, and remote-reference provenance.
 - Additional NOAA/NASA image products, HamQSL band conditions, CelesTrak/SatNOGS, public aircraft/vessel feeds and KiwiSDR are separate stages and are not implied to be included by this provider.
+
+
+
+## 10. Official-site cross-check and documentation discrepancies
+
+The official landing page `https://www.intercept-sigint.com/` advertises 35 modes and 200+ protocols. Its capability descriptions cover pager/POCSAG/FLEX, rtl_433 sensors, HackRF Sub-GHz, listening-post audio, CW/Morse, offline Signal ID, KiwiSDR/WebSDR, Spy Stations, APRS, utility meters, ADS-B, ACARS, VDL2, AIS, satellite tracking, NOAA APT/Meteor LRPT, ISS/HF SSTV, WeFax, GPS, radiosonde, space weather, Wi-Fi, Bluetooth/tracker detection, BT/Wi-Fi locate, TSCM, drone Remote ID, Meshtastic, remote agents, offline mode and system health. The source-tree inventory annex records all 676 file paths and sizes; source-code audit coverage is recorded by module family above.
+
+**Important stale security discrepancy:** the official landing page's quick-start text still states `admin/admin` as default credentials. The current repository's `docs/SECURITY.md` explicitly states there is no default password: first-run startup generates a random admin password and requires it to be changed. The repository security guidance is the authoritative current behavior; Ghost Tap does not copy or recommend the landing-page default credentials.
+
+The landing page also lists a $25 minimum RTL-SDR hardware requirement and calls out optional monitor-mode Wi-Fi adapters and GPS receivers. This supports the software/hardware split: satellite calculations and space-weather/public-data services can run without SDR; RF capture, demodulation and decoder modes require compatible physical hardware or a separately identified remote receiver.
+
+## 11. Source path and test coverage counts
+
+The pinned upstream recursive tree inventory is stored in `docs/INTERCEPT-SOURCE-TREE-INVENTORY.md`: 676 file blobs and 54 directories (730 entries total, not truncated). The repository contains 59 route Python files, 140 utility Python files, 137 test files, 8 data files, and one build script under `scripts/`. This provides a complete path-level index; it does not imply that every static image, font, minified browser asset, binary or every line of every test has been semantically reviewed. Code audit proceeds by subsystem, with source/test paths and remaining gaps tracked here.
+
+## 12. Extracted external tool and dependency inventory
+
+The upstream `utils/dependencies.py` defines the following host tools and profiles: pager (`rtl_fm`, `multimon-ng`, `rtl_test`); 433-MHz sensor (`rtl_433`); Wi-Fi (`airmon-ng`, `airodump-ng`, `aireplay-ng`, `aircrack-ng`, `hcxdumptool`, `hcxpcapngtool`); Bluetooth (`hcitool`, `bluetoothctl`, `hciconfig`); aircraft (`dump1090`, `rtl_adsb`, `readsb`); ACARS (`acarsdec`); AIS (`AIS-catcher`); APRS (`direwolf`); orbital calculations (`skyfield`); SDR abstraction (`SoapySDRUtil`, `rx_fm`, `LimeUtil`, `SoapyLMS7`, `hackrf_info`, `SoapyHackRF`); Sub-GHz (`hackrf_transfer`, `hackrf_sweep`, `rtl_433`); radiosonde (`auto_rx.py`); and TSCM (`rtl_power`, `rtl_fm`, `rtl_433`, Wi-Fi and Bluetooth scanners). The upstream setup/build scripts also integrate SatDump, slowrx, acarsdec, dumpvdl2, rtl_tcp, rtlamr, and other external decoders.
+
+Python dependencies from `requirements.txt`/`pyproject.toml` include Flask, Flask-WTF, Flask-Compress, Flask-Limiter, requests, Werkzeug, Bleak, Skyfield, NumPy, SciPy, Pillow, PySerial, Meshtastic, MeshCore, Scapy, qrcode, cryptography, Flask-Sock, simple-websocket, websocket-client, psutil, Paho MQTT, psycopg2-binary, Gunicorn and Gevent. No Python/host runtime or native SDR binary is bundled in Ghost Tap by this integration. Each external package/tool requires a separate license and Android/ABI/driver audit before redistribution.
+
+**Excluded from automatic Ghost Tap operation:** `aireplay-ng` deauthentication/packet injection; PMKID capture/extraction tools; password/handshake attacks; protected communications decoding/decryption; IRK extraction for non-consenting tracker/person location; covert surveillance or interference. Passive, authorized, public-data and user-owned-lab subsets remain eligible.

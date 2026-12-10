@@ -280,3 +280,14 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Root cause: the parser called a nonexistent extension name; the implemented helper is `stringValues()`. The correction changes the call to that existing helper. No functional behavior or evidence contract is changed.
 - The Android APK job was still in progress at the first failure inspection; run #972 is not an approved build and must not be handed to the user.
 - The correction is committed on main in the next source revision; a fresh matching CI run is required. The NOAA provider added after run #972 began is also included in that next validation scope.
+
+
+
+## 23. Current master bookmark and validation state (2026-12-10)
+
+- Current code commit: `222fe3db6e1d0a8db59a18c24f83a584d0cb7550` — fixes the signal-reference parser helper after run #972 caught the unresolved `toStringArray` call.
+- Current Android validation run: #974, ID `48512511392`, exact head SHA `222fe3db6e1d0a8db59a18c24f83a584d0cb7550`, URL https://github.com/stxpaxaig/GhostTap/actions/runs/48512511392. Both jobs were in progress at checkpoint time: APK job `149034125044`, JVM job `149034125593`.
+- Run #972 (ID `48511959118`) failed JVM compilation on its older source commit `8926abe1de888e0753311462020c9435451c1604`; the APK job was cancelled by the next push before artifact upload. It produced no approved artifact.
+- Run #973 (ID `48512445616`) on commit `52ae9f5a40d7038fcd6558386691c1698363ea2a` was cancelled when the parser correction was pushed.
+- Current main head at the time of this state update is `222fe3db6e1d0a8db59a18c24f83a584d0cb7550`; the master bookmark update below is documentation-only and outside Android workflow path filters.
+- No APK for the iNTERCEPT integration is approved until run #974 completes both required jobs successfully and its `ghosttap-debug` artifact is verified.
