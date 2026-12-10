@@ -272,3 +272,11 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Registered READ operation `intel.intercept.space-weather-briefing` through the existing `OperationRegistry` and `CapabilityRegistry`, so VNIC can select it as part of a broader investigation.
 - Tests added for Kp/scales/solar-wind/alert parsing, partial feeds, malformed feeds and REFERENCE provenance. CI result pending.
 - Upstream source paths: `routes/space_weather.py`, `tests/test_space_weather_solar_wind.py`; public source: `https://services.swpc.noaa.gov` (NOAA SWPC).
+
+
+## 22. First iNTERCEPT provider compile correction (2026-12-10)
+
+- Actions run #972 / ID `48511959118` checked out source commit `8926abe1de888e0753311462020c9435451c1604` and the JVM unit-test job failed at Kotlin compilation: `InterceptSignalReferenceIndex.kt:83:62 Unresolved reference: toStringArray`.
+- Root cause: the parser called a nonexistent extension name; the implemented helper is `stringValues()`. The correction changes the call to that existing helper. No functional behavior or evidence contract is changed.
+- The Android APK job was still in progress at the first failure inspection; run #972 is not an approved build and must not be handed to the user.
+- The correction is committed on main in the next source revision; a fresh matching CI run is required. The NOAA provider added after run #972 began is also included in that next validation scope.

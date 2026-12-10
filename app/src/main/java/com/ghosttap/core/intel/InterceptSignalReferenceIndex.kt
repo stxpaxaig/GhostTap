@@ -80,7 +80,7 @@ object InterceptSignalReferenceIndex {
                 id = id,
                 name = name,
                 description = item.optString("description"),
-                categories = item.optJSONArray("categories").toStringArray(),
+                categories = item.optJSONArray("categories").stringValues(),
                 frequencyRanges = ranges,
                 modulations = item.optJSONArray("modulations").stringValues(),
                 regions = item.optJSONArray("regions").stringValues(),
