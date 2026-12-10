@@ -291,3 +291,10 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Run #973 (ID `48512445616`) on commit `52ae9f5a40d7038fcd6558386691c1698363ea2a` was cancelled when the parser correction was pushed.
 - Current main head at the time of this state update is `222fe3db6e1d0a8db59a18c24f83a584d0cb7550`; the master bookmark update below is documentation-only and outside Android workflow path filters.
 - No APK for the iNTERCEPT integration is approved until run #974 completes both required jobs successfully and its `ghosttap-debug` artifact is verified.
+
+
+## 24. NOAA test assertion correction (2026-12-10)
+
+- Actions run #974 / ID `48512511392` failed the JVM unit-test job at `InterceptSpaceWeatherProviderTest.kt:87:66`: `WorldEncounter` has no `targetId` property. The registry stores target IDs as keys; the encounter model exposes its own `id` and `domain`.
+- Production Kotlin sources compiled in the JVM test task; this failure is a test assertion contract mismatch. Corrected the test to assert `WorldDomain.ENERGY` and retained the existing assertions for REFERENCE grade, HTTP_API channel and NOAA source URL.
+- APK build job was still in progress at failure inspection; run #974 is not an approved artifact. New source revision requires a new CI run.

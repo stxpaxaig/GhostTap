@@ -84,7 +84,7 @@ class InterceptSpaceWeatherProviderTest {
             retrievedAtMs = 1_797_000_000_000L
         )!!
         val encounter = InterceptSpaceWeatherProvider.recordSnapshot(snapshot)
-        assertEquals("public:space-weather:noaa-swpc", encounter.targetId)
+        assertEquals(com.ghosttap.core.vnic.WorldDomain.ENERGY, encounter.domain)
         assertFalse(encounter.isIdentityConfirmed)
         assertEquals(WorldEvidenceGrade.REFERENCE, encounter.evidence.single().grade)
         assertEquals(WorldChannel.HTTP_API, encounter.evidence.single().channel)
