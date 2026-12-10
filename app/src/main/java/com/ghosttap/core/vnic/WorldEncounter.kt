@@ -289,6 +289,7 @@ object WorldEncounterRegistry {
     private val encounters = ConcurrentHashMap<String, WorldEncounter>()
     @Volatile private var persistenceScope: CoroutineScope? = null
     @Volatile private var retainEncounter: (suspend (WorldEncounter) -> Unit)? = null
+    @Volatile private var persistentMemory: VnicMemoryStore? = null
 
     /**
      * Attach the existing VNIC memory store. Encounters discovered before
@@ -305,6 +306,22 @@ object WorldEncounterRegistry {
         }
         snapshot.forEach(::persist)
     }
+
+    /** Attach the existing VNIC store for durable baseline and investigation records. */
+    fun attachMemoryStore(memory: VnicMemoryStore) {
+        persistentMemory = memory
+    }
+
+    /** Write through to the one existing VNIC memory store; null means VNIC is not attached. */
+    suspend fun rememberMemoryRecord(record: VnicMemoryRecord): Long? =
+        persistentMemory?.remember(record)
+
+    /** Recall from the same VNIC memory store used by cognition and encounter retention. */
+    suspend fun recallMemoryRecords(
+        query: String,
+        limit: Int = 5,
+        type: VnicMemoryClass? = null
+    ): List<VnicMemoryRecord> = persistentMemory?.recall(query, limit, type) ?: emptyList()
 
     private fun persist(encounter: WorldEncounter) {
         val scope = persistenceScope ?: return
@@ -505,5 +522,6 @@ object WorldEncounterRegistry {
         encounters.clear()
         persistenceScope = null
         retainEncounter = null
+        persistentMemory = null
     }
 }

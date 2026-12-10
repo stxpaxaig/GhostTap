@@ -216,6 +216,7 @@ class VnicEngine(
     init {
         // All discovery engines publish into one world encounter index.
         // Attach its persistence to the existing VNIC store; no parallel DB.
+        WorldEncounterRegistry.attachMemoryStore(memory)
         WorldEncounterRegistry.attachPersistence(scope) { encounter ->
             WorldEncounterMemory(memory).retain(encounter)
         }

@@ -284,3 +284,14 @@ The original master directive is preserved verbatim in `docs/GHOSTTAP-INTERCEPT-
 - Six focused tests cover independent fingerprint sources, same-source exclusion, reference-grade confidence, cross-channel frequency coincidence, stale-evidence exclusion and protocol-context-only results. A Planner integration test covers “cross-correlate … last 5 minutes” routing.
 - Validation boundary: the code and tests are committed to `main`; the latest commit's CI result must pass before this stage is considered build-verified.
 - Still open: this is not the full upstream TSCM subsystem. Persistent baseline recording/diff, baseline health, per-device timelines, signal anomaly scoring, and broader Wi-Fi/Bluetooth/RF correlation require separate Android-native implementation and dedicated tests. No MAC/BSSID tracker or non-consensual person-location logic is added.
+
+
+## 27. Anonymous environmental baseline capture and comparison — 2026-12-10
+
+- Upstream source: `utils/tscm/baseline.py` at pinned revision `d1a655e41123ee25d5b2179d7706be90cbd568b7`. The original recorder stores BSSIDs, client MACs, Bluetooth addresses and RF frequencies. Ghost Tap does not port the per-device address tables or tracking behavior.
+- `InterceptTscmBaselineEngine` instead aggregates fresh physical evidence into anonymous signatures based on observation channel, normalized protocol label and 100 kHz frequency bucket. It records only aggregate counts and optional mean RSSI; raw evidence fingerprints, MAC/BSSID values and location trails are excluded.
+- Baselines are retained as EPISODIC records in the existing VNIC `VnicMemoryStore` / `vnic.db`. The world registry exposes narrow remember/recall forwarding to that already-attached store; no parallel persistence system is added.
+- Comparison reports new signatures, signatures absent on channels that were actually observed, signatures that remain unassessed because their channels were not observed, and sufficiently sampled RSSI changes (at least two samples on both sides and a 12 dB threshold). It does not calculate a surveillance/threat score.
+- Capture and compare are registered READ operations and Planner intents. Their derived results enter the shared world model as HYPOTHESIS evidence, not verified facts.
+- Hardware/provider coverage remains a hard boundary: the baseline can only summarize fresh observations already produced by enabled, permissioned providers. It cannot detect signals or devices outside their coverage.
+- JVM tests cover data filtering, identifier exclusion, persistence reuse, coverage-aware diff semantics, RSSI thresholds and Planner routing. CI validation is pending for the commit that adds this stage.

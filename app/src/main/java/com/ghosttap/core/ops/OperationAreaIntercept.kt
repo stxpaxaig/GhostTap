@@ -10,6 +10,7 @@ import com.ghosttap.core.vnic.WorldChannel
 import com.ghosttap.core.vnic.EvidenceProvenance
 import com.ghosttap.core.intel.InterceptSigIdWikiProvider
 import com.ghosttap.core.intel.InterceptEvidenceCorrelationEngine
+import com.ghosttap.core.intel.InterceptTscmBaselineEngine
 import com.ghosttap.core.intel.InterceptSignalGuessEngine
 import com.ghosttap.core.SignalIntelligenceEngine
 import com.ghosttap.core.intel.InterceptSpaceWeatherProvider
@@ -658,6 +659,60 @@ fun registerInterceptSignalOperations() {
                     true,
                     summary,
                     "encounters=${encounters.size}; links=${links.size}; window_seconds=$seconds; source_revision=${InterceptEvidenceCorrelationEngine.SOURCE_REVISION}"
+                )
+            }
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "intel.intercept.tscm.capture-environment-baseline",
+            title = "Record an environmental baseline",
+            description = "Stores an anonymous aggregate of fresh physical observations in the existing VNIC episodic memory. Device addresses, per-device identifiers and location trails are deliberately excluded.",
+            area = OperationArea.INVESTIGATIONS,
+            prerequisites = listOf("Run the supported local discovery providers in the environment first. Reference and simulator evidence cannot form a physical baseline."),
+            inputs = listOf("baseline_name"),
+            riskLevel = "READ",
+            verified = false,
+            sourceMethods = listOf("InterceptTscmBaselineEngine.capture", "WorldEncounterRegistry.all", "WorldEncounterRegistry.rememberMemoryRecord", "VnicMemoryStore.remember"),
+            execute = { context ->
+                val name = context.pendingArgs["baseline_name"]?.trim()?.takeIf { it.isNotBlank() } ?: "default"
+                val snapshot = runCatching {
+                    InterceptTscmBaselineEngine.capture(name, WorldEncounterRegistry.all())
+                }.getOrElse { error ->
+                    return@Operation OpResult(false, "Baseline capture failed: ${error.message ?: "unknown error"}")
+                }
+                OpResult(
+                    true,
+                    snapshot.summary(),
+                    "baseline=${snapshot.name}; evidence=${snapshot.evidenceCount}; signatures=${snapshot.signatures.size}; store=existing-vnic-episodic-memory; source_revision=${InterceptTscmBaselineEngine.SOURCE_REVISION}"
+                )
+            }
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "intel.intercept.tscm.compare-environment-baseline",
+            title = "Compare environment with baseline",
+            description = "Compares fresh physical observations with an anonymous baseline stored in the existing VNIC memory. Missing signatures are reported only for channels observed in the current comparison.",
+            area = OperationArea.INVESTIGATIONS,
+            prerequisites = listOf("A previously saved baseline and fresh local discovery observations from at least one matching channel."),
+            inputs = listOf("baseline_name"),
+            riskLevel = "READ",
+            verified = false,
+            sourceMethods = listOf("InterceptTscmBaselineEngine.compare", "WorldEncounterRegistry.all", "WorldEncounterRegistry.recallMemoryRecords", "VnicMemoryStore.recall"),
+            execute = { context ->
+                val name = context.pendingArgs["baseline_name"]?.trim()?.takeIf { it.isNotBlank() } ?: "default"
+                val comparison = runCatching {
+                    InterceptTscmBaselineEngine.compare(name, WorldEncounterRegistry.all())
+                }.getOrElse { error ->
+                    return@Operation OpResult(false, "Baseline comparison failed: ${error.message ?: "unknown error"}")
+                }
+                OpResult(
+                    true,
+                    comparison.summary(),
+                    "baseline=${comparison.name}; new=${comparison.newSignatures.size}; missing=${comparison.missingSignatures.size}; unassessed=${comparison.unassessedSignatures.size}; rssi_shifts=${comparison.rssiShiftsDb.size}; evidence=${comparison.currentEvidenceCount}"
                 )
             }
         )

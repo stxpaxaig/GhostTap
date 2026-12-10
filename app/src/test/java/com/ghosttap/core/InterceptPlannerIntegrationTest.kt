@@ -193,4 +193,31 @@ class InterceptPlannerIntegrationTest {
     }
 
 
+    @Test fun tscmCaptureIntentSelectsAnonymousEnvironmentBaselineOperation() {
+        val id = "intel.intercept.tscm.capture-environment-baseline"
+        register(id)
+        val plan = Planner.planFor(
+            IntelTarget(kind = "MANUAL", title = "Record a TSCM environment baseline named office", text = "Capture current environment"),
+            CapabilityRegistry
+        )
+        val step = plan.firstOrNull { it.capabilityId == id }
+        assertNotNull(step)
+        assertEquals("office", step!!.args["baseline_name"])
+        assertTrue(step.auto)
+    }
+
+    @Test fun tscmComparisonIntentSelectsExistingVnicBaselineOperation() {
+        val id = "intel.intercept.tscm.compare-environment-baseline"
+        register(id)
+        val plan = Planner.planFor(
+            IntelTarget(kind = "MANUAL", title = "Compare current environment with baseline named office", text = "Check TSCM baseline health"),
+            CapabilityRegistry
+        )
+        val step = plan.firstOrNull { it.capabilityId == id }
+        assertNotNull(step)
+        assertEquals("office", step!!.args["baseline_name"])
+        assertTrue(step.auto)
+    }
+
+
 }

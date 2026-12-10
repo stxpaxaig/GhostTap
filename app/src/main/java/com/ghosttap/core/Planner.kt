@@ -172,6 +172,34 @@ object Planner {
             )
         }
 
+        val baselineRequested = Regex("(?i)\\bbaseline\\b").containsMatchIn(text) &&
+            Regex("(?i)\\b(environment|tscm)\\b").containsMatchIn(text)
+        if (baselineRequested) {
+            val compareBaseline = Regex("(?i)\\b(compare|diff|difference|health|check)\\b").containsMatchIn(text)
+            val captureBaseline = Regex("(?i)\\b(record|capture|create|save)\\b").containsMatchIn(text)
+            if (compareBaseline || captureBaseline) {
+                val name = Regex("(?i)\\b(?:baseline\\s+(?:named|called)|(?:named|called))\\s+([a-z0-9_-]{3,48})\\b")
+                    .find(text)?.groupValues?.get(1)?.lowercase() ?: "default"
+                val operationId = if (compareBaseline) {
+                    "intel.intercept.tscm.compare-environment-baseline"
+                } else {
+                    "intel.intercept.tscm.capture-environment-baseline"
+                }
+                add(
+                    PlanStep(
+                        operationId,
+                        mapOf("baseline_name" to name),
+                        why = if (compareBaseline) {
+                            "Compare fresh physical observations against the named anonymous baseline in VNIC memory; unobserved channels remain unassessed."
+                        } else {
+                            "Record an anonymous environmental baseline from fresh physical observations in the existing VNIC memory."
+                        },
+                        auto = true
+                    )
+                )
+            }
+        }
+
         // iNTERCEPT software-only sources: route natural-language intent into
         // the same registered operations and world-evidence pipeline.
 

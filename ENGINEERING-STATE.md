@@ -436,3 +436,14 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Added Planner routing and a five-minute natural-language routing test. Minute/second window parsing is bounded to one hour.
 - Latest source commit at this update: `3a250cfd0ad213e60eaa9c10e9c3cad3d8ab4f16`. CI for this exact head is the validation gate; do not use the older #1037 run as proof for this final head.
 - The output uses encounter IDs, not registry target keys, because `WorldEncounterRegistry.all()` returns `WorldEncounter` values whose IDs are generated encounter identifiers. Relationships remain advisory and non-identifying.
+
+
+## 40. iNTERCEPT TSCM environmental baseline integration — 2026-12-10
+
+- Adapted the baseline-recording/comparison concept from iNTERCEPT `utils/tscm/baseline.py` at source revision `d1a655e41123ee25d5b2179d7706be90cbd568b7`.
+- Added `InterceptTscmBaselineEngine`: captures fresh OBSERVED/CONNECTED/VERIFIED physical evidence, aggregates it into anonymous channel/protocol/100 kHz frequency signatures, and compares later observations against a named baseline.
+- Baselines are stored as EPISODIC records in the existing `VnicMemoryStore` / `vnic.db`. No second database, per-device tracker, MAC/BSSID identity history, or location trail is introduced. Device addresses and raw fingerprints are excluded from the serialized baseline.
+- A missing signature is only reported when its channel was observed during the current comparison; otherwise it is explicitly unassessed. RSSI shifts require at least two samples on each side and a 12 dB difference. Output is environmental difference analysis, not a threat score or device-identity claim.
+- Added READ operations for capture and comparison, plus natural-language Planner routing. Both publish derived results as HYPOTHESIS evidence through `WorldEvidenceIngestion`.
+- Added JVM tests for physical-evidence filtering, identifier exclusion, baseline persistence through the existing memory store, new/missing/unassessed channel handling, RSSI sample thresholds and Planner routing.
+- Validation: pending GitHub Actions for the exact mainline commit. CI success will verify code/tests/package only; it will not prove physical sensor coverage or TSCM efficacy on a phone.
