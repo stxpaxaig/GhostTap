@@ -457,7 +457,7 @@ fun registerInterceptSignalOperations() {
                     return@Operation OpResult(false, "Could not start the KiwiSDR foreground playback service: " + (error.message ?: "service start failed"))
                 }
                 val connected = runCatching {
-                    KiwiSdrSessionManager.connect(receiver, frequency, mode)
+                    KiwiSdrSessionManager.connect(appContext, receiver, frequency, mode)
                 }.getOrElse { error ->
                     KiwiSdrPlaybackService.stop(appContext)
                     return@Operation OpResult(false, "KiwiSDR connection failed: " + (error.message ?: "connection error"))

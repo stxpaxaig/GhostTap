@@ -133,6 +133,31 @@ class ConnectionEngineTest {
         assertEquals(ConnectionState.DISCONNECTED, engine.get(id)!!.state)
     }
 
+    @Test fun remoteKiwiWebSocketUsesTheSharedSessionLifecycle() {
+        var now = 10L
+        val engine = ConnectionEngine(now = { now })
+        val id = "remote-kiwisdr:receiver-1"
+        engine.begin(id, "REMOTE_KIWISDR_WEBSOCKET", "Opening public receiver")
+        val socket = Any()
+        engine.attachHandle(id, socket)
+        engine.setCapabilities(id, setOf("remote.audio.receive", "remote.receiver.tune", "session.disconnect"))
+        engine.connected(id, "WebSocket handshake and audio stream accepted")
+        assertTrue(engine.isLive(id))
+        assertSame(socket, engine.handle(id))
+        now = 20L
+        engine.outbound(id)
+        now = 30L
+        engine.inbound(id)
+        assertEquals(20L, engine.get(id)!!.lastOutboundAtMs)
+        assertEquals(30L, engine.get(id)!!.lastInboundAtMs)
+        assertEquals(setOf("remote.audio.receive", "remote.receiver.tune", "session.disconnect"),
+            engine.get(id)!!.capabilities)
+        engine.disconnected(id, "Remote receiver closed the session")
+        assertFalse(engine.isLive(id))
+        assertFalse(engine.hasHandle(id))
+        assertEquals(ConnectionState.DISCONNECTED, engine.get(id)!!.state)
+    }
+
     @Test fun restoredMetadataIsNeverReportedAsLive() {
         val engine = ConnectionEngine()
         val restored = engine.restoreRequired("usb:one", "USB_SERIAL", 5L, "process restarted")

@@ -16,6 +16,7 @@ import com.ghosttap.core.intel.KiwiSdrSessionManager
 import com.ghosttap.core.intel.KiwiSdrSessionStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
@@ -30,6 +31,7 @@ import kotlinx.coroutines.launch
  */
 class KiwiSdrPlaybackService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var statusJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -48,8 +50,10 @@ class KiwiSdrPlaybackService : Service() {
             }
             ACTION_START, null -> {
                 promoteToForeground(KiwiSdrSessionManager.status.value)
-                serviceScope.launch {
-                    KiwiSdrSessionManager.status.collect { updateNotification(it) }
+                if (statusJob?.isActive != true) {
+                    statusJob = serviceScope.launch {
+                        KiwiSdrSessionManager.status.collect { updateNotification(it) }
+                    }
                 }
                 return START_NOT_STICKY
             }
@@ -128,6 +132,7 @@ class KiwiSdrPlaybackService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        statusJob?.cancel()
         serviceScope.cancel()
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
