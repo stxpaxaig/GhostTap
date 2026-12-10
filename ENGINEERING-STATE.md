@@ -216,3 +216,14 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Commits: `51ac0c72edba5a90857772dec563f96882f69fad`, `5183597244d69b945600d4cdbeae42335d5319c3`, `c2417482d49ebde398bb5bc116e079e458b798f8`, `141558a689dae143eae8f5952fc659c09aee3dab`, `6cff305a8dd504327dcd5a1c5792541500ebb984`, `637bbfdbe30a420f94ed47f17cb6148bd0bf3478`, `cff84c09388de57b74747494e2f2432f3be9b273`, `c3096d613be9ae10b46d8def81a66e30b723121e`.
 - CI run #950 on main is validating the latest application/test tree at `c3096d613be9ae10b46d8def81a66e30b723121e`. Do not claim the changes are build-verified until both JVM tests and Android APK packaging pass. Run: https://github.com/stxpaxaig/GhostTap/actions/runs/48213390358.
 - Remaining USB work: validate attach/remove/reconnect against physical USB-UART hardware, and consider automatic bounded recovery only after Android reports a new attached device and permission is granted. Do not blindly retry a detached USB transport.
+
+
+## 17. Canonical build protocol and installed reference APK (2026-12-09)
+
+- Added `BUILD-AND-INSTALL-PROTOCOL.md` on `main` at commit `de656d2f131410a98e0a5a90b2f086d95b227df3`.
+- This is the mandatory persistent build/handoff procedure. At the start of every future build task, read it and this state file. It defines the canonical repo/branch, matching-SHA validation, required Actions jobs, artifact checks, installation steps, and what CI does and does not prove.
+- Verified reference build before the documentation-only commit: source commit `51a7ff910b77afbfff5c3376e37f3aa91dccd593` on `main`; Actions run #968, ID `48394218728`: https://github.com/stxpaxaig/GhostTap/actions/runs/48394218728
+- Both required jobs succeeded: `Compile and run JVM unit tests` and `Build and package Ghost Tap APK`. The APK job also built/staged the embedded ESP32-C6 runtime and verified embedded classes/native linkage.
+- Artifact `ghosttap-debug`, ID `16331170380`, size 43,183,561 bytes, SHA-256 `8e8a79e9351c4ea0a6f17c24a1c10b51f10483b97ffad955d30f5a3286295f5e`, reported expiry 2027-03-09. JVM report artifact `ghosttap-jvm-test-reports`, ID `16330582037`.
+- User explicitly confirmed on 2026-12-09 that this #968 APK has been installed. This is user-reported installation confirmation; it is not proof that every function or physical device path works.
+- For future deliveries, never reuse this old run as the current build. Build from the then-current `main` head and verify that the successful run's head SHA exactly matches it. Provide the Actions run link and `ghosttap-debug` artifact steps; do not fabricate direct APK URLs or describe a debug APK as a Play Store release.
