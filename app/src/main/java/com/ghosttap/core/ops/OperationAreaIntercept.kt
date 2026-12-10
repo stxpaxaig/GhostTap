@@ -646,7 +646,7 @@ fun registerInterceptSignalOperations() {
                     append("Conservative cross-domain correlation found ").append(links.size)
                         .append(" relationship lead(s) across ").append(encounters.size).append(" encounter(s).")
                     links.take(20).forEach { link ->
-                        append("\\n- ").append(link.leftTargetId.take(80)).append(" ↔ ").append(link.rightTargetId.take(80))
+                        append("\\n- ").append(link.leftEncounterId.take(80)).append(" ↔ ").append(link.rightEncounterId.take(80))
                         append(": ").append(link.kind).append(" (confidence ")
                             .append("%.2f".format(link.confidence)).append(")")
                         append("; evidence=").append(link.supportingEvidenceIds.joinToString(",").take(120))
