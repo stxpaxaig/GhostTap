@@ -1,6 +1,8 @@
 package com.ghosttap.core.ops
 
 import com.ghosttap.core.OpResult
+import com.ghosttap.core.vnic.WorldEncounterRegistry
+import com.ghosttap.core.vnic.WorldDomain
 import com.ghosttap.core.SignalIntelligenceEngine
 import com.ghosttap.core.intel.InterceptSpaceWeatherProvider
 import com.ghosttap.core.intel.InterceptTleProvider
@@ -258,6 +260,55 @@ fun registerInterceptSignalOperations() {
                     passReport.summary(),
                     "provider=CelesTrak+SGP4; NORAD=$noradId; passes=${passReport.passes.size}; evidence=REFERENCE; prediction_only=true"
                 )
+            }
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "intel.intercept.remote-id-observations",
+            title = "Review Remote ID drone observations",
+            description = "Reads recent ASTM F3411 Remote ID broadcasts already received by the phone's native BLE scanner from the shared world encounter model. This operation does not activate a scanner or control a drone.",
+            area = OperationArea.INVESTIGATIONS,
+            prerequisites = listOf("Run the existing Ghost Tap Bluetooth LE scan. BLE Remote ID broadcasts are decoded automatically when present."),
+            inputs = listOf("hours"),
+            riskLevel = "READ",
+            verified = false,
+            sourceMethods = listOf(
+                "InterceptRemoteIdParser.parseServiceData",
+                "InterceptRemoteIdIngestion.publishLocation",
+                "WorldEncounterRegistry.all"
+            ),
+            execute = { context ->
+                val hours = context.pendingArgs["hours"]?.toIntOrNull() ?: 24
+                if (hours !in 1..168) return@Operation OpResult(false, "hours must be between 1 and 168.")
+                val cutoff = System.currentTimeMillis() - hours * 3_600_000L
+                val encounters = WorldEncounterRegistry.all()
+                    .filter { it.domain == WorldDomain.VEHICLE }
+                    .mapNotNull { encounter ->
+                        val evidence = encounter.evidence
+                            .filter { it.sourceId == "android.ble.remote-id" && it.observedAt >= cutoff }
+                            .maxByOrNull { it.observedAt }
+                        evidence?.let { encounter to it }
+                    }
+                    .sortedByDescending { it.second.observedAt }
+                if (encounters.isEmpty()) {
+                    return@Operation OpResult(false, "No Remote ID broadcasts have been observed in the last $hours hour(s). Start the Bluetooth LE scan and move within reception range.")
+                }
+                val summary = buildString {
+                    append("Recent ASTM F3411 Remote ID observations: ").append(encounters.size).append(".")
+                    encounters.take(20).forEach { (encounter, evidence) ->
+                        append("\\n- ").append(evidence.metadata["uas_id"]?.ifBlank { null } ?: "Unidentified UAS")
+                        append(": ").append(evidence.metadata["latitude"]).append(", ").append(evidence.metadata["longitude"])
+                        append("; altitude ").append(evidence.metadata["altitude_m"]).append(" m")
+                        append("; speed ").append(evidence.metadata["speed_mps"]).append(" m/s")
+                        append("; heading ").append(evidence.metadata["heading_degrees"]).append("°")
+                        append("; RSSI ").append(evidence.metadata["rssi_dbm"]).append(" dBm")
+                        append("; encounter ").append(encounter.id.take(8))
+                    }
+                    append("\\nThese are received BLE broadcasts. Identity/operator claims remain unverified.")
+                }
+                OpResult(true, summary, "source=android.ble.remote-id; evidence=OBSERVED; window_hours=$hours; count=${encounters.size}")
             }
         )
     )
