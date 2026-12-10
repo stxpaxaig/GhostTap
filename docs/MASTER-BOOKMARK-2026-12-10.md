@@ -1,0 +1,69 @@
+# Ghost Tap Master Bookmark — 2026-12-10
+
+## Purpose
+Durable checkpoint for the exact source/build state reached before the iNTERCEPT SIGINT integration directive is applied. This bookmark is intentionally independent of build outcome and must be updated after each meaningful engineering milestone.
+
+## Canonical source
+- Repository: https://github.com/stxpaxaig/GhostTap
+- Branch: main
+- Source commit pinned by the verified build: 4e7072aadad4d9633ad03c8e4b4a8f11248127c7
+- Commit message: Prioritize enterprise Wi-Fi authentication markers
+- Parent: 1fae307ca276be212065c3f92591f11b7f841a44
+- Source status: pushed to main; this is the source snapshot used by build run 48509630536.
+
+## Build checkpoint
+- GitHub Actions run: https://github.com/stxpaxaig/GhostTap/actions/runs/48509630536
+- Run ID: 48509630536
+- Head branch/SHA: main / 4e7072aadad4d9633ad03c8e4b4a8f11248127c7
+- Build/package job: SUCCESS (job 149024277607)
+- JVM unit test job: SUCCESS (job 149024278216)
+- APK artifact: ghosttap-debug
+- Artifact ID: 16387685192
+- Artifact size: 43,183,915 bytes
+- Artifact SHA-256: 463359b58513c41c4068219f01d7c73d07f3360c39de4db6fae5f9710e61fba2
+- Artifact archive URL: https://api.github.com/repos/stxpaxaig/GhostTap/actions/artifacts/16387685192/zip
+- Run page / user download path: open run URL, download Artifacts > ghosttap-debug.
+- Artifact created: 2026-12-10T09:03:42Z
+- Artifact expires: 2027-03-10T08:57:37Z
+- Build is a debug APK; CI success is not a claim of physical radio or on-device field validation.
+
+## Changes represented by pinned source
+- Wi-Fi security classification is conservative: unknown/blank capability strings remain UNKNOWN; only explicit unsecured ESS tags classify OPEN.
+- Enterprise authentication markers (EAP, SUITE_B, FILS-, OSEN) take precedence over WPA generation markers, correcting the prior WPA2-EAP misclassification.
+- Unit tests cover open, WPS-open, WPA/WPA2/WPA3/SAE, WEP, OWE, enterprise, WAPI, DPP, and unknown/future/IBSS cases.
+- Failed predecessor run 48483237158 (commit 1fae307...) had APK packaging success but JVM tests failed on WPA2-EAP precedence. Do not use its artifact as a validated build.
+
+## Current governing project direction
+Ghost Tap is one unified external-world discovery, investigation, intelligence, communication, and engineering command center. Preserve and expand the existing canonical intelligence architecture; do not create parallel brains, registries, planners, executors, or memory systems. Use real provider capabilities, provenance-aware evidence, truthful operation states, maintained native sessions, and explicit hardware/permission/authorization constraints.
+
+Core lifecycle:
+INTENT → DISCOVER → OBSERVE → IDENTIFY → RESEARCH → CORRELATE → PLAN → PREPARE → EXECUTE → VERIFY → RETAIN → ADAPT
+
+## Active integration directive
+Library file: GhostTap_Intercept_Core_Integration_Directive(2).zip
+Library path: /GhostTap_Intercept_Core_Integration_Directive(2).zip
+Library file ID: file_000000003c9481f59886963f5f85c0ea
+Extracted SHA-256: 5451f42ba33620a22521b5e7269fa85b4b769e8c083ebd6be3e7c97ba13f0ac0
+Archive contains one instruction file: GhostTap_Intercept_Core_Integration_Directive.txt
+The directive requires deep source-level audit of https://github.com/smittix/intercept and https://www.intercept-sigint.com/, complete inventory and licensing review, then staged tested integration into Ghost Tap main. It explicitly calls for software-only capabilities (remote WebSDR/KiwiSDR, public aircraft/maritime/satellite/weather/space-weather sources, imported signal analysis, offline reference intelligence, phone-native sensors) while preserving source provenance and distinguishing remote/local/simulated/reference observations.
+The directive has been extracted and read in full. Its implementation audit is now the active task. Do not treat the directive as completed merely because this bookmark exists.
+
+## Immediate next actions
+1. Inspect current main's ENGINEERING-PROTOCOL.md, GHOST-TAP-UNIFIED-INTELLIGENCE.md, ENGINEERING-STATE.md, and BUILD-AND-INSTALL-PROTOCOL.md at the pinned source commit; reconcile any newer main changes before editing.
+2. Audit the entire iNTERCEPT repository (tree, code, routes, utilities, scripts, dependencies, datasets, configuration, documentation, tests, remote agent, external integrations) and official site. Verify exact source commit and Apache-2.0/license notices plus dependency licenses.
+3. Produce exhaustive component inventory and integration mapping, with source paths, license, provenance, dependencies, hardware requirements, Android compatibility, remote/software-only classification, risk, and implementation/test status.
+4. Implement in small testable stages directly on main, reusing existing WorldEncounterRegistry, evidence model, CapabilityRegistry, OperationRegistry, VNIC, ConnectionEngine.shared, and persistence. No duplicate architecture.
+5. Add fixtures/tests, update ENGINEERING-STATE.md and governing docs, commit each meaningful stage, run CI, verify artifacts, and keep this bookmark current.
+
+## Safety and evidence rules
+- No arbitrary shell execution or unbounded command passthrough.
+- No unauthorized access, interception, decryption, bypass, stealth, or interference.
+- Restrict signal operations to lawful public broadcasts, user-owned/authorized equipment, passive analysis, imported captures, and documented public APIs/services.
+- Do not expose protected/private communications or operationalize sensitive interception.
+- Physical radios cannot be synthesized by software; remote receivers are separate remote observations, not local RF hardware.
+- A simulation/test fixture is not physical hardware proof.
+- Preserve licenses, notices, source attribution, version/commit identity, and modifications.
+- Report actual implementation and validation status; do not claim integration from a catalog/UI/documentation stub.
+
+## Checkpoint maintenance
+At every new source/build milestone, update this file with the exact main SHA, commit, CI run/jobs, artifact identity/digest/expiry, test evidence, and remaining blockers. If CI is running or failed, record that truthfully. Never erase the preceding pinned state.
