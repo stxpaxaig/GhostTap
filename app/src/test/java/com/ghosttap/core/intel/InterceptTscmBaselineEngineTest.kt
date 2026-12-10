@@ -155,7 +155,7 @@ class InterceptTscmBaselineEngineTest {
             listOf(WorldEncounter(id = "wifi-target", domain = WorldDomain.NETWORK, evidence = listOf(wifiEvidence))),
             nowMs = 10_000L
         )
-        assertEquals(2_400_000_000L, result.signatures.single().frequencyBucketHz)
+        assertEquals(2_437_000_000L, result.signatures.single().frequencyBucketHz)
         assertEquals(-60.0, result.signatures.single().meanRssiDbm!!, 0.001)
     }
 
