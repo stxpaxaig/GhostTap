@@ -154,6 +154,20 @@ object Planner {
         val lower = text.lowercase()
         val ipOrHost = ip ?: hostRegex.find(text)?.value
 
+
+        if (Regex("(?i)\\\\b(cross.?correlat|correlate (?:the )?(?:world )?(?:evidence|observations|encounters)|relationship analysis|TSCM (?:baseline|correlation))\\\\b").containsMatchIn(text)) {
+            val seconds = Regex("(?i)\\\\b(\\\\d{1,4})\\\\s*(?:seconds?|secs?)\\\\b").find(text)
+                ?.groupValues?.get(1)?.toLongOrNull()?.coerceIn(1L, 3600L) ?: 120L
+            add(
+                PlanStep(
+                    "intel.intercept.correlate-world-evidence",
+                    mapOf("window_seconds" to seconds.toString()),
+                    why = "Asked to correlate recent observations — compare independent evidence already retained in Ghost Tap's shared world model without merging targets or asserting identity.",
+                    auto = true
+                )
+            )
+        }
+
         // iNTERCEPT software-only sources: route natural-language intent into
         // the same registered operations and world-evidence pipeline.
 
