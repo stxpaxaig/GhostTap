@@ -103,3 +103,36 @@ CI passing proves only what its tests actually cover. It does not prove physical
 - Do not mark work complete, tell the user it is fixed, or request device testing until the relevant code is committed and the available build/test evidence is reported accurately.
 - Keep the canonical implementation on the repository's `main` branch unless the user explicitly directs otherwise.
 - Update this contract when the architecture evolves; do not silently weaken it.
+
+
+## Unified intelligence is the governing engineering objective
+
+This is not a Bluetooth project, a scanner collection, or a set of isolated feature pages. The governing product objective is one continuously expandable intelligence system that discovers and understands unfamiliar real-world devices, systems, interfaces, protocols and environments, then selects and operates the appropriate authorized communication path.
+
+The companion architecture contract is `GHOST-TAP-UNIFIED-INTELLIGENCE.md`. Read and apply it together with this document for every engineering task. Neither document replaces the other:
+- This document governs engineering correctness, transport/session lifecycle, capability truth, authorization, verification, cleanup, testing and mainline discipline.
+- The unified-intelligence document governs the shared world model, unknown-first evidence, cross-domain discovery, correlation, research, orchestration, learning and expansion.
+
+### Cross-domain integration rule
+
+1. Do not make Bluetooth, Wi-Fi, USB, NFC, Termux, Shizuku, ESP32, visual analysis, or any other one source the center of the architecture. They are providers/adapters contributing evidence and operations to the same intelligence system.
+2. Every existing and future source must publish structured observations and provenance into the shared world/encounter model where applicable. Do not leave useful discovery, identity, protocol, capability, connection or operation evidence trapped in a screen-specific silo.
+3. The intelligence layer must correlate evidence across sources conservatively. Similar names, addresses, UUIDs or timing are candidate links, not proof that two observations are the same physical target.
+4. The planner must select from real registered capabilities and their declared prerequisites. It must reason across available providers, platform limits, attached hardware, permissions, authentication and authorization; it must not assume a single preferred transport.
+5. Unknown targets and unknown protocols are first-class investigation cases. The system should gather safe additional evidence, fingerprint what it can, consult provenance-bearing protocol/reference knowledge, and explain the next useful investigation step. It must not hallucinate a device identity, protocol, capability or successful action.
+6. Existing functionality must be preserved and progressively integrated. Do not replace working providers with a narrow rewrite or add a parallel registry, planner, executor, or memory store.
+7. A source audit is required before declaring the unified intelligence architecture complete. The audit must enumerate every existing discovery/communication provider and UI action, show its real code path into shared intelligence and execution, identify gaps, and label each capability by implementation/validation state.
+8. Engineering priorities must be cross-cutting foundations first: evidence ingestion/provenance, encounter correlation, canonical capability/operation planning, maintained sessions, truthful verification, persistent learning, then source-specific breadth. A Bluetooth bug may be fixed as part of this work, but it must not displace the universal architecture objective.
+
+### Mandatory engineering handoff
+
+At the start of each Ghost Tap engineering session, inspect the current `main` head and read:
+- `ENGINEERING-PROTOCOL.md` (this contract);
+- `GHOST-TAP-UNIFIED-INTELLIGENCE.md` (shared intelligence architecture);
+- `ENGINEERING-STATE.md` (actual implementation and validation checkpoint).
+
+For build/release work, also read `BUILD-AND-INSTALL-PROTOCOL.md`. Do not infer that a planned architecture is implemented; reconcile these contracts with current source code and tests before making changes or reporting status.
+
+### Mainline and evidence discipline
+
+Keep canonical implementation on `main`. Commit meaningful code, tests and state-document updates there. Verify the remote branch head after each push. Report exact commits, CI runs, jobs, artifacts and physical validation separately. Do not claim a source is integrated merely because its name appears in a registry, catalog, document or UI.
