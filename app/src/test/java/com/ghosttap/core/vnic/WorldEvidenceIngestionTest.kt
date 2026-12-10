@@ -140,4 +140,28 @@ class WorldEvidenceIngestionTest {
         }.exceptionOrNull()
         assertNotNull(error)
     }
+    @Test fun nativeScanTargetFlowsThroughProvenanceAwareIntake() {
+        WorldEncounterRegistry.clear()
+        try {
+            val seenAt = 1_700_000_000_000L
+            val target = com.ghosttap.data.ScanTarget(
+                id = "ble:test-device",
+                name = "Test BLE Device",
+                type = com.ghosttap.data.TargetType.BLE,
+                identity = mapOf("service_uuid" to "0000180f-0000-1000-8000-00805f9b34fb"),
+                lastSeenMs = seenAt,
+                likely = "BLE peripheral",
+                confidence = "medium"
+            )
+            val encounter = WorldEncounterRegistry.observeScanTarget(target)
+            val evidence = encounter.evidence.single()
+            assertEquals(seenAt, evidence.observedAt)
+            assertEquals("android.discovery.ble", evidence.metadata["provenance.source_family"])
+            assertEquals("android-native-scan", evidence.metadata["provenance.acquisition"])
+            assertTrue(evidence.metadata["provenance.retrieved_at_ms"]!!.toLong() >= seenAt)
+            assertEquals("UNKNOWN", encounter.identity)
+        } finally {
+            WorldEncounterRegistry.clear()
+        }
+    }
 }

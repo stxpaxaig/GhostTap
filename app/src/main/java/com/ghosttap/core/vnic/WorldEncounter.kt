@@ -465,10 +465,16 @@ object WorldEncounterRegistry {
             "low" -> 0.35
             else -> 0.25
         }
-        return observe(
+        return WorldEvidenceIngestion.publish(
             targetId = target.id,
             domain = domain,
             evidence = evidence,
+            provenance = EvidenceProvenance(
+                sourceFamily = evidence.sourceId,
+                acquisition = if (target.connected) "android-native-connection" else "android-native-scan",
+                sourceObservedAtMs = target.lastSeenMs,
+                retrievedAtMs = System.currentTimeMillis()
+            ),
             candidateLabel = target.likely?.takeIf { !it.equals("unknown", ignoreCase = true) },
             candidateConfidence = candidateConfidence,
             candidateRationale = "Offline classifier suggestion; not a confirmed identity."

@@ -173,7 +173,9 @@ object Planner {
             )
         }
 
-        if (Regex("(?i)\\b(satellite|tle|orbital\\s+elements|celestrak|satnogs)\\b").containsMatchIn(text)) {
+        if (Regex("(?i)\\b(satellite|tle|orbital\\s+elements|celestrak|satnogs)\\b").containsMatchIn(text) &&
+            !Regex("(?i)\\b(pass|passes|overhead|visible|over me)\\b").containsMatchIn(text)
+        ) {
             val group = when {
                 lower.contains("starlink") -> "starlink"
                 lower.contains("noaa") -> "noaa"

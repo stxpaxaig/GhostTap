@@ -70,7 +70,7 @@ fun registerInterceptSignalOperations() {
             sourceMethods = listOf(
                 "InterceptSpaceWeatherProvider.fetchAndPublish",
                 "InterceptSpaceWeatherProvider.recordSnapshot",
-                "WorldEncounterRegistry.observe"
+                "WorldEvidenceIngestion.publish"
             ),
             execute = { context ->
                 val appContext = context.appContext

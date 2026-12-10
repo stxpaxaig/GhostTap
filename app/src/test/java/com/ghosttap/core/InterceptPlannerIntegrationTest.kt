@@ -75,6 +75,7 @@ class InterceptPlannerIntegrationTest {
         assertNotNull(step)
         assertEquals("25544", step!!.args["norad_id"])
         assertEquals("stations", step.args["group"])
+        assertFalse(plan.any { it.capabilityId == "intel.intercept.refresh-satellite-elements" })
         assertTrue(step.auto)
     }
     @Test fun droneRemoteIdIntentSelectsSharedObservationReview() {

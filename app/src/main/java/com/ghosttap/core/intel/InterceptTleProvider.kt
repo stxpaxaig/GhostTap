@@ -47,7 +47,7 @@ data class InterceptTleReport(
             append(", TLE epoch ").append(item.epochText)
         }
         append("\nSource: ").append(InterceptTleProvider.BASE_URL)
-        append("\nPass prediction is not part of this provider; a validated SGP4 propagation stage is still required.")
+        append("\nPass prediction is computed by the separate InterceptOrbitPredictionEngine using SGP4/SDP4 propagation.")
     }
 }
 
@@ -55,7 +55,7 @@ data class InterceptTleReport(
  * Software-only CelesTrak TLE acquisition extracted from iNTERCEPT's
  * routes/satellite.py and data/tle_store.py. TLEs are remote REFERENCE
  * evidence. This provider does not claim a satellite is currently visible
- * and does not approximate SGP4 pass prediction.
+ * and does not calculate pass predictions; see InterceptOrbitPredictionEngine.
  */
 object InterceptTleProvider {
     const val SOURCE_ID = "intercept.celestrak.tle"
