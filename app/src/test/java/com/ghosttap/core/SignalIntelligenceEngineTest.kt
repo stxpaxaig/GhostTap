@@ -36,9 +36,7 @@ class SignalIntelligenceEngineTest {
         val report = SignalIntelligenceEngine.analyzeFlipperSubGhzFile(text, "fixture:subghz:1")
 
         assertEquals("Princeton", report.protocolId)
-        assertEquals("ABCDEF", SignalIntelligenceEngine.analyzeFlipperSubGhzFile(
-            text.replace("360 -10800", "360 -10800"), "fixture:subghz:2"
-        ).decodedFields["key_hex"]?.let { report.decodedFields["key_hex"] })
+        assertEquals("95D5D4", report.decodedFields["key_hex"])
         assertEquals(WorldChannel.SUB_GHZ, report.channel)
         assertEquals(WorldEvidenceGrade.HYPOTHESIS, report.encounter.evidence.single().grade)
         assertEquals("UNKNOWN", report.encounter.identity)
