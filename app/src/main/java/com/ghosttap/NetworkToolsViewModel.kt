@@ -37,9 +37,10 @@ import com.ghosttap.core.IntelEventBus
 import com.ghosttap.core.OpResult
 import com.ghosttap.core.vnic.WorldChannel
 import com.ghosttap.core.vnic.WorldDomain
-import com.ghosttap.core.vnic.WorldEncounterRegistry
 import com.ghosttap.core.vnic.WorldEvidence
 import com.ghosttap.core.vnic.WorldEvidenceGrade
+import com.ghosttap.core.vnic.EvidenceProvenance
+import com.ghosttap.core.vnic.WorldEvidenceIngestion
 import com.ghosttap.core.QrCode
 import com.ghosttap.core.QrCodeEncoder
 import com.ghosttap.core.describeRssi
@@ -506,7 +507,7 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
         wifiNetworks = infos
         infos.forEach { info ->
             val id = "wifi:${info.bssid.ifBlank { info.ssid }}"
-            WorldEncounterRegistry.observe(
+            WorldEvidenceIngestion.publish(
                 targetId = id,
                 domain = WorldDomain.NETWORK,
                 evidence = WorldEvidence(
@@ -522,6 +523,10 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
                         "channel" to (info.channel?.toString() ?: "unknown"),
                         "band" to info.band
                     )
+                ),
+                provenance = EvidenceProvenance(
+                    sourceFamily = "android-native.wifi",
+                    acquisition = "wifi-scan"
                 )
             )
         }
@@ -647,7 +652,7 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
                     // probe becomes an observed world encounter, not an
                     // assumed device identity.
                     found.forEach { host ->
-                        WorldEncounterRegistry.observe(
+                        WorldEvidenceIngestion.publish(
                             targetId = "host:$host",
                             domain = WorldDomain.NETWORK,
                             evidence = WorldEvidence(
@@ -657,6 +662,10 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
                                 summary = "Host $host answered Android's network reachability probe.",
                                 fingerprint = "reachable:$host",
                                 confidence = 0.75
+                            ),
+                            provenance = EvidenceProvenance(
+                                sourceFamily = "android-native.network",
+                                acquisition = "host-reachability-probe"
                             )
                         )
                     }
@@ -1091,7 +1100,7 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
                     type = (serviceInfo.serviceType ?: "").trimEnd('.')
                 )
                 nsdServices = (nsdServices + entry).sortedBy { it.host }
-                WorldEncounterRegistry.observe(
+                WorldEvidenceIngestion.publish(
                     targetId = "service:$key:${entry.host}:${entry.port}",
                     domain = WorldDomain.SERVICE,
                     evidence = WorldEvidence(
@@ -1106,6 +1115,10 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
                             "host" to entry.host,
                             "port" to entry.port.toString()
                         )
+                    ),
+                    provenance = EvidenceProvenance(
+                        sourceFamily = "android-native.nsd",
+                        acquisition = "mdns-service-resolution"
                     )
                 )
                 append("What's talking — ${entry.name} at ${entry.host}:${entry.port} (${entry.type})")

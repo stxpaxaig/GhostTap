@@ -278,7 +278,7 @@ class VnicEngine(
                         status.overlapTicks
                     ).joinToString(":")
                     runCatching {
-                        WorldEncounterRegistry.observe(
+                        WorldEvidenceIngestion.publish(
                             targetId = "simulator:esp32-c6",
                             domain = WorldDomain.EMBEDDED,
                             evidence = WorldEvidence(
@@ -306,6 +306,10 @@ class VnicEngine(
                                     "channel26Tx" to status.channel26Tx.toString(),
                                     "overlapTicks" to status.overlapTicks.toString()
                                 )
+                            ),
+                            provenance = EvidenceProvenance(
+                                sourceFamily = "esp32sim.embedded",
+                                acquisition = "simulator-status"
                             )
                         )
                     }
@@ -504,7 +508,7 @@ class VnicEngine(
             }
             if (outcomeGrade != null) {
                 val latestEvidence = encounter.evidence.lastOrNull()
-                WorldEncounterRegistry.observe(
+                WorldEvidenceIngestion.publish(
                     targetId = subject,
                     domain = encounter.domain,
                     evidence = WorldEvidence(
@@ -520,6 +524,10 @@ class VnicEngine(
                             "executionState" to result.executionState.name,
                             "phases" to result.phases.joinToString(" → ").take(500)
                         )
+                    ),
+                    provenance = EvidenceProvenance(
+                        sourceFamily = "vnic.execution",
+                        acquisition = "execution-outcome"
                     )
                 )
             }
@@ -564,7 +572,7 @@ class VnicEngine(
                 finding.source.contains("repository", ignoreCase = true)
             val safeUrl = finding.url.substringBefore("?").substringBefore("#")
             val referenceId = safeUrl.ifBlank { finding.title }.take(600)
-            WorldEncounterRegistry.observe(
+            WorldEvidenceIngestion.publish(
                 targetId = "reference:$referenceId",
                 domain = if (query.contains("protocol", ignoreCase = true) ||
                     query.contains("firmware", ignoreCase = true) ||
@@ -581,6 +589,11 @@ class VnicEngine(
                         "url" to safeUrl,
                         "sourceMarkedVerified" to finding.verified.toString()
                     )
+                ),
+                provenance = EvidenceProvenance(
+                    sourceFamily = if (isRepository) "vnic.research.repository" else "vnic.research.documentation",
+                    acquisition = "external-research-reference",
+                    sourceUri = safeUrl.takeIf { it.startsWith("https://") }
                 )
             )
         }

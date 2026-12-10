@@ -2,9 +2,10 @@ package com.ghosttap.core.investigate
 
 import com.ghosttap.core.vnic.WorldChannel
 import com.ghosttap.core.vnic.WorldDomain
-import com.ghosttap.core.vnic.WorldEncounterRegistry
 import com.ghosttap.core.vnic.WorldEvidence
 import com.ghosttap.core.vnic.WorldEvidenceGrade
+import com.ghosttap.core.vnic.EvidenceProvenance
+import com.ghosttap.core.vnic.WorldEvidenceIngestion
 
 /**
  * In-memory ledger of investigation reports, newest last.
@@ -89,7 +90,7 @@ object InvestigationLedger {
             Confidence.LOW -> 0.35
         }
         val candidate = report.identityCandidate?.takeIf { it.isNotBlank() }
-        WorldEncounterRegistry.observe(
+        WorldEvidenceIngestion.publish(
             targetId = targetId,
             domain = domain,
             evidence = WorldEvidence(
@@ -107,7 +108,11 @@ object InvestigationLedger {
             ),
             candidateLabel = candidate,
             candidateConfidence = confidence,
-            candidateRationale = "Investigator suggestion from current report evidence; not a confirmed identity."
+            candidateRationale = "Investigator suggestion from current report evidence; not a confirmed identity.",
+            provenance = EvidenceProvenance(
+                sourceFamily = "ghosttap.investigation.${report.source.name.lowercase()}",
+                acquisition = "investigation-report"
+            )
         )
     }
 

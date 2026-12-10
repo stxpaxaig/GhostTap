@@ -456,7 +456,7 @@ class VnicCore(
                         f.source.contains("repository", ignoreCase = true)
                     val safeUrl = f.url.substringBefore("?").substringBefore("#")
                     val referenceId = safeUrl.ifBlank { f.title }.take(600)
-                    WorldEncounterRegistry.observe(
+                    WorldEvidenceIngestion.publish(
                         targetId = "reference:$referenceId",
                         domain = if (observation.text.contains("protocol", ignoreCase = true) ||
                             observation.text.contains("firmware", ignoreCase = true) ||
@@ -473,6 +473,11 @@ class VnicCore(
                                 "url" to safeUrl,
                                 "sourceMarkedVerified" to f.verified.toString()
                             )
+                        ),
+                        provenance = EvidenceProvenance(
+                            sourceFamily = if (isRepository) "vnic.research.repository" else "vnic.research.documentation",
+                            acquisition = "external-research-reference",
+                            sourceUri = safeUrl.takeIf { it.startsWith("https://") }
                         )
                     )
                 }
