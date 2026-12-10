@@ -7,11 +7,13 @@ import com.ghosttap.core.connection.ConnectionState
 import android.media.AudioFormat
 import android.media.AudioTrack
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -219,7 +221,7 @@ object KiwiSdrSessionManager {
                     mutableStatus.update { it.copy(state = "CONNECTED", error = null) }
                     deferred.complete(true)
                     if (pendingConnection === deferred) pendingConnection = null
-                    startKeepAlive(webSocket, engine, sessionId, context, receiver, frequencyKhz, mode)
+                    if (socket === webSocket) startKeepAlive(webSocket, engine, sessionId, context, receiver, frequencyKhz, mode)
                 } catch (error: Throwable) {
                     endConnection(engine, sessionId, "KiwiSDR initialization failed: " + (error.message ?: "unknown error"))
                     mutableStatus.update { it.copy(state = "ERROR", error = error.message ?: "KiwiSDR initialization failed.") }
@@ -330,11 +332,25 @@ object KiwiSdrSessionManager {
         sessionId: String,
         reason: String
     ) {
+        keepAliveJob?.cancel()
+        keepAliveJob = null
+        val brokenSocket = socket
+        socket = null
+        brokenSocket?.cancel()
+        releaseAudio()
+
         if (userRequestedDisconnect || reconnectSuppressed) {
             endConnection(engine, sessionId, reason)
+            mutableStatus.update {
+                it.copy(
+                    state = if (userRequestedDisconnect) "DISCONNECTED" else "ERROR",
+                    error = reason.takeIf { message -> message.isNotBlank() && reconnectSuppressed }
+                )
+            }
             return
         }
-        if (reconnectJob?.isActive == true) return
+        if (reconnectJob?.isCompleted == false) return
+
         engine.reconnecting(sessionId, "Remote KiwiSDR connection lost: " + reason.take(160))
         engine.releaseHandle(sessionId)
         val attempts = engine.get(sessionId)?.reconnectAttempts ?: 1
@@ -342,52 +358,58 @@ object KiwiSdrSessionManager {
             it.copy(state = "RECONNECTING", error = reason.take(180), reconnectAttempts = attempts)
         }
         val appContext = context.applicationContext
-        reconnectJob = scope.launch {
-            for (attempt in 1..KiwiSdrReconnectPolicy.MAX_ATTEMPTS) {
-                if (userRequestedDisconnect || reconnectSuppressed) break
-                delay(KiwiSdrReconnectPolicy.delayForAttempt(attempt) ?: break)
-                if (userRequestedDisconnect || reconnectSuppressed) break
-                val connected = try {
-                    connectInternal(appContext, receiver, frequencyKhz, mode, reconnecting = true)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    false
-                }
-                if (connected) {
-                    reconnectJob = null
-                    return@launch
-                }
-                if (attempt < KiwiSdrReconnectPolicy.MAX_ATTEMPTS &&
-                    !userRequestedDisconnect && !reconnectSuppressed
-                ) {
-                    engine.reconnecting(sessionId, "Reconnect attempt $attempt failed; retrying.")
-                    val count = engine.get(sessionId)?.reconnectAttempts ?: attempt
-                    mutableStatus.update {
-                        it.copy(
-                            state = "RECONNECTING",
-                            error = "Reconnect attempt $attempt failed; retrying.",
-                            reconnectAttempts = count
-                        )
+        val reconnectTask = scope.launch(start = CoroutineStart.LAZY) {
+            val thisJob = currentCoroutineContext()[Job]
+            try {
+                for (attempt in 1..KiwiSdrReconnectPolicy.MAX_ATTEMPTS) {
+                    if (userRequestedDisconnect || reconnectSuppressed) break
+                    delay(KiwiSdrReconnectPolicy.delayForAttempt(attempt) ?: break)
+                    if (userRequestedDisconnect || reconnectSuppressed) break
+                    val connected = try {
+                        connectInternal(appContext, receiver, frequencyKhz, mode, reconnecting = true)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (connected) return@launch
+                    if (attempt < KiwiSdrReconnectPolicy.MAX_ATTEMPTS &&
+                        !userRequestedDisconnect && !reconnectSuppressed
+                    ) {
+                        engine.reconnecting(sessionId, "Reconnect attempt $attempt failed; retrying.")
+                        val count = engine.get(sessionId)?.reconnectAttempts ?: attempt
+                        mutableStatus.update {
+                            it.copy(
+                                state = "RECONNECTING",
+                                error = "Reconnect attempt $attempt failed; retrying.",
+                                reconnectAttempts = count
+                            )
+                        }
                     }
                 }
-            }
-            if (!userRequestedDisconnect && !reconnectSuppressed) {
-                val detail = "Automatic reconnect exhausted after ${KiwiSdrReconnectPolicy.MAX_ATTEMPTS} attempts."
-                endConnection(engine, sessionId, detail)
-                mutableStatus.update {
-                    it.copy(
-                        state = "ERROR",
-                        error = detail,
-                        reconnectAttempts = engine.get(sessionId)?.reconnectAttempts ?: it.reconnectAttempts
-                    )
+                if (!userRequestedDisconnect && !reconnectSuppressed) {
+                    val detail = "Automatic reconnect exhausted after ${KiwiSdrReconnectPolicy.MAX_ATTEMPTS} attempts."
+                    endConnection(engine, sessionId, detail)
+                    mutableStatus.update {
+                        it.copy(
+                            state = "ERROR",
+                            error = detail,
+                            reconnectAttempts = engine.get(sessionId)?.reconnectAttempts ?: it.reconnectAttempts
+                        )
+                    }
+                } else if (userRequestedDisconnect) {
+                    endConnection(engine, sessionId, "User disconnected during reconnect.")
+                    mutableStatus.update { it.copy(state = "DISCONNECTED", error = null) }
+                } else {
+                    endConnection(engine, sessionId, "Remote KiwiSDR rejected reconnect.")
+                    mutableStatus.update { it.copy(state = "ERROR", error = "Remote KiwiSDR rejected reconnect.") }
                 }
-            } else if (userRequestedDisconnect) {
-                endConnection(engine, sessionId, "User disconnected during reconnect.")
-                mutableStatus.update { it.copy(state = "DISCONNECTED", error = null) }
+            } finally {
+                if (reconnectJob === thisJob) reconnectJob = null
             }
-            reconnectJob = null
         }
+        reconnectJob = reconnectTask
+        reconnectTask.start()
     }
 
     private fun closeSocketForReconnect() {
