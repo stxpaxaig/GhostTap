@@ -42,7 +42,7 @@ class InterceptEvidenceCorrelationEngineTest {
             nowMs = 1_000_000L
         )
         val link = links.single { it.kind == InterceptCorrelationKind.SHARED_FINGERPRINT }
-        assertEquals(setOf("target-a", "target-b"), setOf(link.leftTargetId, link.rightTargetId))
+        assertEquals(setOf("target-a", "target-b"), setOf(link.leftEncounterId, link.rightEncounterId))
         assertEquals(0.72, link.confidence, 0.001)
         assertTrue(link.explanation.contains("not proof"))
     }
