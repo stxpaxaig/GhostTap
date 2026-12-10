@@ -196,3 +196,15 @@ Planner rules now route natural-language requests for remote KiwiSDR/WebSDR rece
 The intake validates bounded target IDs, metadata size, candidate fields and machine-safe provenance; provider source revisions are pinned to the audited iNTERCEPT commit where the implementation was ported from it.
 
 The original master directive is preserved verbatim in `docs/GHOSTTAP-INTERCEPT-MASTER-DIRECTIVE.md`; continue treating the extraction inventory as an open implementation ledger, not a completed checklist.
+
+
+## 13. Public ADS-B aircraft intelligence provider — 2026-12-10
+
+- Upstream capability family: iNTERCEPT `routes/adsb.py`, aircraft database and event/position pipeline. The original route is primarily a local SDR/dump1090 orchestration service; Ghost Tap does not port the Linux process manager or imply that the phone can receive ADS-B RF.
+- Software-only provider: `https://api.adsb.lol/v2/point/{lat}/{lon}/{radiusNm}`. The API supports unauthenticated public position snapshots, a maximum 250 nautical-mile radius, and returns the readsb-style aircraft array plus feed/server timestamps. Requests are bounded by HTTPS host allowlist, 10-second connect/read timeouts, a 2 MB response cap, radius validation and a short observer-specific cache.
+- Ghost Tap implementation: `InterceptAdsbProvider`; canonical operation `intel.intercept.find-public-aircraft`; planner routes nearby-aircraft intent to the operation and uses the phone's last-known location when coordinates are omitted. The operation returns an actionable permission/location error if no usable fix exists.
+- Every aircraft record enters `WorldEvidenceIngestion` → `WorldEncounterRegistry` as HTTP_API / REFERENCE evidence under `public:aircraft:icao:{hex}`. Feed time and per-aircraft `seen` age are preserved separately from local retrieval time. ICAO/callsign/registration remain unconfirmed candidates; no local RF reception or verified physical identity is claimed.
+- Dataset/API license: adsb.lol publishes the feed under ODbL 1.0; Ghost Tap includes provider attribution and records `license=ODbL-1.0` in each observation. ODbL share-alike obligations apply to derivative databases; this integration does not bundle a static aircraft database.
+- Tests: parser and malformed-record handling, endpoint allowlist, source/retrieval timestamp separation, ODbL metadata, reference-grade non-promotion, and natural-language planner selection.
+- Remaining limitation: this stage is a bounded live public-feed lookup, not an aircraft history store, RF decoder, alert service, or complete ADS-B Exchange/iNTERCEPT route port. Feed availability, rate limits and geographic coverage are external.
+
