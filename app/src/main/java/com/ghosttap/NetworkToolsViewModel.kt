@@ -62,6 +62,31 @@ import com.ghosttap.core.text.DeviceTextLanguage
 import com.ghosttap.core.text.RawBytes
 
 /**
+ * Conservative classifier for Android ScanResult.capabilities.
+ *
+ * OPEN is returned only when Android explicitly reports an ESS with no
+ * recognized authentication/encryption marker. Empty or unfamiliar capability
+ * strings remain UNKNOWN; they must never silently become an open network.
+ */
+internal fun classifyWifiSecurityCapabilities(capabilities: String): String {
+    val caps = capabilities.uppercase()
+    if (caps.isBlank()) return "UNKNOWN"
+    return when {
+        "WPA3" in caps || "SAE" in caps -> "WPA3"
+        "WPA2" in caps -> "WPA2"
+        "WPA" in caps -> "WPA"
+        "WEP" in caps -> "WEP"
+        "OWE" in caps -> "OWE"
+        "EAP" in caps || "SUITE_B" in caps || "FILS-" in caps || "OSEN" in caps -> "ENTERPRISE"
+        "WAPI" in caps -> "WAPI"
+        "PSK" in caps -> "WPA"
+        "DPP" in caps -> "SECURED"
+        "ESS" in caps -> "OPEN"
+        else -> "UNKNOWN"
+    }
+}
+
+/**
  * Network Tools — real TCP/UDP/HTTP/ping/port-scan over the phone's
  * Wi-Fi / mobile data connection. No external hardware needed.
  *
@@ -512,17 +537,9 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    /** Security of a scanned network, from what the phone reported. OPEN = no password needed. */
-    private fun wifiSecurityOf(result: ScanResult): String {
-        val caps = result.capabilities.uppercase()
-        return when {
-            "WPA3" in caps -> "WPA3"
-            "WPA2" in caps -> "WPA2"
-            "WPA" in caps -> "WPA"
-            "WEP" in caps -> "WEP"
-            else -> "OPEN"
-        }
-    }
+    /** Security of a scanned network, from what Android actually advertised. */
+    private fun wifiSecurityOf(result: ScanResult): String =
+        classifyWifiSecurityCapabilities(result.capabilities)
 
     /**
      * Investigation trigger for one scanned Wi-Fi network. A scan
