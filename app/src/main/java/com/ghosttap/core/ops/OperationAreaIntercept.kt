@@ -6,6 +6,7 @@ import com.ghosttap.core.intel.InterceptSpaceWeatherProvider
 import com.ghosttap.core.intel.InterceptTleProvider
 import com.ghosttap.core.intel.InterceptKiwiSdrProvider
 import com.ghosttap.core.intel.InterceptAdsbProvider
+import com.ghosttap.core.intel.InterceptOrbitPredictionEngine
 
 /** Connects iNTERCEPT-derived decoders and public data providers to Ghost Tap's canonical operations. */
 fun registerInterceptSignalOperations() {
@@ -182,6 +183,82 @@ fun registerInterceptSignalOperations() {
                     true,
                     report.summary(),
                     "provider=adsb.lol; license=ODbL-1.0; evidence=REFERENCE; retrieved_at=${report.retrievedAtMs}; aircraft=${report.aircraft.size}; total=${report.totalReported}"
+                )
+            }
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "intel.intercept.predict-satellite-passes",
+            title = "Predict satellite passes",
+            description = "Fetches a public CelesTrak TLE, propagates it with Vallado SGP4/SDP4, computes observer look angles and AOS/TCA/LOS windows, and publishes model-derived REFERENCE evidence into the shared world encounter.",
+            area = OperationArea.INVESTIGATIONS,
+            prerequisites = listOf("Internet access, a NORAD catalog ID, and either a phone location fix or supplied observer coordinates."),
+            inputs = listOf("norad_id", "group", "latitude", "longitude", "altitude_m", "hours", "minimum_elevation_degrees"),
+            riskLevel = "READ",
+            verified = false,
+            sourceMethods = listOf(
+                "InterceptTleProvider.fetchAndPublish",
+                "InterceptOrbitPredictionEngine.predictPasses",
+                "InterceptOrbitPredictionEngine.publishReport",
+                "WorldEvidenceIngestion.publish"
+            ),
+            execute = { context ->
+                val args = context.pendingArgs
+                val noradId = args["norad_id"]?.toIntOrNull()
+                    ?: return@Operation OpResult(false, "Provide a NORAD catalog ID (for the ISS, use 25544).")
+                if (noradId !in 1..999_999) return@Operation OpResult(false, "NORAD ID is out of range.")
+                val group = args["group"]?.trim()?.takeIf { it.isNotBlank() } ?: "stations"
+                val hours = args["hours"]?.toIntOrNull() ?: 24
+                val minimumElevation = args["minimum_elevation_degrees"]?.toDoubleOrNull() ?: 10.0
+                val altitude = args["altitude_m"]?.toDoubleOrNull() ?: 0.0
+                if (hours !in 1..72 || !minimumElevation.isFinite() || minimumElevation !in 0.0..90.0 ||
+                    !altitude.isFinite() || altitude !in -500.0..20_000.0
+                ) {
+                    return@Operation OpResult(false, "Use hours 1–72, minimum elevation 0–90 degrees, and altitude -500–20000 metres.")
+                }
+                var latitude = args["latitude"]?.toDoubleOrNull()
+                var longitude = args["longitude"]?.toDoubleOrNull()
+                if (latitude == null && longitude == null) {
+                    val appContext = context.appContext
+                        ?: return@Operation OpResult(false, "App context unavailable; provide observer coordinates.")
+                    val location = runCatching {
+                        val manager = appContext.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+                        manager.getProviders(true).mapNotNull { provider -> manager.getLastKnownLocation(provider) }.maxByOrNull { it.time }
+                    }.getOrNull()
+                    latitude = location?.latitude
+                    longitude = location?.longitude
+                }
+                if (latitude == null || longitude == null ||
+                    !latitude.isFinite() || latitude !in -90.0..90.0 ||
+                    !longitude.isFinite() || longitude !in -180.0..180.0
+                ) {
+                    return@Operation OpResult(false, "No usable location fix. Grant location permission or provide latitude and longitude.")
+                }
+                val tleReport = runCatching { InterceptTleProvider.fetchAndPublish(group) }.getOrElse { error ->
+                    return@Operation OpResult(false, "CelesTrak TLE refresh failed: " + (error.message ?: "unknown error"))
+                }
+                val satellite = tleReport.records.firstOrNull { it.noradId == noradId }
+                    ?: return@Operation OpResult(false, "NORAD $noradId was not present in the CelesTrak '$group' group. Choose the correct group or satellite ID.")
+                val passReport = runCatching {
+                    InterceptOrbitPredictionEngine.predictPasses(
+                        satellite = satellite,
+                        observerLatitude = latitude,
+                        observerLongitude = longitude,
+                        observerAltitudeMeters = altitude,
+                        horizonHours = hours,
+                        minimumElevationDegrees = minimumElevation
+                    )
+                }.getOrElse { error ->
+                    return@Operation OpResult(false, "SGP4 prediction failed: " + (error.message ?: "unknown error"))
+                }
+                val sourceUrl = "${InterceptTleProvider.BASE_URL}?GROUP=$group&FORMAT=tle"
+                InterceptOrbitPredictionEngine.publishReport(passReport, sourceUrl)
+                OpResult(
+                    true,
+                    passReport.summary(),
+                    "provider=CelesTrak+SGP4; NORAD=$noradId; passes=${passReport.passes.size}; evidence=REFERENCE; prediction_only=true"
                 )
             }
         )
