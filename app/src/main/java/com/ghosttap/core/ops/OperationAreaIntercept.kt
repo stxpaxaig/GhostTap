@@ -170,13 +170,12 @@ fun registerInterceptSignalOperations() {
                     latitude = location?.latitude
                     longitude = location?.longitude
                 }
-                if (latitude == null || longitude == null ||
-                    !latitude.isFinite() || latitude !in -90.0..90.0 ||
-                    !longitude.isFinite() || longitude !in -180.0..180.0
-                ) {
-                    return@Operation OpResult(false, "No usable phone location is available. Grant location permission or provide latitude and longitude.")
-                }
-                val report = runCatching { InterceptAdsbProvider.fetchAndPublish(latitude, longitude, radius) }.getOrElse { error ->
+                val resolvedLatitude = latitude ?: return@Operation OpResult(false, "No usable phone location is available. Grant location permission or provide latitude and longitude.")
+                val resolvedLongitude = longitude ?: return@Operation OpResult(false, "No usable phone location is available. Grant location permission or provide latitude and longitude.")
+                if (!resolvedLatitude.isFinite() || resolvedLatitude !in -90.0..90.0 ||
+                    !resolvedLongitude.isFinite() || resolvedLongitude !in -180.0..180.0
+                ) return@Operation OpResult(false, "The observer coordinates are outside valid latitude/longitude bounds.")
+                val report = runCatching { InterceptAdsbProvider.fetchAndPublish(resolvedLatitude, resolvedLongitude, radius) }.getOrElse { error ->
                     return@Operation OpResult(false, "Public ADS-B lookup failed: " + (error.message ?: "unknown error"))
                 }
                 OpResult(
@@ -230,12 +229,11 @@ fun registerInterceptSignalOperations() {
                     latitude = location?.latitude
                     longitude = location?.longitude
                 }
-                if (latitude == null || longitude == null ||
-                    !latitude.isFinite() || latitude !in -90.0..90.0 ||
-                    !longitude.isFinite() || longitude !in -180.0..180.0
-                ) {
-                    return@Operation OpResult(false, "No usable location fix. Grant location permission or provide latitude and longitude.")
-                }
+                val observerLatitude = latitude ?: return@Operation OpResult(false, "No usable location fix. Grant location permission or provide latitude and longitude.")
+                val observerLongitude = longitude ?: return@Operation OpResult(false, "No usable location fix. Grant location permission or provide latitude and longitude.")
+                if (!observerLatitude.isFinite() || observerLatitude !in -90.0..90.0 ||
+                    !observerLongitude.isFinite() || observerLongitude !in -180.0..180.0
+                ) return@Operation OpResult(false, "Observer coordinates are outside valid latitude/longitude bounds.")
                 val tleReport = runCatching { InterceptTleProvider.fetchAndPublish(group) }.getOrElse { error ->
                     return@Operation OpResult(false, "CelesTrak TLE refresh failed: " + (error.message ?: "unknown error"))
                 }
@@ -244,8 +242,8 @@ fun registerInterceptSignalOperations() {
                 val passReport = runCatching {
                     InterceptOrbitPredictionEngine.predictPasses(
                         satellite = satellite,
-                        observerLatitude = latitude,
-                        observerLongitude = longitude,
+                        observerLatitude = observerLatitude,
+                        observerLongitude = observerLongitude,
                         observerAltitudeMeters = altitude,
                         horizonHours = hours,
                         minimumElevationDegrees = minimumElevation
