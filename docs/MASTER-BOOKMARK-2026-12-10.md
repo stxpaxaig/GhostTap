@@ -127,3 +127,15 @@ The user explicitly rejected a reference-only integration and directed that capa
 - Kept the NOAA SWPC operation as a separate executable public-data capability.
 - Removed the GPL-derived signal catalog asset and the former catalog-only parser/test.
 - CI is run against the mainline implementation commit; do not create a parallel preflight branch.
+
+
+
+## Exact mainline implementation pin — 2026-12-10, run #977
+- Source commit: `cba48ada882fa614e2dde08aa90fcc90eebee9a8` on canonical `main`.
+- Matching CI: [run #977](https://github.com/stxpaxaig/GhostTap/actions/runs/48514578385), ID `48514578385`, exact source SHA match. JVM tests and APK package jobs were running at pin time.
+- Core implementation: `SignalIntelligenceEngine.kt` imports Flipper RAW Sub-GHz and IR captures, executes existing Princeton and NEC/Samsung/Sony decoders, computes signal features and SHA-256 fingerprints, publishes decoded data/protocol candidates into the existing WorldEncounterRegistry, and provides live-adapter entry points that publish OBSERVED evidence.
+- Canonical operation: `intel.intercept.analyze-signal-capture`; it is registered at startup and flows through the existing OperationRegistry → CapabilityRegistry → VNIC intelligence path.
+- Unknown captures remain analyzable (timing/features/fingerprint retained) without inventing a protocol. File imports are HYPOTHESIS; adapter-supplied live captures are OBSERVED.
+- Removed the former offline derived catalog and its packaged assets/test; no GPL-derived catalog data is redistributed in the APK.
+- Prior matching run #975 passed both jobs on older source `47ec5f0...`, before this code. It is not the artifact for the current integration.
+- This bookmark is a state pin, not a claim that run #977 passed. Refresh run #977 before build/artifact claims.

@@ -318,3 +318,17 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - The previous offline 594-record iNTERCEPT catalog and its bundled signal asset are removed from the Android package due to unresolved derived-database licensing. The old reference-only lookup is no longer the registered signal operation.
 - NOAA SWPC space-weather briefing remains a separate active public-data operation.
 - This code was committed directly to canonical `main`; CI is run on the mainline commit and any failures are corrected on main. See the next master pin for exact commit/run state.
+
+
+
+## 27. Master pin — executable iNTERCEPT core signal intelligence (2026-12-10)
+
+- Mainline implementation commit: `cba48ada882fa614e2dde08aa90fcc90eebee9a8`.
+- Added `app/src/main/java/com/ghosttap/core/SignalIntelligenceEngine.kt`: executable Flipper IR/Sub-GHz capture import, built-in IR decoder registry, Princeton Sub-GHz decoder registry, timing feature extraction, SHA-256 fingerprinting, decoded-field provenance and shared encounter publication. Live adapter entry points publish OBSERVED evidence; imported files publish HYPOTHESIS evidence.
+- Replaced the old catalog-only registered operation with `intel.intercept.analyze-signal-capture`, wired into the existing OperationRegistry/CapabilityRegistry at startup. NOAA SWPC remains a separate provider operation.
+- Removed the offline iNTERCEPT derived signal catalog parser/test and packaged data/license/notice assets from the APK because the derived catalog's licensing was not safely established. No signal catalog is now represented as executable capability.
+- Added `SignalIntelligenceEngineTest` covering a decoded Princeton fixture and unknown-capture feature extraction.
+- Matching CI run #977 / ID `48514578385`, source SHA exactly `cba48ada882fa614e2dde08aa90fcc90eebee9a8`, URL https://github.com/stxpaxaig/GhostTap/actions/runs/48514578385. Both JVM test and APK jobs were in progress at pin time.
+- Run #976 / ID `48514525420` on intermediate commit `652d942adc73e8523075a377e6e67a29f5dab345` was cancelled by the immediate fixture assertion correction; it is not a failed validation result and produced no approved artifact.
+- Run #975 / ID `48513185355` passed both jobs, but it built earlier source `47ec5f0ce6eefc5ed3153beae5ab8b8947c9f91e` before executable signal analysis. It is not the artifact for this integration.
+- Refresh run #977 and verify the `ghosttap-debug` artifact before offering an install link.
