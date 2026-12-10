@@ -60,6 +60,9 @@ import androidx.compose.runtime.setValue
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.ghosttap.core.InterceptRemoteIdParser
+import com.ghosttap.core.InterceptRemoteIdMessage
+import com.ghosttap.core.InterceptRemoteIdIngestion
 import com.ghosttap.core.RawProtocolCapture
 import com.ghosttap.core.connection.ConnectionEngine
 import com.ghosttap.core.connection.ConnectionSnapshot
@@ -172,6 +175,8 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
     private val bleAutoReconnectTargets = ConcurrentHashMap.newKeySet<String>()
     private val bleReconnectAttempts = ConcurrentHashMap<String, Int>()
     private val pendingNotifyChanges = ConcurrentHashMap<String, Boolean>()
+    /** Short-lived BLE advertiser → UAS ID association; never persisted. */
+    private val remoteIdSerialByAddress = ConcurrentHashMap<String, Pair<String, Long>>()
     private val gattMap = ConcurrentHashMap<String, BluetoothGatt>()
     /** In-flight BLE connect timeout watchdogs: targetId -> job. Cancelled on resolve. */
     private val connectTimeoutJobs = ConcurrentHashMap<String, Job>()
@@ -413,6 +418,29 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 if (arr.size() > 0) arr.valueAt(0)?.toHexString()?.take(96) else null
             }
             val serviceDataUuids = result.scanRecord?.serviceData?.keys?.map { it.toString() }.orEmpty()
+            val observedAtMs = System.currentTimeMillis()
+            val remoteIdServiceData = result.scanRecord?.serviceData?.entries?.firstOrNull {
+                InterceptRemoteIdParser.isRemoteIdService(it.key.uuid)
+            }?.value
+            val remoteIdMessage = remoteIdServiceData?.let(InterceptRemoteIdParser::parseServiceData)
+            if (remoteIdMessage is InterceptRemoteIdMessage.BasicId) {
+                remoteIdSerialByAddress[address] = remoteIdMessage.uasId to observedAtMs
+                if (remoteIdSerialByAddress.size > 512) {
+                    remoteIdSerialByAddress.entries.removeIf { observedAtMs - it.value.second > 120_000L }
+                }
+            }
+            val remoteIdLocation = remoteIdMessage as? InterceptRemoteIdMessage.Location
+            val remoteIdSerial = remoteIdSerialByAddress[address]?.takeIf {
+                observedAtMs - it.second in 0..120_000L
+            }?.first
+            if (remoteIdLocation != null) {
+                runCatching {
+                    InterceptRemoteIdIngestion.publishLocation(
+                        location = remoteIdLocation, uasId = remoteIdSerial,
+                        advertiserAddress = address, rssiDbm = result.rssi, observedAtMs = observedAtMs
+                    )
+                }.onFailure { error -> log("BLE", "remote-id", "Remote ID evidence ingestion failed: ${error.message}") }
+            }
             val btClass: Int? = runCatching { result.device.bluetoothClass?.deviceClass }.getOrNull()
             val connectable: Boolean = result.isConnectable
             val identity = mutableMapOf(
@@ -454,6 +482,14 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             )
             adSignals[targetId] = signals
             val idn = DeviceClassifier.identify(signals)
+            if (remoteIdSerial != null) identity["remoteIdUasId"] = remoteIdSerial
+            remoteIdLocation?.let {
+                identity["remoteIdLatitude"] = it.latitude.toString()
+                identity["remoteIdLongitude"] = it.longitude.toString()
+                identity["remoteIdAltitudeMeters"] = it.altitudeMeters.toString()
+                identity["remoteIdSpeedMetersPerSecond"] = it.speedMetersPerSecond.toString()
+                identity["remoteIdHeadingDegrees"] = it.headingDegrees.toString()
+            }
 
             upsertTarget(
                 ScanTarget(
@@ -465,8 +501,8 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                     rssi = result.rssi,
                     connected = gattMap.containsKey(targetId),
                     lastSeenMs = System.currentTimeMillis(),
-                    likely = idn.label,
-                    confidence = DeviceClassifier.confidenceName(idn.confidence),
+                    likely = if (remoteIdLocation != null) "ASTM F3411 Remote ID aircraft" else idn.label,
+                    confidence = if (remoteIdLocation != null) "high" else DeviceClassifier.confidenceName(idn.confidence),
                     evidence = idn.evidence
                 )
             )
