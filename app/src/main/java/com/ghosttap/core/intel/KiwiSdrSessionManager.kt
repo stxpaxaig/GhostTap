@@ -3,8 +3,10 @@ package com.ghosttap.core.intel
 import android.content.Context
 import android.media.AudioAttributes
 import com.ghosttap.core.connection.ConnectionEngine
+import com.ghosttap.core.connection.ConnectionState
 import android.media.AudioFormat
 import android.media.AudioTrack
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +48,8 @@ data class KiwiSdrSessionStatus(
     val smeterDbm: Double? = null,
     val framesReceived: Long = 0L,
     val audioBytesReceived: Long = 0L,
-    val error: String? = null
+    val error: String? = null,
+    val reconnectAttempts: Int = 0
 )
 
 /** Live public KiwiSDR client; remote audio is not phone-local RF evidence. */
@@ -69,53 +72,96 @@ object KiwiSdrSessionManager {
     @Volatile private var pendingConnection: CompletableDeferred<Boolean>? = null
     @Volatile private var activeConnectionEngine: ConnectionEngine? = null
     @Volatile private var activeConnectionId: String? = null
+    @Volatile private var reconnectJob: Job? = null
+    @Volatile private var userRequestedDisconnect: Boolean = false
+    @Volatile private var reconnectSuppressed: Boolean = false
 
-    suspend fun connect(context: Context, receiver: KiwiSdrReceiver, frequencyKhz: Double, mode: String): Boolean =
-        connectMutex.withLock {
-            closeCurrent()
-            require(receiver.available) { "The selected KiwiSDR was listed as full at the last directory refresh." }
-            require(frequencyKhz in receiver.frequencyLowKhz..receiver.frequencyHighKhz) {
-                "Frequency is outside the selected receiver's advertised range."
-            }
-            KiwiSdrProtocol.tuneCommand(frequencyKhz, mode)
-            val endpointHost = URI(receiver.endpoint).host?.takeIf { it.isNotBlank() } ?: receiver.host
-            val validatedAddresses = withContext(Dispatchers.IO) { resolvePublicHost(endpointHost) }
-            val url = KiwiSdrProtocol.websocketUrl(receiver, System.currentTimeMillis().toString())
-            val engine = ConnectionEngine.shared(context.applicationContext)
-            val sessionId = "remote-kiwisdr:" + receiver.id
-            engine.begin(sessionId, "REMOTE_KIWISDR_WEBSOCKET", "Opening public KiwiSDR receiver " + receiver.name)
-            activeConnectionEngine = engine
-            activeConnectionId = sessionId
-            val deferred = CompletableDeferred<Boolean>()
-            pendingConnection = deferred
-            mutableStatus.value = KiwiSdrSessionStatus(
-                state = "CONNECTING", receiverId = receiver.id, receiverName = receiver.name,
-                endpoint = url, frequencyKhz = frequencyKhz,
-                frequencyLowKhz = receiver.frequencyLowKhz, frequencyHighKhz = receiver.frequencyHighKhz,
-                mode = mode.lowercase()
-            )
-            val request = Request.Builder().url(url).header("User-Agent", "GhostTap-Android/1.0 KiwiSDR client").build()
-            val pinnedDns = object : Dns {
-                override fun lookup(hostname: String): List<InetAddress> {
-                    if (!hostname.equals(endpointHost, ignoreCase = true)) {
-                        throw UnknownHostException("Unexpected KiwiSDR host lookup.")
-                    }
-                    return validatedAddresses
-                }
-            }
-            val pinnedDnsClient = client.newBuilder().dns(pinnedDns).build()
-            socket = pinnedDnsClient.newWebSocket(request, listener(frequencyKhz, mode, deferred, engine, sessionId))
-            val connected = withTimeoutOrNull(CONNECT_TIMEOUT_MS) { deferred.await() } ?: false
-            if (!connected) {
-                socket?.cancel()
-                socket = null
-                pendingConnection = null
-                releaseAudio()
-                endConnection(engine, sessionId, "KiwiSDR connection timed out before the session became live.")
-                mutableStatus.update { it.copy(state = "ERROR", error = it.error ?: "KiwiSDR connection timed out.") }
-            }
-            connected
+    suspend fun connect(context: Context, receiver: KiwiSdrReceiver, frequencyKhz: Double, mode: String): Boolean {
+        userRequestedDisconnect = false
+        reconnectSuppressed = false
+        reconnectJob?.cancel()
+        reconnectJob = null
+        return connectInternal(context.applicationContext, receiver, frequencyKhz, mode, reconnecting = false)
+    }
+
+    private suspend fun connectInternal(
+        context: Context,
+        receiver: KiwiSdrReceiver,
+        frequencyKhz: Double,
+        mode: String,
+        reconnecting: Boolean
+    ): Boolean = connectMutex.withLock {
+        if (reconnecting) closeSocketForReconnect() else closeCurrent()
+        require(receiver.available) { "The selected KiwiSDR was listed as full at the last directory refresh." }
+        require(frequencyKhz in receiver.frequencyLowKhz..receiver.frequencyHighKhz) {
+            "Frequency is outside the selected receiver's advertised range."
         }
+        KiwiSdrProtocol.tuneCommand(frequencyKhz, mode)
+        val endpointHost = URI(receiver.endpoint).host?.takeIf { it.isNotBlank() } ?: receiver.host
+        val validatedAddresses = withContext(Dispatchers.IO) { resolvePublicHost(endpointHost) }
+        val url = KiwiSdrProtocol.websocketUrl(receiver, System.currentTimeMillis().toString())
+        val engine = ConnectionEngine.shared(context.applicationContext)
+        val sessionId = "remote-kiwisdr:" + receiver.id
+        engine.begin(
+            sessionId,
+            "REMOTE_KIWISDR_WEBSOCKET",
+            (if (reconnecting) "Reconnecting to public KiwiSDR receiver " else "Opening public KiwiSDR receiver ") + receiver.name
+        )
+        activeConnectionEngine = engine
+        activeConnectionId = sessionId
+        val deferred = CompletableDeferred<Boolean>()
+        pendingConnection = deferred
+        mutableStatus.value = KiwiSdrSessionStatus(
+            state = "CONNECTING", receiverId = receiver.id, receiverName = receiver.name,
+            endpoint = url, frequencyKhz = frequencyKhz,
+            frequencyLowKhz = receiver.frequencyLowKhz, frequencyHighKhz = receiver.frequencyHighKhz,
+            mode = mode.lowercase(),
+            reconnectAttempts = engine.get(sessionId)?.reconnectAttempts ?: 0
+        )
+        val request = Request.Builder().url(url).header("User-Agent", "GhostTap-Android/1.0 KiwiSDR client").build()
+        val pinnedDns = object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> {
+                if (!hostname.equals(endpointHost, ignoreCase = true)) {
+                    throw UnknownHostException("Unexpected KiwiSDR host lookup.")
+                }
+                return validatedAddresses
+            }
+        }
+        val pinnedDnsClient = client.newBuilder().dns(pinnedDns).build()
+        socket = try {
+            pinnedDnsClient.newWebSocket(
+                request,
+                listener(context.applicationContext, receiver, frequencyKhz, mode, deferred, engine, sessionId)
+            )
+        } catch (cancelled: CancellationException) {
+            endConnection(engine, sessionId, "KiwiSDR connection attempt cancelled.")
+            throw cancelled
+        } catch (error: Exception) {
+            endConnection(engine, sessionId, "Could not create KiwiSDR WebSocket: " + (error.message ?: "unknown error"))
+            mutableStatus.update { it.copy(state = "ERROR", error = error.message ?: "Could not create KiwiSDR WebSocket.") }
+            pendingConnection = null
+            return@withLock false
+        }
+        val connected = try {
+            withTimeoutOrNull(CONNECT_TIMEOUT_MS) { deferred.await() } ?: false
+        } catch (cancelled: CancellationException) {
+            socket?.cancel()
+            socket = null
+            pendingConnection = null
+            releaseAudio()
+            endConnection(engine, sessionId, "KiwiSDR connection attempt cancelled.")
+            throw cancelled
+        }
+        if (!connected) {
+            socket?.cancel()
+            socket = null
+            pendingConnection = null
+            releaseAudio()
+            endConnection(engine, sessionId, "KiwiSDR connection timed out before the session became live.")
+            mutableStatus.update { it.copy(state = "ERROR", error = it.error ?: "KiwiSDR connection timed out.") }
+        }
+        connected
+    }
 
     fun tune(frequencyKhz: Double, mode: String): Boolean {
         val current = mutableStatus.value
@@ -131,12 +177,20 @@ object KiwiSdrSessionManager {
         return sent
     }
 
-    suspend fun disconnect() = connectMutex.withLock {
-        closeCurrent()
-        mutableStatus.value = KiwiSdrSessionStatus()
+    suspend fun disconnect() {
+        userRequestedDisconnect = true
+        reconnectSuppressed = true
+        reconnectJob?.cancel()
+        reconnectJob = null
+        connectMutex.withLock {
+            closeCurrent()
+            mutableStatus.value = KiwiSdrSessionStatus()
+        }
     }
 
     private fun listener(
+        context: Context,
+        receiver: KiwiSdrReceiver,
         frequencyKhz: Double,
         mode: String,
         deferred: CompletableDeferred<Boolean>,
@@ -165,7 +219,7 @@ object KiwiSdrSessionManager {
                     mutableStatus.update { it.copy(state = "CONNECTED", error = null) }
                     deferred.complete(true)
                     if (pendingConnection === deferred) pendingConnection = null
-                    startKeepAlive(webSocket, engine, sessionId)
+                    startKeepAlive(webSocket, engine, sessionId, context, receiver, frequencyKhz, mode)
                 } catch (error: Throwable) {
                     endConnection(engine, sessionId, "KiwiSDR initialization failed: " + (error.message ?: "unknown error"))
                     mutableStatus.update { it.copy(state = "ERROR", error = error.message ?: "KiwiSDR initialization failed.") }
@@ -203,7 +257,9 @@ object KiwiSdrSessionManager {
             if (socket !== webSocket) return
             val lower = text.lowercase()
             if (lower.contains("too many users") || lower.contains("server full") || lower.contains("badp")) {
+                reconnectSuppressed = true
                 engine.healthCheck(sessionId, false, "Remote KiwiSDR rejected the session: " + text.take(180))
+                engine.releaseHandle(sessionId)
                 mutableStatus.update { it.copy(state = "ERROR", error = text.take(240)) }
                 deferred.complete(false)
                 webSocket.close(1013, "Receiver unavailable")
@@ -217,35 +273,151 @@ object KiwiSdrSessionManager {
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
             if (socket !== webSocket) return
-            socket = null
-            releaseAudio()
-            keepAliveJob?.cancel()
-            endConnection(engine, sessionId, reason.ifBlank { "Remote KiwiSDR closed the WebSocket session." })
-            mutableStatus.update { it.copy(state = "DISCONNECTED", error = reason.takeIf { it.isNotBlank() }) }
-            deferred.complete(false)
-            if (pendingConnection === deferred) pendingConnection = null
+            finishSocket(
+                context, receiver, frequencyKhz, mode, webSocket, deferred, engine, sessionId,
+                reason.ifBlank { "Remote KiwiSDR closed the WebSocket session." }, failed = false
+            )
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
             if (socket !== webSocket) return
-            socket = null
-            releaseAudio()
-            keepAliveJob?.cancel()
-            endConnection(engine, sessionId, "KiwiSDR WebSocket failed: " + (t.message ?: "unknown error"))
-            mutableStatus.update { it.copy(state = "ERROR", error = t.message ?: "KiwiSDR WebSocket failed.") }
-            deferred.complete(false)
-            if (pendingConnection === deferred) pendingConnection = null
+            finishSocket(
+                context, receiver, frequencyKhz, mode, webSocket, deferred, engine, sessionId,
+                "KiwiSDR WebSocket failed: " + (t.message ?: "unknown error"), failed = true
+            )
         }
     }
 
-    private fun startKeepAlive(webSocket: WebSocket, engine: ConnectionEngine, sessionId: String) {
+    private fun finishSocket(
+        context: Context,
+        receiver: KiwiSdrReceiver,
+        frequencyKhz: Double,
+        mode: String,
+        webSocket: WebSocket,
+        deferred: CompletableDeferred<Boolean>,
+        engine: ConnectionEngine,
+        sessionId: String,
+        reason: String,
+        failed: Boolean
+    ) {
+        if (socket === webSocket) socket = null
+        releaseAudio()
+        keepAliveJob?.cancel()
+        val previousState = engine.get(sessionId)?.state
+        val wasEstablished = previousState == ConnectionState.CONNECTED || previousState == ConnectionState.DEGRADED
+        if (wasEstablished && !userRequestedDisconnect && !reconnectSuppressed) {
+            scheduleReconnect(context, receiver, frequencyKhz, mode, engine, sessionId, reason)
+        } else {
+            endConnection(engine, sessionId, reason)
+            mutableStatus.update {
+                it.copy(
+                    state = if (userRequestedDisconnect) "DISCONNECTED" else if (failed || reconnectSuppressed) "ERROR" else "DISCONNECTED",
+                    error = reason.takeIf { message -> message.isNotBlank() && (failed || reconnectSuppressed) },
+                    reconnectAttempts = engine.get(sessionId)?.reconnectAttempts ?: it.reconnectAttempts
+                )
+            }
+        }
+        deferred.complete(false)
+        if (pendingConnection === deferred) pendingConnection = null
+    }
+
+    private fun scheduleReconnect(
+        context: Context,
+        receiver: KiwiSdrReceiver,
+        frequencyKhz: Double,
+        mode: String,
+        engine: ConnectionEngine,
+        sessionId: String,
+        reason: String
+    ) {
+        if (userRequestedDisconnect || reconnectSuppressed) {
+            endConnection(engine, sessionId, reason)
+            return
+        }
+        if (reconnectJob?.isActive == true) return
+        engine.reconnecting(sessionId, "Remote KiwiSDR connection lost: " + reason.take(160))
+        engine.releaseHandle(sessionId)
+        val attempts = engine.get(sessionId)?.reconnectAttempts ?: 1
+        mutableStatus.update {
+            it.copy(state = "RECONNECTING", error = reason.take(180), reconnectAttempts = attempts)
+        }
+        val appContext = context.applicationContext
+        reconnectJob = scope.launch {
+            for (attempt in 1..KiwiSdrReconnectPolicy.MAX_ATTEMPTS) {
+                if (userRequestedDisconnect || reconnectSuppressed) break
+                delay(KiwiSdrReconnectPolicy.delayForAttempt(attempt) ?: break)
+                if (userRequestedDisconnect || reconnectSuppressed) break
+                val connected = try {
+                    connectInternal(appContext, receiver, frequencyKhz, mode, reconnecting = true)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    false
+                }
+                if (connected) {
+                    reconnectJob = null
+                    return@launch
+                }
+                if (attempt < KiwiSdrReconnectPolicy.MAX_ATTEMPTS &&
+                    !userRequestedDisconnect && !reconnectSuppressed
+                ) {
+                    engine.reconnecting(sessionId, "Reconnect attempt $attempt failed; retrying.")
+                    val count = engine.get(sessionId)?.reconnectAttempts ?: attempt
+                    mutableStatus.update {
+                        it.copy(
+                            state = "RECONNECTING",
+                            error = "Reconnect attempt $attempt failed; retrying.",
+                            reconnectAttempts = count
+                        )
+                    }
+                }
+            }
+            if (!userRequestedDisconnect && !reconnectSuppressed) {
+                val detail = "Automatic reconnect exhausted after ${KiwiSdrReconnectPolicy.MAX_ATTEMPTS} attempts."
+                endConnection(engine, sessionId, detail)
+                mutableStatus.update {
+                    it.copy(
+                        state = "ERROR",
+                        error = detail,
+                        reconnectAttempts = engine.get(sessionId)?.reconnectAttempts ?: it.reconnectAttempts
+                    )
+                }
+            } else if (userRequestedDisconnect) {
+                endConnection(engine, sessionId, "User disconnected during reconnect.")
+                mutableStatus.update { it.copy(state = "DISCONNECTED", error = null) }
+            }
+            reconnectJob = null
+        }
+    }
+
+    private fun closeSocketForReconnect() {
+        keepAliveJob?.cancel()
+        keepAliveJob = null
+        val current = socket
+        socket = null
+        current?.cancel()
+        releaseAudio()
+        pendingConnection?.complete(false)
+        pendingConnection = null
+    }
+
+    private fun startKeepAlive(
+        webSocket: WebSocket,
+        engine: ConnectionEngine,
+        sessionId: String,
+        context: Context,
+        receiver: KiwiSdrReceiver,
+        frequencyKhz: Double,
+        mode: String
+    ) {
         keepAliveJob?.cancel()
         keepAliveJob = scope.launch {
             while (true) {
                 delay(5_000)
+                if (socket !== webSocket) break
                 if (!webSocket.send("SET keepalive")) {
                     engine.healthCheck(sessionId, false, "Remote KiwiSDR keepalive send failed.")
-                    mutableStatus.update { it.copy(state = "ERROR", error = "KiwiSDR keepalive send failed.") }
+                    scheduleReconnect(context, receiver, frequencyKhz, mode, engine, sessionId, "KiwiSDR keepalive send failed.")
                     break
                 }
                 engine.outbound(sessionId)
@@ -273,6 +445,8 @@ object KiwiSdrSessionManager {
     }
 
     private fun closeCurrent() {
+        reconnectJob?.cancel()
+        reconnectJob = null
         keepAliveJob?.cancel()
         keepAliveJob = null
         activeConnectionId?.let { id ->

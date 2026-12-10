@@ -89,6 +89,7 @@ class KiwiSdrPlaybackService : Service() {
                 status.smeterDbm?.let { append(" · S-meter ").append(it).append(" dBm") }
             }
             "CONNECTING" -> "Connecting to the selected public KiwiSDR receiver…"
+            "RECONNECTING" -> "Connection dropped · retry ${status.reconnectAttempts}/${com.ghosttap.core.intel.KiwiSdrReconnectPolicy.MAX_ATTEMPTS}…"
             "ERROR" -> status.error?.take(120) ?: "Remote receiver session error"
             else -> "Remote receiver is not connected"
         }
@@ -110,7 +111,7 @@ class KiwiSdrPlaybackService : Service() {
             .setContentText(detail)
             .setContentIntent(openIntent)
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
-            .setOngoing(status.state == "CONNECTED" || status.state == "CONNECTING")
+            .setOngoing(status.state == "CONNECTED" || status.state == "CONNECTING" || status.state == "RECONNECTING")
             .setOnlyAlertOnce(true)
             .addAction(android.R.drawable.ic_media_pause, "Disconnect", stopIntent)
             .build()

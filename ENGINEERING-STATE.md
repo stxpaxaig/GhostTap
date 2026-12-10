@@ -409,3 +409,10 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Added Planner routing for ISS transmitter-frequency requests (NORAD 25544), explicit NORAD frequency requests, and a non-auto lookup step when the satellite ID is missing. Satellite-frequency requests no longer get misrouted to a generic CelesTrak TLE refresh.
 - Replaced Java 9 `InputStream.readNBytes` with a bounded streaming reader for compatibility with the Android min-SDK, and renamed the URL builder to avoid a same-name default-argument ambiguity.
 - Build #1024 / run `48578107109` exposed one test compile error: the test incorrectly expected a `targetId` property on `WorldEncounter`. The assertion has been corrected to query the registry by the target key. The next CI run is the validation boundary; no SatNOGS APK is declared ready until tests and APK packaging both pass.
+
+
+## 37. KiwiSDR bounded automatic recovery (2026-12-10)
+
+- Added a bounded three-attempt reconnect policy with exponential backoff (1s, 2s, 4s) for unexpected socket loss after a previously verified session. The manager retains the receiver/frequency/mode context, revalidates DNS on each retry, replays the KiwiSDR handshake, and re-registers the new WebSocket handle/capabilities only after the replacement audio stream is accepted.
+- User disconnects and explicit receiver rejection/full responses suppress retries. Dead handles are removed immediately; exhausted recovery ends in ERROR with no live handle. The media foreground notification stays active and reports retry progress while recovery is underway.
+- Added policy and ConnectionEngine lifecycle tests. This change is committed to main; CI and a real receiver/Revvl 8 test are the validation gates.

@@ -158,6 +158,32 @@ class ConnectionEngineTest {
         assertEquals(ConnectionState.DISCONNECTED, engine.get(id)!!.state)
     }
 
+    @Test fun reconnectingSessionDropsNativeHandleUntilAnewSocketIsVerified() {
+        val engine = ConnectionEngine()
+        val id = "remote-kiwisdr:receiver-reconnect"
+        engine.begin(id, "REMOTE_KIWISDR_WEBSOCKET", "Opening receiver")
+        val firstSocket = Any()
+        engine.attachHandle(id, firstSocket)
+        engine.connected(id, "First WebSocket verified")
+        assertTrue(engine.isLive(id))
+
+        engine.reconnecting(id, "Remote socket dropped; retrying")
+        engine.releaseHandle(id)
+        val reconnecting = engine.get(id)!!
+        assertEquals(ConnectionState.RECONNECTING, reconnecting.state)
+        assertEquals(1, reconnecting.reconnectAttempts)
+        assertFalse(engine.isLive(id))
+        assertFalse(engine.hasHandle(id))
+
+        engine.begin(id, "REMOTE_KIWISDR_WEBSOCKET", "Reconnect attempt")
+        val replacementSocket = Any()
+        engine.attachHandle(id, replacementSocket)
+        engine.connected(id, "Replacement WebSocket verified")
+        assertTrue(engine.isLive(id))
+        assertSame(replacementSocket, engine.handle(id))
+        assertEquals(1, engine.get(id)!!.reconnectAttempts)
+    }
+
     @Test fun restoredMetadataIsNeverReportedAsLive() {
         val engine = ConnectionEngine()
         val restored = engine.restoreRequired("usb:one", "USB_SERIAL", 5L, "process restarted")
