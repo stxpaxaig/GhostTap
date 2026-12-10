@@ -5,6 +5,7 @@ import com.ghosttap.core.SignalIntelligenceEngine
 import com.ghosttap.core.intel.InterceptSpaceWeatherProvider
 import com.ghosttap.core.intel.InterceptTleProvider
 import com.ghosttap.core.intel.InterceptKiwiSdrProvider
+import com.ghosttap.core.intel.InterceptAdsbProvider
 
 /** Connects iNTERCEPT-derived decoders and public data providers to Ghost Tap's canonical operations. */
 fun registerInterceptSignalOperations() {
@@ -132,6 +133,47 @@ fun registerInterceptSignalOperations() {
                     true,
                     report.summary(),
                     "provider=public KiwiSDR directory; evidence=REFERENCE; retrieved_at=${report.retrievedAtMs}; receivers=${report.receivers.size}"
+                )
+            }
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "intel.intercept.find-public-aircraft",
+            title = "Find public ADS-B aircraft",
+            description = "Queries the public adsb.lol community feed around a supplied GPS point and publishes aircraft positions as remote REFERENCE evidence with ODbL attribution. This is not phone-local radio reception.",
+            area = OperationArea.INVESTIGATIONS,
+            prerequisites = listOf("Internet access and a valid GPS latitude/longitude. Radius is limited to 1–250 nautical miles."),
+            inputs = listOf("latitude", "longitude", "radius_nm"),
+            riskLevel = "READ",
+            verified = false,
+            sourceMethods = listOf(
+                "InterceptAdsbProvider.fetchAndPublish",
+                "InterceptAdsbProvider.parseResponse",
+                "WorldEvidenceIngestion.publish"
+            ),
+            execute = { context ->
+                val args = context.pendingArgs
+                val latitude = args["latitude"]?.toDoubleOrNull()
+                val longitude = args["longitude"]?.toDoubleOrNull()
+                val radius = args["radius_nm"]?.toIntOrNull() ?: 25
+                if (latitude == null || longitude == null ||
+                    !latitude.isFinite() || latitude !in -90.0..90.0 ||
+                    !longitude.isFinite() || longitude !in -180.0..180.0 ||
+                    radius !in 1..250
+                ) {
+                    return@Operation OpResult(false, "Provide valid latitude, longitude, and radius_nm from 1 to 250.")
+                }
+                val report = runCatching {
+                    InterceptAdsbProvider.fetchAndPublish(latitude, longitude, radius)
+                }.getOrElse { error ->
+                    return@Operation OpResult(false, "Public ADS-B lookup failed: ${error.message ?: "unknown error"}")
+                }
+                OpResult(
+                    true,
+                    report.summary(),
+                    "provider=adsb.lol; license=ODbL-1.0; evidence=REFERENCE; retrieved_at=${report.retrievedAtMs}; aircraft=${report.aircraft.size}; total=${report.totalReported}"
                 )
             }
         )
