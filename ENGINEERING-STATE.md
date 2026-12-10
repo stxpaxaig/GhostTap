@@ -262,3 +262,13 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Main branch head was verified as `8926abe1de888e0753311462020c9435451c1604` before this documentation-only bookmark update.
 - The current implementation adds a 180-entry filtered offline catalog, Apache license/NOTICE, Kotlin index/parser/matcher, REFERENCE-only encounter evidence, a canonical READ operation, app registration, tests, and the source audit.
 - The docs-only bookmark update is intentionally outside the Android workflow path filters; it does not change app source or invalidate run #972's code validation.
+
+
+
+## 21. NOAA SWPC software-only space-weather integration (2026-12-10)
+
+- Added `InterceptSpaceWeatherProvider`, using five fixed public NOAA SWPC HTTPS JSON endpoints for planetary Kp, NOAA scales, active alerts, solar-wind plasma and IMF magnetic field. The implementation uses bounded timeouts and response size, parallel fetch, partial-source handling and a five-minute in-memory cache.
+- Provider preserves the source URLs, source sample timestamps, retrieval timestamp, alert count and stale flag. It publishes to the existing `WorldEncounterRegistry` as HTTP_API / REFERENCE evidence; it does not claim phone-local RF observation.
+- Registered READ operation `intel.intercept.space-weather-briefing` through the existing `OperationRegistry` and `CapabilityRegistry`, so VNIC can select it as part of a broader investigation.
+- Tests added for Kp/scales/solar-wind/alert parsing, partial feeds, malformed feeds and REFERENCE provenance. CI result pending.
+- Upstream source paths: `routes/space_weather.py`, `tests/test_space_weather_solar_wind.py`; public source: `https://services.swpc.noaa.gov` (NOAA SWPC).

@@ -87,3 +87,10 @@ At every new source/build milestone, update this file with the exact main SHA, c
 - **Implemented source files:** `app/src/main/assets/intercept/signals-public.json` (180 curated records), Apache license and NOTICE; `InterceptSignalReferenceIndex.kt`; `OperationAreaIntercept.kt`; app operation registration; JVM tests; `docs/INTERCEPT-INTEGRATION-AUDIT.md`; updated `ENGINEERING-STATE.md`.
 - **Evidence contract:** lookup creates REFERENCE-grade repository evidence and unconfirmed identity candidates in the existing `WorldEncounterRegistry`; no live reception, decoding, or physical identity is claimed.
 - **Remaining iNTERCEPT extraction/integration is explicitly open:** public NOAA/NASA/HamQSL space weather; Celestrak/SatNOGS TLE and orbital prediction; public ADS-B/AIS sources; KiwiSDR; imported-capture analysis; trusted remote agents; hardware-bound SDR adapters; exhaustive per-file/test/dependency inventory.
+
+
+## NOAA provider implementation stage
+- Source provider: `routes/space_weather.py` and upstream NOAA SWPC feeds.
+- Ghost Tap provider: `InterceptSpaceWeatherProvider` with bounded HTTPS, five-minute cache, partial parsing, provenance, and REFERENCE-only WorldEncounter evidence.
+- Canonical operation: `intel.intercept.space-weather-briefing`.
+- Tests added for parser, partial/malformed feeds and provenance. CI is pending at the time of this commit.

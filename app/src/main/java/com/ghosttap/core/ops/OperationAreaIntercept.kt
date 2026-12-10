@@ -2,6 +2,7 @@ package com.ghosttap.core.ops
 
 import com.ghosttap.core.OpResult
 import com.ghosttap.core.intel.InterceptSignalReferenceIndex
+import com.ghosttap.core.intel.InterceptSpaceWeatherProvider
 
 /** Registers iNTERCEPT-derived reference lookup as a real operation in the canonical registry. */
 fun registerInterceptSignalOperations() {
@@ -64,6 +65,40 @@ fun registerInterceptSignalOperations() {
                         "source=${InterceptSignalReferenceIndex.SOURCE_REPOSITORY}; commit=${InterceptSignalReferenceIndex.SOURCE_COMMIT}; evidence=REFERENCE; encounter=${targetId}"
                     )
                 }
+            }
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "intel.intercept.space-weather-briefing",
+            title = "Get a space-weather briefing",
+            description = "Fetches public NOAA SWPC Kp, geomagnetic scales, solar-wind and alert data, then publishes timestamped remote-reference evidence into the shared world encounter.",
+            area = OperationArea.INVESTIGATIONS,
+            prerequisites = listOf("Internet access for NOAA's public HTTPS data feeds."),
+            riskLevel = "READ",
+            verified = false,
+            sourceMethods = listOf(
+                "InterceptSpaceWeatherProvider.fetchAndPublish",
+                "InterceptSpaceWeatherProvider.recordSnapshot",
+                "WorldEncounterRegistry.observe"
+            ),
+            execute = { context ->
+                val appContext = context.appContext
+                    ?: return@Operation OpResult(false, "The app context is not ready; NOAA data cannot be requested.")
+                val snapshot = runCatching {
+                    InterceptSpaceWeatherProvider.fetchAndPublish(appContext)
+                }.getOrElse { error ->
+                    return@Operation OpResult(false, "NOAA space-weather request failed: ${error.message ?: "unknown error"}")
+                } ?: return@Operation OpResult(
+                    false,
+                    "NOAA SWPC feeds are unavailable and no cached result exists. No space-weather observation was recorded."
+                )
+                OpResult(
+                    true,
+                    snapshot.summary(),
+                    "provider=NOAA SWPC; evidence=REFERENCE; retrieved_at=${snapshot.retrievedAtMs}; stale=${snapshot.stale}"
+                )
             }
         )
     )

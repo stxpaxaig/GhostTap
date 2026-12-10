@@ -86,3 +86,13 @@ This stage is a real offline provider integration, not a dashboard stub. It does
 ## 8. Verification ledger
 
 The source audit is pinned to the upstream commit above. The first Android implementation is being validated by Ghost Tap CI; the test/build result must be appended after the matching commit's workflow completes. CI does not prove on-device RF behavior or live external API availability.
+
+
+
+## 9. NOAA SWPC public space-weather provider — implemented in the next stage
+
+- Upstream source: `routes/space_weather.py` and `tests/test_space_weather_solar_wind.py` at the pinned iNTERCEPT commit. The upstream implementation uses NOAA SWPC static JSON products, including Kp index, NOAA scales, alerts, real-time solar-wind plasma and magnetic field, GOES X-ray products, solar probabilities/regions, and HamQSL band conditions; it also references NASA SDO imagery and NOAA D-RAP/OVATION image products.
+- Ghost Tap implementation uses five fixed HTTPS endpoints from `https://services.swpc.noaa.gov`: Kp, scales, alerts, real-time wind plasma and magnetic field. It uses 8-second timeouts, a 1.5 MB response cap, parallel bounded requests, partial-result parsing, and a five-minute in-memory cache. No user-controlled URL is accepted.
+- Results retain NOAA source URLs, source timestamps, retrieval time, alert count and stale status, then enter `WorldEncounterRegistry` as HTTP_API / REFERENCE evidence under one stable remote source identity. No local RF reception is claimed.
+- A canonical READ operation exposes the briefing through the existing OperationRegistry/CapabilityRegistry/VNIC route. Tests cover current Kp parsing, NOAA scale fields, solar-wind values, alerts, partial feeds, malformed/unavailable feeds, and remote-reference provenance.
+- Additional NOAA/NASA image products, HamQSL band conditions, CelesTrak/SatNOGS, public aircraft/vessel feeds and KiwiSDR are separate stages and are not implied to be included by this provider.
