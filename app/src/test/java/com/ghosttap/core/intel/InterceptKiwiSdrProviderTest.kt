@@ -17,7 +17,7 @@ class InterceptKiwiSdrProviderTest {
                   {"status":"active","name":"Missing URL"}
                 ];
             """.trimIndent()
-            val receivers = InterceptKiwiSdrProvider.parseDirectory(raw, 1_700_000_000_000L)
+            val receivers = InterceptKiwiSdrProvider.parseDirectory(raw)
             assertEquals(1, receivers.size)
             val receiver = receivers.single()
             assertEquals("Receiver One", receiver.name)
@@ -28,9 +28,8 @@ class InterceptKiwiSdrProviderTest {
             assertEquals(37.9, receiver.latitude!!, 0.001)
             assertEquals(-120.3, receiver.longitude!!, 0.001)
             assertTrue(receiver.available)
-            val encounter = WorldEncounterRegistry.get(receiver.id)
-            assertNotNull(encounter)
-            assertEquals(WorldEvidenceGrade.REFERENCE, encounter!!.evidence.single().grade)
+            val encounter = InterceptKiwiSdrProvider.publishReceiver(receiver, 1_700_000_000_000L)
+            assertEquals(WorldEvidenceGrade.REFERENCE, encounter.evidence.single().grade)
             assertEquals("https://rx.skywavelinux.com/kiwisdr_com.js", encounter.evidence.single().metadata["provenance.source_uri"])
             assertFalse(encounter.evidence.single().isPhysicalWorldEvidence)
         } finally {
@@ -40,14 +39,14 @@ class InterceptKiwiSdrProviderTest {
 
     @Test fun parsesBareJsonArrayAndDefaultsInvalidBands() {
         val raw = """[{"status":"active","url":"radio.example","bands":"invalid"}]"""
-        val receiver = InterceptKiwiSdrProvider.parseDirectory(raw, 1_700_000_000_000L).single()
+        val receiver = InterceptKiwiSdrProvider.parseDirectory(raw).single()
         assertEquals("http://radio.example:8073", receiver.endpoint)
         assertEquals(0.0, receiver.frequencyLowKhz, 0.001)
         assertEquals(30_000.0, receiver.frequencyHighKhz, 0.001)
     }
 
     @Test fun rejectsOversizedAndMissingDirectoryPayloads() {
-        assertNotNull(runCatching { InterceptKiwiSdrProvider.parseDirectory("too short", 1L) }.exceptionOrNull())
-        assertNotNull(runCatching { InterceptKiwiSdrProvider.parseDirectory("x".repeat(5_000_001), 1L) }.exceptionOrNull())
+        assertNotNull(runCatching { InterceptKiwiSdrProvider.parseDirectory("too short") }.exceptionOrNull())
+        assertNotNull(runCatching { InterceptKiwiSdrProvider.parseDirectory("x".repeat(5_000_001)) }.exceptionOrNull())
     }
 }

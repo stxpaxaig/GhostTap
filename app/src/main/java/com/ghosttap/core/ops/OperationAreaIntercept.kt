@@ -22,7 +22,7 @@ fun registerInterceptSignalOperations() {
                 "SignalIntelligenceEngine.analyzeFlipperSubGhzFile",
                 "BuiltInSignalParsers.createRegistry",
                 "BuiltInSubGhzParsers.createRegistry",
-                "WorldEncounterRegistry.observe"
+                "WorldEvidenceIngestion.publish"
             ),
             execute = { context ->
                 val args = context.pendingArgs

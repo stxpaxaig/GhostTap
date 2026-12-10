@@ -15,7 +15,6 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
-import java.security.MessageDigest
 import java.util.Locale
 
 data class KiwiSdrReceiver(
@@ -88,8 +87,8 @@ object InterceptKiwiSdrProvider {
             ?: withContext(Dispatchers.IO) {
                 val raw = fetchDirectory()
                 val fetchedAt = System.currentTimeMillis()
-                val parsed = parseDirectory(raw, fetchedAt)
-                parsed.forEach(::publishReceiver)
+                val parsed = parseDirectory(raw)
+                parsed.forEach { publishReceiver(it, fetchedAt) }
                 KiwiSdrDirectoryReport(fetchedAt, parsed, parsed.size).also { cached = it }
             }
         val filtered = snapshot.receivers.asSequence()
@@ -110,8 +109,8 @@ object InterceptKiwiSdrProvider {
         return KiwiSdrDirectoryReport(snapshot.retrievedAtMs, filtered, snapshot.directoryCount)
     }
 
-    internal fun parseDirectory(raw: String, retrievedAtMs: Long): List<KiwiSdrReceiver> {
-        require(raw.length in 101..MAX_RESPONSE_BYTES) { "KiwiSDR directory response is empty or too large." }
+    internal fun parseDirectory(raw: String): List<KiwiSdrReceiver> {
+        require(raw.isNotBlank() && raw.length <= MAX_RESPONSE_BYTES) { "KiwiSDR directory response is empty or too large." }
         val assignment = Regex("(?s)var\\s+kiwisdr_com\\s*=\\s*(\\[.*])\\s*;?").find(raw)
         val arrayText = assignment?.groupValues?.get(1)
             ?: Regex("(?s)(\\[\\s*\\{.*\\}\\s*])").find(raw)?.groupValues?.get(1)
@@ -158,8 +157,10 @@ object InterceptKiwiSdrProvider {
         return result.distinctBy { it.id }
     }
 
-    internal fun publishReceiver(receiver: KiwiSdrReceiver): WorldEncounter {
-        val retrievedAt = System.currentTimeMillis()
+    internal fun publishReceiver(
+        receiver: KiwiSdrReceiver,
+        retrievedAtMs: Long = System.currentTimeMillis()
+    ): WorldEncounter {
         val evidence = WorldEvidence(
             channel = WorldChannel.HTTP_API,
             grade = WorldEvidenceGrade.REFERENCE,
@@ -191,7 +192,7 @@ object InterceptKiwiSdrProvider {
                 sourceFamily = "intercept.remote-kiwisdr-directory",
                 acquisition = "remote-public-directory",
                 sourceUri = DIRECTORY_URL,
-                retrievedAtMs = retrievedAt
+                retrievedAtMs = retrievedAtMs
             ),
             candidateLabel = receiver.name,
             candidateConfidence = 0.85,
