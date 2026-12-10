@@ -159,20 +159,28 @@ fun registerInterceptSignalOperations() {
             ),
             execute = { context ->
                 val args = context.pendingArgs
-                val latitude = args["latitude"]?.toDoubleOrNull()
-                val longitude = args["longitude"]?.toDoubleOrNull()
                 val radius = args["radius_nm"]?.toIntOrNull() ?: 25
+                if (radius !in 1..250) return@Operation OpResult(false, "radius_nm must be between 1 and 250.")
+                var latitude = args["latitude"]?.toDoubleOrNull()
+                var longitude = args["longitude"]?.toDoubleOrNull()
+                if (latitude == null && longitude == null) {
+                    val appContext = context.appContext
+                        ?: return@Operation OpResult(false, "App context unavailable; provide latitude and longitude.")
+                    val location = runCatching {
+                        val manager = appContext.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+                        manager.getProviders(true).mapNotNull { provider -> manager.getLastKnownLocation(provider) }.maxByOrNull { it.time }
+                    }.getOrNull()
+                    latitude = location?.latitude
+                    longitude = location?.longitude
+                }
                 if (latitude == null || longitude == null ||
                     !latitude.isFinite() || latitude !in -90.0..90.0 ||
-                    !longitude.isFinite() || longitude !in -180.0..180.0 ||
-                    radius !in 1..250
+                    !longitude.isFinite() || longitude !in -180.0..180.0
                 ) {
-                    return@Operation OpResult(false, "Provide valid latitude, longitude, and radius_nm from 1 to 250.")
+                    return@Operation OpResult(false, "No usable phone location is available. Grant location permission or provide latitude and longitude.")
                 }
-                val report = runCatching {
-                    InterceptAdsbProvider.fetchAndPublish(latitude, longitude, radius)
-                }.getOrElse { error ->
-                    return@Operation OpResult(false, "Public ADS-B lookup failed: ${error.message ?: "unknown error"}")
+                val report = runCatching { InterceptAdsbProvider.fetchAndPublish(latitude, longitude, radius) }.getOrElse { error ->
+                    return@Operation OpResult(false, "Public ADS-B lookup failed: " + (error.message ?: "unknown error"))
                 }
                 OpResult(
                     true,
