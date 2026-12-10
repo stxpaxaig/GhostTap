@@ -52,4 +52,16 @@ class InterceptPlannerIntegrationTest {
         )
         assertTrue(plan.any { it.capabilityId == id && it.auto })
     }
+    @Test fun nearbyAircraftIntentSelectsPublicAdsbProvider() {
+        val id = "intel.intercept.find-public-aircraft"
+        register(id)
+        val plan = Planner.planFor(
+            IntelTarget(kind = "MANUAL", title = "Find aircraft around me within 40 nm", text = "Show nearby planes"),
+            CapabilityRegistry
+        )
+        val step = plan.firstOrNull { it.capabilityId == id }
+        assertNotNull(step)
+        assertEquals("40", step!!.args["radius_nm"])
+        assertTrue(step.auto)
+    }
 }
