@@ -34,7 +34,7 @@ class InterceptSignalGuessEngineTest {
     @Test fun unknownFrequencyIsNotClaimedAsUnused() {
         val result = InterceptSignalGuessEngine.guess(70_000_000_000L, region = "US")
         assertEquals("Unknown Signal", result.primaryLabel)
-        assertTrue(result.explanation.contains("does not mean the frequency is unused"))
+        assertTrue(result.explanation.lowercase().contains("does not mean the frequency is unused"))
         assertEquals(SignalGuessConfidence.LOW, result.confidence)
     }
 
