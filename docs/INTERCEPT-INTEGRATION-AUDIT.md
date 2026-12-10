@@ -304,3 +304,11 @@ The original master directive is preserved verbatim in `docs/GHOSTTAP-INTERCEPT-
 - Android Wi-Fi scan evidence now carries its observed center frequency and RSSI in explicit normalized metadata fields. The baseline parser accepts the native frequency key and aggregates signal levels.
 - If VNIC has fallen back to volatile in-memory storage because Room could not open, baseline capture refuses to claim persistence. It requires the existing Room-backed VNIC store.
 - Added regression coverage for the above boundaries. Validation remains pending until both CI jobs pass on the exact mainline head.
+
+
+### Build #1044 validation result — 2026-12-10
+
+- Exact validated main head: `4d6a14172359fb92a3cd9ee827d2d75b02076b7c`; workflow run [#1044](https://github.com/stxpaxaig/GhostTap/actions/runs/48629128310) passed both Android APK packaging and JVM tests.
+- Downloaded JVM reports: 1,935 tests, 0 failures, 3 ignored. Focused counts: evidence correlation 6 passed; TSCM baseline 7 passed; Planner integration 15 passed; no failures in those reports.
+- Downloaded APK artifact `ghosttap-debug` (artifact ID `16448940547`): 62,590,462 bytes; SHA-256 `0d160b71f7f78f423ab84814c85cf1c281726eaf8bb50fa70a3d4d91af9b7ba7`.
+- The baseline hardening is now build/test/package validated. This remains software/CI validation, not a claim that the phone has performed a live environmental survey or that all local radio bands/providers are available.
