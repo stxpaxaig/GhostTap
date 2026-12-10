@@ -193,6 +193,25 @@ object Planner {
             )
         }
 
+        if (Regex("(?i)\\b(satellite|iss)\\b").containsMatchIn(text) &&
+            Regex("(?i)\\b(pass|passes|overhead|visible|over me)\\b").containsMatchIn(text)
+        ) {
+            val noradId = Regex("(?i)\\bNORAD\\s*#?\\s*(\\d{1,6})\\b").find(text)
+                ?.groupValues?.get(1) ?: if (lower.contains("iss")) "25544" else null
+            val group = if (lower.contains("noaa")) "noaa" else "stations"
+            val args = buildMap {
+                put("group", group)
+                noradId?.let { put("norad_id", it) }
+            }
+            add(
+                PlanStep(
+                    "intel.intercept.predict-satellite-passes",
+                    args,
+                    why = "Asked for a satellite pass — refresh public TLE elements and compute AOS/TCA/LOS with the embedded SGP4/SDP4 engine at the phone location.",
+                    auto = true
+                )
+            )
+        }
         if (Regex("(?i)\\b(space\\s+weather|solar\\s+wind|geomagnetic|kp\\s+index|solar\\s+radiation)\\b").containsMatchIn(text)) {
             add(
                 PlanStep(
