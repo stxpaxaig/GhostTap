@@ -1,0 +1,25 @@
+iNTERCEPT signal reference data attribution
+
+Source project: iNTERCEPT — https://github.com/smittix/intercept
+Source file: data/signals.json
+Source branch: main
+Source commit: d1a655e41123ee25d5b2179d7706be90cbd568b7
+Source project license: Apache License 2.0
+Copyright notice in source LICENSE: Copyright 2025 smittix
+
+Ghost Tap includes a curated, filtered derivative of the source reference catalog at
+app/src/main/assets/intercept/signals-public.json. The source contains 594 records;
+this application bundle retains 180 records after excluding categories
+marked military, cellular, trunked radio, numbers stations, utility, and interfering,
+plus names explicitly indicating scrambling, encryption, cellular systems, SCADA,
+or meter systems. The retained records are used only as offline identification
+references. They do not decode, decrypt, intercept, transmit, or verify any signal.
+
+Modifications: filtered by category/name for the public/consumer/amateur/weather/
+aviation/maritime/satellite/ISM reference scope; normalized to JSON fields used by
+Ghost Tap; integrated as REFERENCE-grade evidence only. All per-record SigIDWiki
+reference URLs are retained where supplied.
+
+The Apache 2.0 license text is included in LICENSE-2.0.txt. Third-party data and
+dependency licenses remain subject to their own terms; this notice does not
+relicense third-party sources.

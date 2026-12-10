@@ -117,6 +117,7 @@ import com.ghosttap.core.ops.registerAreaAOperations
 import com.ghosttap.core.ops.registerAreaBOperations
 import com.ghosttap.core.ops.registerAreaHardwareOperations
 import com.ghosttap.core.ops.registerAreaIntelOperations
+import com.ghosttap.core.ops.registerInterceptSignalOperations
 import com.ghosttap.core.ops.registerAreaVnicOperations
 import com.ghosttap.core.ops.registerAreaTermuxOperations
 import com.ghosttap.core.ops.registerPiece2Operations
@@ -221,6 +222,8 @@ fun GhostTapApp(
         // Package 6 — Core engines + Investigations operations
         // (C-01–C-23, B-063–B-083, E-38–E-45, D-31).
         registerAreaIntelOperations()
+        // iNTERCEPT-derived offline signal reference lookup publishes REFERENCE evidence into the shared world model.
+        registerInterceptSignalOperations()
         // Package 7 — VNIC as a capability (E-01–E-33, E-34–E-37).
         registerAreaVnicOperations()
         // Termux (additive 2026-11-15): Termux as one more tool.

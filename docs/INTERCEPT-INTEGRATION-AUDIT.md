@@ -1,0 +1,88 @@
+# iNTERCEPT Source Audit and Ghost Tap Integration Register
+
+**Audit source:** https://github.com/smittix/intercept  
+**Official project site:** https://www.intercept-sigint.com/  
+**Source branch:** main  
+**Audited source commit:** `d1a655e41123ee25d5b2179d7706be90cbd568b7`  
+**Source version:** `2.33.89` (`config.py`)  
+**License declared by source:** Apache-2.0  
+**Repository snapshot:** 730 tree entries (676 blobs, 54 directory entries); recursive Git tree was not truncated.
+
+## 1. What the source actually is
+
+iNTERCEPT is a Linux/macOS-oriented Flask application that orchestrates external SDR binaries, networked data sources, browser maps, SSE/WebSocket streams, local databases, and optional distributed sensor agents. It is not an Android library and is not directly portable as an application dependency. Its reusable assets are primarily domain-specific parsers, signal reference data, algorithms, protocol knowledge, API clients, and provider patterns.
+
+The official site advertises 35 modes and explicitly separates software-only services from SDR-dependent modes. The repository contains a substantial implementation beyond its landing page: Flask entry points, 45+ route modules, shared utilities, signal/device databases, agent runtime, front-end modules, and extensive tests.
+
+## 2. Source-tree inventory
+
+The recursive tree was inspected at the audited commit. The key source families are:
+
+| Source family | Paths / representative files | Engineering value |
+|---|---|---|
+| Application and configuration | `app.py`, `intercept.py`, `config.py`, `setup.sh`, `start.sh`, `Dockerfile`, `docker-compose.yml` | Flask app lifecycle, process management, setup profiles, configuration, server security, health and deployment. Not portable wholesale to Android. |
+| Signal reference data | `data/signals.json` (594 records), `data/oui_database.json`, `data/tscm_frequencies.py`, `data/wefax_stations.json`, `data/satellites.py`, `static/data/atc_frequencies.json` | Offline signal classification, OUI lookup, TSCM frequency references, WeFax station directory, satellite metadata, ATC frequency data. |
+| Signal identification | `utils/signal_db.py`, `utils/signal_guess.py`, `routes/signalid.py`, `tests/test_signalid_match.py`, `tests/test_signalid_sigidwiki_api.py` | Frequency-range, bandwidth, modulation, region, and reference matching; heuristic guesses; external SigIDWiki reference lookups. |
+| SDR abstraction and DSP | `utils/sdr/{base,detection,device_config,validation,rtlsdr,hackrf,limesdr,airspy,sdrplay,bladerf,usrp,hydrasdr,rtltcp_iq}.py`; `utils/ground_station/*`; `utils/waterfall_fft.py`; `utils/subghz.py`; `utils/ook.py`; `utils/morse.py` | Device discovery, SDR adapters, I/Q pipelines, FFT/waterfall, modulation/signal inspection, recording, and decoder orchestration. Requires supported physical radio or imported samples; Linux binaries are not Android-native. |
+| Aircraft and aviation | `routes/adsb.py`, `routes/acars.py`, `routes/vdl2.py`, `utils/aircraft_db.py`, `utils/flight_correlator.py`, `utils/adsb_history.py` | ADS-B tracking/history, aircraft metadata, ACARS/VDL2 decoder integration. Public ADS-B data is a software-only path; raw radio reception requires SDR. No private-message decoding is part of this Ghost Tap stage. |
+| Maritime and distress formats | `routes/ais.py`, `routes/dsc.py`, `utils/dsc/*`, `utils/flight_correlator.py` | AIS public vessel broadcasts and DSC parsing. Keep only public/safety metadata from authorized reception; do not ingest protected communications. |
+| Satellite, weather and space | `routes/satellite.py`, `routes/weather_sat.py`, `routes/space_weather.py`, `routes/wefax.py`, `utils/satellite_predict.py`, `utils/satellite_telemetry.py`, `utils/satnogs.py`, `utils/tle_store.py`, `utils/weather_sat.py`, `utils/weather_sat_predict.py`, `utils/weather_sat_scheduler.py`, `utils/wefax.py`, `utils/wefax_scheduler.py` | TLE retrieval/storage, Skyfield pass calculations, public NOAA SWPC/NASA/HamQSL feeds, weather satellite scheduling and decoding, WeFax. Public API and orbital computation paths need no SDR; RF reception/decoding does. |
+| Remote receivers | `routes/websdr.py`, `utils/kiwisdr.py`, `tests/test_websdr.py` | KiwiSDR discovery, WebSocket receiver session and audio stream. Remote observation source, not phone-local RF hardware; public receiver policies and operator access limits apply. |
+| Wi-Fi and Bluetooth | `routes/wifi.py`, `routes/wifi_v2.py`, `routes/bluetooth.py`, `routes/bluetooth_v2.py`, `routes/bt_locate.py`, `utils/wifi/*`, `utils/bluetooth/*` | Passive discovery parsers, channel/RSSI analysis, tracker signatures, aggregation, device heuristics and locate trails. Android native providers are preferable for ordinary discovery. Do not import deauth, PMKID capture, credential attacks, IRK extraction, or tracking of non-consenting people. |
+| TSCM and correlation | `routes/tscm/*`, `utils/tscm/*`, `utils/correlation.py`, `utils/trilateration.py`, `utils/geofence.py`, `utils/temporal_patterns.py` | Baselines, signal/device identity candidates, anomaly scoring, reports, temporal correlation, GPS trails. Correlation heuristics require recalibration and must not promote identity from MAC/name/RSSI/time coincidence alone. |
+| Drone / Remote ID | `routes/drone.py`, `utils/drone/*` | ASTM Remote ID parsing/correlation and contact models. Public Remote ID broadcast interpretation is a potential software-only input where Android receives it; no interference or control operations. |
+| Mesh | `routes/meshtastic.py`, `routes/meshcore.py`, `utils/meshtastic.py`, `utils/meshcore.py`, `utils/meshcore_client.py` | Device-bound LoRa mesh clients. Integrate only through existing authorized Ghost Tap USB/network adapters and declared capabilities. |
+| Observations, messaging, persistence | `utils/observations.py`, `utils/event_pipeline.py`, `utils/message_normalize.py`, `utils/message_store.py`, `utils/database.py`, `utils/recording.py`, `utils/cleanup.py`, `routes/observations.py`, `routes/messages.py` | Source-tagged observations, queue/SSE fanout, normalized event storage, SQLite/PostgreSQL persistence, TTL and recording. These patterns inform Ghost Tap's existing evidence pipeline; do not port a second database. |
+| Remote agents | `intercept_agent.py` (4,053 lines), `intercept_agent.cfg`, `routes/controller.py`, `utils/agent_client.py`, `docs/DISTRIBUTED_AGENTS.md` | Hub/spoke agent registration, health/capability queries, REST push/pull, per-agent API keys, remote mode start/stop, multi-agent SSE. The source history documents a prior unauthenticated controller vulnerability fixed in v2.33.6; a direct Android agent bridge must be redesigned with HTTPS, explicit peer trust, bounded schemas, allowlists, replay protection and user authorization. |
+| Platform and UI | `static/js/**`, `static/css/**`, `templates/**`, `docs/**` | Browser dashboards, maps, charts, SSE/WebSocket clients, mode workspaces, documentation. Reuse interaction concepts, not the web UI stack. |
+| Tests and automation | `tests/**`, `.github/workflows/**`, `scripts/**`, `plans/**` | Parser, route, decoder, lifecycle, data, and regression tests; CI, multiarch build, dataset scripts, migration plans. Tests are valuable as fixtures/specification but are Python-specific. |
+
+## 3. Software-only functionality versus hardware-bound functionality
+
+**Software-only candidates:** offline signal reference lookup; OUI/device reference lookup; satellite TLE parsing and pass prediction; public space-weather APIs; public aircraft/vessel API aggregation; remote KiwiSDR/WebSDR access; public SatNOGS metadata; GPS from Android location APIs; parsing user-imported IQ/audio/JSON captures; provenance-aware correlation of remote/reference/local evidence.
+
+**Hardware-bound or external-adapter functionality:** RTL-SDR/HackRF/LimeSDR/Airspy/BladeRF/USRP/SoapySDR, rtl_fm, multimon-ng, rtl_433, dump1090, acarsdec, dumpvdl2, AIS-catcher, direwolf, SatDump, slowrx, rtlamr, monitor-mode Wi-Fi capture, Ubertooth, and GPSD USB receiver access. These are not made available by installing a Python package on Android; they require a compatible physical radio, host, driver, or remote sensor agent.
+
+**Remote is not local:** KiwiSDR, remote agents, public APIs and public tracking feeds must carry a remote-provider identity, source timestamp, retrieval timestamp, provider URL, freshness and confidence. Their evidence must not be described as phone-local RF reception.
+
+## 4. Security and scope findings
+
+- The project explicitly targets authorized use and has a substantial RF/security toolchain. The README lists aircrack-ng, HackRF, hcxtools and Ubertooth in its RF Security profile; setup scripts install monitor-mode and PMKID tooling.
+- The source includes Wi-Fi monitor-mode scanning, PMKID capture dependencies, deauthentication detection, tracker/IRK helpers, and location trails. These are not being imported as arbitrary attack or covert-tracking functions.
+- Ghost Tap integration is restricted to passive public broadcasts, public datasets/APIs, user-owned or explicitly authorized equipment, user-imported recordings, and explicitly trusted remote agents. No deauthentication, credential capture, protected-communications decoding/decryption, authentication bypass, jamming, spoofing, or non-consensual person tracking.
+- The agent design must not be copied as-is. The security documentation records a prior controller flaw where unauthenticated routes exposed agent API keys and allowed remote hardware actions; later releases added controller auth. The Android integration will use a new typed, allowlisted provider contract rather than exposing the raw remote agent command API.
+- No iNTERCEPT Python runtime, Flask server, privileged Docker container, shell-based SDR toolchain, or duplicate SQLite/Postgres store is added to Ghost Tap.
+
+## 5. License and attribution
+
+The repository root `LICENSE` is Apache License 2.0 and identifies Copyright 2025 smittix. Ghost Tap carries the Apache license text and a NOTICE file with source repository, source file, source commit, filtering/modification description, and retained per-record SigIDWiki links for the bundled signal-reference derivative.
+
+The Python and native dependencies are separate projects with their own licenses; the source's `requirements.txt` and `pyproject.toml` do not constitute a complete license inventory or a lockfile. No third-party runtime dependency is bundled by this first integration. Before any library/binary is redistributed, its own license and notice must be audited.
+
+## 6. First implemented integration stage
+
+### Offline public-scope signal reference lookup
+
+- Source: `data/signals.json` at `d1a655e41123ee25d5b2179d7706be90cbd568b7`.
+- Source catalog size: 594 entries.
+- Bundled subset: 180 entries, filtered to public/consumer/amateur/weather/aviation/maritime/satellite/ISM reference domains and excluding military, cellular, trunked-radio, number-station, utility, interference, scrambling, encryption, keyfob, SCADA and meter categories/names.
+- Ghost Tap path: `InterceptSignalReferenceIndex` → `WorldEncounterRegistry.observe` → existing `OperationRegistry` → existing `CapabilityRegistry` → VNIC planner/loop.
+- Evidence grade: REFERENCE, channel REPOSITORY, source ID `intercept.signal-reference`. It never confirms identity or claims a live signal was received.
+- User invocation is a normal registered READ operation with typed inputs `frequency_hz`, `frequency_mhz`, `modulation`, and `query`.
+- Unit tests cover range/modulation matching, text search, no-match behavior, empty input, parser validation, and the invariant that reference matches remain UNKNOWN / unconfirmed.
+
+This stage is a real offline provider integration, not a dashboard stub. It does not yet integrate live public APIs, remote receivers, imported IQ decoding, or physical SDR hardware.
+
+## 7. Next integration stages (not yet complete)
+
+1. Public space-weather provider (NOAA SWPC / NASA SDO / HamQSL) with timestamps, caching, and stale/error states, mapped into reference observations.
+2. TLE/Celestrak/SatNOGS metadata and orbital pass predictions using phone GPS; no SDR required.
+3. Public ADS-B/AIS API providers, explicitly remote/reference observations and not private aircraft/ship communications.
+4. User-imported audio/IQ/JSON recordings and offline DSP/decoder fixtures, with no live interception of protected communications.
+5. Trusted remote sensor providers with HTTPS, explicit peer enrollment, signed identity, bounded typed schemas, provenance and health lifecycle.
+6. Physical SDR and other radio adapters only through actual attached hardware or a trusted remote provider; never claim software emulates a missing radio.
+7. Full cross-domain extraction and test inventory for every remaining route, utility, dataset, tool, dependency, and workflow in the upstream tree.
+
+## 8. Verification ledger
+
+The source audit is pinned to the upstream commit above. The first Android implementation is being validated by Ghost Tap CI; the test/build result must be appended after the matching commit's workflow completes. CI does not prove on-device RF behavior or live external API availability.

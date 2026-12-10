@@ -67,3 +67,13 @@ The directive has been extracted and read in full. Its implementation audit is n
 
 ## Checkpoint maintenance
 At every new source/build milestone, update this file with the exact main SHA, commit, CI run/jobs, artifact identity/digest/expiry, test evidence, and remaining blockers. If CI is running or failed, record that truthfully. Never erase the preceding pinned state.
+
+
+
+## 2026-12-10 integration stage checkpoint
+- Directive archive: `GhostTap_Intercept_Core_Integration_Directive(2).zip`; SHA-256 `5451f42ba33620a22521b5e7269fa85b4b769e8c083ebd6be3e7c97ba13f0ac0`; extracted and fully read.
+- Upstream audit pinned to `smittix/intercept` main commit `d1a655e41123ee25d5b2179d7706be90cbd568b7`, version 2.33.89, Apache-2.0, 730 recursive tree entries.
+- Initial integration implementation: curated 180-entry offline signal-reference asset; parser/matcher; REFERENCE-only evidence published into `WorldEncounterRegistry`; READ operation registered into existing `OperationRegistry`/ `CapabilityRegistry` and VNIC. Added Apache license/NOTICE and an upstream source inventory at `docs/INTERCEPT-INTEGRATION-AUDIT.md`.
+- Tests added for matching, no-match behavior, parser validation, and reference evidence not confirming identity.
+- Integration parent commit: `171fddbce05ecee595a893f666f1fdf9c04718b5`. The resulting integration commit SHA and CI state will be recorded in the next bookmark update.
+- Remaining work: public NOAA/NASA space weather, Celestrak/SatNOGS TLE and orbit computation, public ADS-B/AIS sources, KiwiSDR sessions, imported capture analysis, secure remote agents, and hardware-bound SDR adapters. Not yet implemented in this stage.

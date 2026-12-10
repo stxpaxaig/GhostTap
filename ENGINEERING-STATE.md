@@ -238,3 +238,17 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Every engineering handoff must inspect current `main` and read `ENGINEERING-PROTOCOL.md`, `GHOST-TAP-UNIFIED-INTELLIGENCE.md`, and `ENGINEERING-STATE.md`. Build tasks additionally read `BUILD-AND-INSTALL-PROTOCOL.md`.
 - The build/install procedure added in Section 17 remains in place as a separate operational supplement; it does not replace or redefine the governing intelligence/engineering protocol.
 - This commit updates the governing contract only. It does not claim the full cross-domain architecture or source audit is already implemented; that work must be verified against source code and tests.
+
+
+
+## 19. iNTERCEPT source acquisition and first native integration stage (2026-12-10)
+
+- User supplied and directed full execution of `GhostTap_Intercept_Core_Integration_Directive.zip`. The archive was found in the Library, SHA-256 `5451f42ba33620a22521b5e7269fa85b4b769e8c083ebd6be3e7c97ba13f0ac0`, extracted and read in full. Its governing requirement is full source-level acquisition followed by tested integration into the existing Ghost Tap intelligence core.
+- Inspected official site `https://www.intercept-sigint.com/` and upstream repository `https://github.com/smittix/intercept`, branch `main`, source commit `d1a655e41123ee25d5b2179d7706be90cbd568b7`, source version `2.33.89`, Apache-2.0. Recursive tree contained 730 entries (676 blobs, 54 directory entries).
+- Source audit and initial integration map: `docs/INTERCEPT-INTEGRATION-AUDIT.md`. It inventories Flask/routes, signal and device data, SDR/DSP adapters, aircraft/maritime/satellite/weather, KiwiSDR, TSCM, Bluetooth/Wi-Fi, remote agents, observation pipeline, tests, dependencies and security/license constraints.
+- First implementation stage imports a filtered 180-entry subset from upstream `data/signals.json` (594 source entries) into `app/src/main/assets/intercept/signals-public.json`. Filtering excludes military, cellular, trunked radio, numbers stations, utility, interference, scrambling/encryption, keyfob, SCADA and meter entries. Upstream Apache license and attribution/NOTICE are included.
+- New `InterceptSignalReferenceIndex` performs offline frequency/modulation/text matching and publishes matches as REFERENCE-grade evidence through the existing `WorldEncounterRegistry`; reference candidates never confirm physical identity.
+- New READ operation `intel.intercept.signal-reference-lookup` is registered in the existing `OperationRegistry`, published through the existing `CapabilityRegistry`, and exposed to VNIC by the existing registration flow. No new planner, registry, executor, memory database, or UI silo is introduced.
+- JVM tests cover matching, range rejection, empty query, parser validation and non-promotion of reference evidence. CI and artifact validation for the implementation commit are pending until the run completes.
+- Remaining upstream work is substantial: public space-weather APIs, TLE/orbit prediction, public ADS-B/AIS providers, KiwiSDR remote sessions, imported recording analysis, secure remote-agent architecture, and physical SDR adapter support. No claim is made that these are already integrated.
+- Safety boundary: no deauthentication, credential capture, protected-communications decoding/decryption, authentication bypass, jamming, spoofing, or non-consensual tracker/person surveillance. Hardware-bound modes require actual radios or explicitly trusted remote sensors.
