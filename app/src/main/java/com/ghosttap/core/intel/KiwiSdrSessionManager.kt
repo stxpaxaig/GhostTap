@@ -86,12 +86,15 @@ object KiwiSdrSessionManager {
                 mode = mode.lowercase()
             )
             val request = Request.Builder().url(url).header("User-Agent", "GhostTap-Android/1.0 KiwiSDR client").build()
-            val pinnedDnsClient = client.newBuilder().dns(Dns { requestedHost ->
-                if (!requestedHost.equals(endpointHost, ignoreCase = true)) {
-                    throw UnknownHostException("Unexpected KiwiSDR host lookup.")
+            val pinnedDns = object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> {
+                    if (!hostname.equals(endpointHost, ignoreCase = true)) {
+                        throw UnknownHostException("Unexpected KiwiSDR host lookup.")
+                    }
+                    return validatedAddresses
                 }
-                validatedAddresses
-            }).build()
+            }
+            val pinnedDnsClient = client.newBuilder().dns(pinnedDns).build()
             socket = pinnedDnsClient.newWebSocket(request, listener(frequencyKhz, mode, deferred))
             val connected = withTimeoutOrNull(CONNECT_TIMEOUT_MS) { deferred.await() } ?: false
             if (!connected) {
