@@ -298,3 +298,12 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Actions run #974 / ID `48512511392` failed the JVM unit-test job at `InterceptSpaceWeatherProviderTest.kt:87:66`: `WorldEncounter` has no `targetId` property. The registry stores target IDs as keys; the encounter model exposes its own `id` and `domain`.
 - Production Kotlin sources compiled in the JVM test task; this failure is a test assertion contract mismatch. Corrected the test to assert `WorldDomain.ENERGY` and retained the existing assertions for REFERENCE grade, HTTP_API channel and NOAA source URL.
 - APK build job was still in progress at failure inspection; run #974 is not an approved artifact. New source revision requires a new CI run.
+
+
+## 25. Master pin after NOAA test fix (2026-12-10)
+
+- Current implementation source: `47ec5f0ce6eefc5ed3153beae5ab8b8947c9f91e` on `main` (NOAA evidence test now checks `WorldDomain.ENERGY` rather than nonexistent `targetId`).
+- Current validation run #975: ID `48513185355`, exact head SHA `47ec5f0ce6eefc5ed3153beae5ab8b8947c9f91e`, status `pending` at pin time. URL https://github.com/stxpaxaig/GhostTap/actions/runs/48513185355.
+- Predecessor run #974: ID `48512511392`, source SHA `222fe3db6e1d0a8db59a18c24f83a584d0cb7550`. JVM tests failed only at the test assertion contract mismatch documented in section 24; APK job remained in progress at last check. It is not approved for installation.
+- Run #972 on source SHA `8926abe1de888e0753311462020c9435451c1604` was cancelled after the parser failure was identified. Run #973 was cancelled by the parser correction.
+- Main head at this checkpoint is the code commit above; this following update is documentation-only and does not alter app code.

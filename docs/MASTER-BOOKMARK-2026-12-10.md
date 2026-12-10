@@ -104,3 +104,13 @@ At every new source/build milestone, update this file with the exact main SHA, c
 - Superseded run #973 / ID `48512445616`, source SHA `52ae9f5a40d7038fcd6558386691c1698363ea2a`, cancelled by the parser-fix push.
 - Source tree annex added: `docs/INTERCEPT-SOURCE-TREE-INVENTORY.md` (676 files, 54 directories, 730 entries). Official site checked; its `admin/admin` quick-start credential text conflicts with current repo security docs, which require a random first-run password. The safe repository behavior takes precedence.
 - This bookmark is a durable state pin, not a build-success claim. Refresh run #974 before making any build or artifact claim.
+
+
+## Current exact source/build pin — 2026-12-10, run #975
+- Code source commit on `main`: `47ec5f0ce6eefc5ed3153beae5ab8b8947c9f91e`.
+- Run #975 / ID `48513185355`, matching head SHA, status `pending` at pin time. [Run #975](https://github.com/stxpaxaig/GhostTap/actions/runs/48513185355).
+- Fix in this source commit: NOAA provenance test asserts `WorldDomain.ENERGY` instead of nonexistent `WorldEncounter.targetId`.
+- Run #974 / ID `48512511392` failed JVM tests at `InterceptSpaceWeatherProviderTest.kt:87:66` because the test expected a targetId property on the encounter model. The production source compiled; no approved artifact. APK job had not completed at last check.
+- Run #972 / ID `48511959118` was superseded/cancelled after its compile failure; run #973 / ID `48512445616` was cancelled by the next push.
+- Last fully verified installable artifact remains historical build #971 on commit `4e7072a...`; it predates the iNTERCEPT integration. Do not label it as containing the new providers.
+- This pin records the state even while CI is queued/running. Refresh #975 before claiming build success.
