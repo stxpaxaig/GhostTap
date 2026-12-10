@@ -155,7 +155,7 @@ object Planner {
         val ipOrHost = ip ?: hostRegex.find(text)?.value
 
 
-        if (Regex("(?i)\\\\b(cross.?correlat\\w*|correlate (?:the )?(?:world )?(?:evidence|observations|encounters)|relationship analysis|TSCM (?:baseline|correlation))\\\\b").containsMatchIn(text)) {
+        if (Regex("(?i)\\\\b(cross.?correlat\\w*|correlate (?:the )?(?:world )?(?:evidence|observations|encounters)|relationship analysis|TSCM correlation)\\\\b").containsMatchIn(text)) {
             val windowMatch = Regex("(?i)\\b(\\d{1,4})\\s*(seconds?|secs?|minutes?|mins?)\\b").find(text)
             val windowAmount = windowMatch?.groupValues?.get(1)?.toLongOrNull()
             val seconds = if (windowAmount == null) 120L else {
