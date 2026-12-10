@@ -143,7 +143,7 @@ object InterceptTleProvider {
         val wholeDays = kotlin.math.floor(dayOfYear - 1.0).toLong()
         val fractionalNanos = ((dayOfYear - 1.0 - wholeDays) * 86_400_000_000_000.0).toLong()
         return LocalDate.of(year, 1, 1).atStartOfDay(ZoneOffset.UTC)
-            .plusDays(wholeDays).toInstant(ZoneOffset.UTC).toEpochMilli() + fractionalNanos / 1_000_000L
+            .plusDays(wholeDays).toInstant().toEpochMilli() + fractionalNanos / 1_000_000L
     }
 
     internal fun publishRecord(
