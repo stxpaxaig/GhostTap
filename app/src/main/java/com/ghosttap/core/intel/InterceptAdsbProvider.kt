@@ -72,7 +72,7 @@ object InterceptAdsbProvider {
     private const val MAX_RESPONSE_BYTES = 2_000_000
     private const val CACHE_TTL_MS = 60_000L
 
-    @Volatile private var cached: InterceptAdsbReport? = null
+    @Volatile private var cached: Pair<String, InterceptAdsbReport>? = null
 
     suspend fun fetchAndPublish(latitude: Double, longitude: Double, radiusNm: Int = 25): InterceptAdsbReport {
         require(latitude.isFinite() && latitude in -90.0..90.0) { "Latitude must be between -90 and 90." }
@@ -80,11 +80,11 @@ object InterceptAdsbProvider {
         require(radiusNm in 1..250) { "ADS-B radius must be between 1 and 250 nautical miles." }
         val cacheKey = "${"%.3f".format(Locale.US, latitude)}:${"%.3f".format(Locale.US, longitude)}:$radiusNm"
         val now = System.currentTimeMillis()
-        val snapshot = cached?.takeIf { now - it.retrievedAtMs < CACHE_TTL_MS && it.sourceUrl.contains(cacheKey.substringAfterLast(':')) }
+        val snapshot = cached?.takeIf { it.first == cacheKey && now - it.second.retrievedAtMs < CACHE_TTL_MS }?.second
             ?: withContext(Dispatchers.IO) {
                 val url = "$SOURCE_BASE/v2/point/$latitude/$longitude/$radiusNm"
                 val raw = fetchText(url)
-                parseResponse(raw, url, System.currentTimeMillis()).also { cached = it }
+                parseResponse(raw, url, System.currentTimeMillis()).also { cached = cacheKey to it }
             }
         snapshot.aircraft.forEach { publishAircraft(it, snapshot.sourceUrl, snapshot.feedTimeMs, snapshot.retrievedAtMs) }
         return snapshot
