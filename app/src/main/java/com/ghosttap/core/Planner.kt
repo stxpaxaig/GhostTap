@@ -202,6 +202,20 @@ object Planner {
                 )
             )
         }
+        if (Regex("(?i)\\b(aircraft|planes?|ads-b|adsb|flights?)\\b").containsMatchIn(text) &&
+            Regex("(?i)\\b(near me|around me|overhead|nearby|in this area|around here)\\b").containsMatchIn(text)
+        ) {
+            val radius = Regex("(?i)\\b(\\d{1,3})\\s*(nm|nautical miles?)\\b").find(text)
+                ?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(1, 250) ?: 25
+            add(
+                PlanStep(
+                    "intel.intercept.find-public-aircraft",
+                    mapOf("radius_nm" to radius.toString()),
+                    why = "Asked for nearby aircraft — use the phone GPS fix and public ADS-B feed; results remain remote reference evidence.",
+                    auto = true
+                )
+            )
+        }
         if (lower.contains("traceroute") || lower.contains("trace route") ||
             lower.contains("hops to") || lower.contains("route to")
         ) {
