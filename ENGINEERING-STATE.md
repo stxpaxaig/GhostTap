@@ -252,3 +252,13 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - JVM tests cover matching, range rejection, empty query, parser validation and non-promotion of reference evidence. CI and artifact validation for the implementation commit are pending until the run completes.
 - Remaining upstream work is substantial: public space-weather APIs, TLE/orbit prediction, public ADS-B/AIS providers, KiwiSDR remote sessions, imported recording analysis, secure remote-agent architecture, and physical SDR adapter support. No claim is made that these are already integrated.
 - Safety boundary: no deauthentication, credential capture, protected-communications decoding/decryption, authentication bypass, jamming, spoofing, or non-consensual tracker/person surveillance. Hardware-bound modes require actual radios or explicitly trusted remote sensors.
+
+
+## 20. iNTERCEPT reference-index implementation build checkpoint (2026-12-10)
+
+- Exact implementation commit on `main`: `8926abe1de888e0753311462020c9435451c1604` — `Integrate iNTERCEPT offline signal references into world intelligence`.
+- Actions run #972, ID `48511959118`, source SHA exactly matches the implementation commit. Run URL: https://github.com/stxpaxaig/GhostTap/actions/runs/48511959118
+- At this bookmark update, both required jobs are still running: JVM unit tests job ID `149032196426`; Android APK packaging job ID `149032196931`. No pass/fail conclusion is claimed yet.
+- Main branch head was verified as `8926abe1de888e0753311462020c9435451c1604` before this documentation-only bookmark update.
+- The current implementation adds a 180-entry filtered offline catalog, Apache license/NOTICE, Kotlin index/parser/matcher, REFERENCE-only encounter evidence, a canonical READ operation, app registration, tests, and the source audit.
+- The docs-only bookmark update is intentionally outside the Android workflow path filters; it does not change app source or invalidate run #972's code validation.

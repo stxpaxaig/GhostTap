@@ -77,3 +77,13 @@ At every new source/build milestone, update this file with the exact main SHA, c
 - Tests added for matching, no-match behavior, parser validation, and reference evidence not confirming identity.
 - Integration parent commit: `171fddbce05ecee595a893f666f1fdf9c04718b5`. The resulting integration commit SHA and CI state will be recorded in the next bookmark update.
 - Remaining work: public NOAA/NASA space weather, Celestrak/SatNOGS TLE and orbit computation, public ADS-B/AIS sources, KiwiSDR sessions, imported capture analysis, secure remote agents, and hardware-bound SDR adapters. Not yet implemented in this stage.
+
+
+## Exact integration source/build pin — 2026-12-10
+- **Canonical source commit:** `8926abe1de888e0753311462020c9435451c1604` on `main`; message: `Integrate iNTERCEPT offline signal references into world intelligence`.
+- **Current Android validation:** Actions run #972, ID `48511959118`, URL https://github.com/stxpaxaig/GhostTap/actions/runs/48511959118; head SHA matches exactly.
+- **Job IDs:** JVM unit tests `149032196426`; Android APK packaging `149032196931`. Both were `in_progress` at the time this checkpoint was written. The result must be refreshed before any ready/build-success claim.
+- **Main branch verified head before this docs-only update:** `8926abe1de888e0753311462020c9435451c1604`.
+- **Implemented source files:** `app/src/main/assets/intercept/signals-public.json` (180 curated records), Apache license and NOTICE; `InterceptSignalReferenceIndex.kt`; `OperationAreaIntercept.kt`; app operation registration; JVM tests; `docs/INTERCEPT-INTEGRATION-AUDIT.md`; updated `ENGINEERING-STATE.md`.
+- **Evidence contract:** lookup creates REFERENCE-grade repository evidence and unconfirmed identity candidates in the existing `WorldEncounterRegistry`; no live reception, decoding, or physical identity is claimed.
+- **Remaining iNTERCEPT extraction/integration is explicitly open:** public NOAA/NASA/HamQSL space weather; Celestrak/SatNOGS TLE and orbital prediction; public ADS-B/AIS sources; KiwiSDR; imported-capture analysis; trusted remote agents; hardware-bound SDR adapters; exhaustive per-file/test/dependency inventory.
