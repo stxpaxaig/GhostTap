@@ -182,6 +182,7 @@ object InterceptTleProvider {
                 sourceFamily = "intercept.celestrak-tle",
                 acquisition = "remote-public-tle",
                 sourceUri = sourceUrl,
+                sourceRevision = "d1a655e41123ee25d5b2179d7706be90cbd568b7",
                 sourceObservedAtMs = record.epochMs,
                 retrievedAtMs = retrievedAtMs
             ),

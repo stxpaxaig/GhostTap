@@ -192,6 +192,7 @@ object InterceptKiwiSdrProvider {
                 sourceFamily = "intercept.remote-kiwisdr-directory",
                 acquisition = "remote-public-directory",
                 sourceUri = DIRECTORY_URL,
+                sourceRevision = "d1a655e41123ee25d5b2179d7706be90cbd568b7",
                 retrievedAtMs = retrievedAtMs
             ),
             candidateLabel = receiver.name,

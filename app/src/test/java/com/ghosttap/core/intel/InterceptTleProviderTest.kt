@@ -28,6 +28,7 @@ class InterceptTleProviderTest {
             )
             assertEquals(WorldEvidenceGrade.REFERENCE, encounter.evidence.single().grade)
             assertEquals("25544", encounter.evidence.single().metadata["norad_id"])
+            assertEquals("d1a655e41123ee25d5b2179d7706be90cbd568b7", encounter.evidence.single().metadata["provenance.source_revision"])
             assertEquals("UNKNOWN", encounter.identity)
             assertFalse(encounter.evidence.single().isPhysicalWorldEvidence)
         } finally {

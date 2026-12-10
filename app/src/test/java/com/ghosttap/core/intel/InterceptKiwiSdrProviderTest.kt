@@ -31,6 +31,7 @@ class InterceptKiwiSdrProviderTest {
             val encounter = InterceptKiwiSdrProvider.publishReceiver(receiver, 1_700_000_000_000L)
             assertEquals(WorldEvidenceGrade.REFERENCE, encounter.evidence.single().grade)
             assertEquals("https://rx.skywavelinux.com/kiwisdr_com.js", encounter.evidence.single().metadata["provenance.source_uri"])
+            assertEquals("d1a655e41123ee25d5b2179d7706be90cbd568b7", encounter.evidence.single().metadata["provenance.source_revision"])
             assertFalse(encounter.evidence.single().isPhysicalWorldEvidence)
         } finally {
             WorldEncounterRegistry.clear()
