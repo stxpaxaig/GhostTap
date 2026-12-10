@@ -173,3 +173,13 @@ This bookmark is the persistent engineering handoff. Resume from this state and 
 - Previous verified build: run #977 / ID `48514578385`, source `cba48ada882fa614e2dde08aa90fcc90eebee9a8`, successful JVM and APK jobs, artifact `ghosttap-debug`. It predates the new unified intake commit and is not the current build.
 - A new Actions run must be verified for the exact current main SHA. Do not reuse the #977 artifact as if it contains this code.
 - Keep this bookmark and ENGINEERING-STATE.md updated after each meaningful mainline commit and exact CI result.
+
+
+## Remote software-only providers added — 2026-12-10
+
+- KiwiSDR directory discovery is now executable in `InterceptKiwiSdrProvider`, operation `intel.intercept.find-remote-kiwisdr`. It uses iNTERCEPT's public directory parsing model and the fixed HTTPS source `https://rx.skywavelinux.com/kiwisdr_com.js`. Active remote receiver entries are published as REFERENCE evidence through `WorldEvidenceIngestion`; no receiver is automatically connected and no phone-local SDR is implied.
+- CelesTrak GP TLE retrieval is now executable in `InterceptTleProvider`, operation `intel.intercept.refresh-satellite-elements`. It uses a fixed CelesTrak HTTPS endpoint and an allowlist of upstream-supported groups, parses TLE/NORAD/orbital element fields and publishes REFERENCE evidence. It does not yet implement SGP4 pass prediction.
+- Added tests: `InterceptKiwiSdrProviderTest`, `InterceptTleProviderTest`. Both share the same existing evidence intake and canonical operation path.
+- Code commits: `93bd769a0bf279d9f4bf0570d5252298e9d2747d` (Kiwi provider), `9e9c95564888b3d1f353ed3c010b9017e0fe60ee` (Kiwi fixture/provenance correction), `e03fbc321cca3f23bcfb702cbd264e9a076b6a13` (CelesTrak provider), `fba6692bff15cead19ebaefe3f7a826eb928d8d3` (TLE parser compatibility correction).
+- The latest APK must be built from the final main SHA after this bookmark update. Earlier run #977 is historical and predates all these changes.
+- Do not mark the overall iNTERCEPT extraction complete. Next: SGP4 pass prediction, KiwiSDR session/audio, public ADS-B/AIS feeds if supported by verified upstream/public APIs, remote-agent enrollment/health with a redesigned trust model, additional software-only data, and hardware-bound adapters.

@@ -159,3 +159,14 @@ The first shared provider intake is now executable code: `WorldEvidenceIngestion
 The intake attaches bounded provenance fields (source family, acquisition method, HTTPS source URI, source revision, source-observed time and retrieval time) to the canonical `WorldEvidence`. It never changes the evidence grade. Imported files remain hypotheses; public feeds and remote directories remain references; simulator results remain simulated; live phone/adapter observations must be backed by real callbacks/data; and identity proof must be VERIFIED before the existing encounter model can consider confirmation.
 
 The next integration stages must feed existing Android discovery, Termux/Shizuku operations, USB/UART, ESP32/VirtualESP32, trusted remote providers, public satellite/aircraft/maritime feeds and remote receiver sessions through this same world model and canonical capability/operation path. No parallel registry, planner, executor or memory store is permitted. See `docs/INTERCEPT-INTEGRATION-AUDIT.md` and `docs/INTERCEPT-SOURCE-TREE-INVENTORY.md` for the extraction ledger and licensing/hardware classifications.
+
+
+## iNTERCEPT software-only provider integrations — 2026-12-10
+
+The shared evidence intake now receives three additional provider families alongside NOAA space weather and signal capture analysis:
+
+- **KiwiSDR directory:** public receiver metadata, location, frequency coverage and user capacity are ingested as remote REFERENCE evidence. Directory discovery does not establish a receiver session. The remote WebSocket audio/session lifecycle remains a separate next stage.
+- **CelesTrak GP TLE:** allowlisted public TLE groups are fetched over HTTPS; NORAD IDs, TLE epoch and orbital elements enter the shared world model as REFERENCE evidence. TLE retrieval is not satellite visibility. Accurate AOS/TCA/LOS, azimuth/elevation trajectories and ground tracks require the validated SGP4 propagation stage; do not approximate and call it SGP4.
+- Both providers are registered READ operations and are visible to the existing planner through the canonical operation/capability bridge.
+
+All provider evidence flows through `WorldEvidenceIngestion` into the existing `WorldEncounterRegistry`. No new planner, provider registry, executor, or memory store has been introduced.

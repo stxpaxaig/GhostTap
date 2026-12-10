@@ -154,3 +154,23 @@ The first cross-provider evidence-ingestion stage is now in Ghost Tap mainline:
 This is a connected first stage, not completion of the extraction. Remaining iNTERCEPT source families must be implemented incrementally as real providers/adapters through the same world model and canonical operation system. Priority software-only candidates are satellite/TLE metadata and pass prediction, public ADS-B/AIS data, KiwiSDR/WebSDR remote receiver discovery/session, and other public space/weather sources. Hardware-bound SDR/DSP/decoder tools require a real compatible adapter, supported external host or trusted remote sensor. No Android software-only claim may imply missing physical RF hardware.
 
 The source repository's current audited pin remains `d1a655e41123ee25d5b2179d7706be90cbd568b7`. Recheck upstream before further work and continue the exhaustive per-component license/dependency/test audit. The complete inventory does not mean every binary/static asset was semantically inspected.
+
+
+## 11. Executable software-only provider stages — 2026-12-10
+
+The following iNTERCEPT-derived software-only paths are now connected to Ghost Tap's canonical operation and evidence architecture:
+
+| Capability | iNTERCEPT source | Ghost Tap implementation | Evidence / current boundary |
+|---|---|---|---|
+| NOAA space weather | `routes/space_weather.py` | `InterceptSpaceWeatherProvider`; `intel.intercept.space-weather-briefing` | Remote public API / REFERENCE; no local RF claim. |
+| Flipper IR/Sub-GHz signal analysis | `routes/subghz.py`, `routes/signalid.py`, upstream decoder/reference patterns | `SignalIntelligenceEngine`; `intel.intercept.analyze-signal-capture` | Imported file = HYPOTHESIS; live adapter entry point = OBSERVED only when supplied a real capture. |
+| KiwiSDR receiver directory | `routes/websdr.py`, `utils/kiwisdr.py` | `InterceptKiwiSdrProvider`; `intel.intercept.find-remote-kiwisdr` | Remote directory = REFERENCE. Receiver session/audio streaming is not yet integrated. |
+| CelesTrak TLE acquisition | `routes/satellite.py`, `utils/tle_store.py` | `InterceptTleProvider`; `intel.intercept.refresh-satellite-elements` | Remote orbital catalog = REFERENCE. TLE parser is implemented; SGP4 pass prediction/ground tracks are not yet implemented. |
+
+All four paths now use `WorldEvidenceIngestion` → existing `WorldEncounterRegistry` → existing VNIC/persistence. The intake preserves source identity, acquisition, provider URL, source revision/time and retrieval time, without upgrading evidence grades.
+
+The upstream `utils/satellite_predict.py` uses Skyfield `EarthSatellite.find_events()` to calculate AOS/TCA/LOS, trajectories and ground tracks. Ghost Tap has not yet ported a validated SGP4 implementation; the new TLE provider deliberately does not substitute a rough two-body estimate and mislabel it as an accurate pass prediction.
+
+The upstream KiwiSDR client uses a WebSocket session with audio frame parsing, keepalive and tune controls. Ghost Tap currently imports the public directory and metadata only; it does not yet implement the remote WebSocket audio session. The receiver endpoint is metadata, not proof of a working connection.
+
+Remaining source families stay open: public ADS-B/AIS feeds (verify upstream availability and public API terms before adding), secure remote sensor agents, imported audio/IQ DSP, TSCM baseline/correlation algorithms, APRS/Morse/WeFax/weather satellite decoder paths, drone Remote ID parsing, MeshCore/Meshtastic adapter alignment, and physical SDR adapters. Preserve hardware/remote/software distinctions and per-component license review.
