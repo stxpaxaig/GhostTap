@@ -18,8 +18,8 @@ enum class InterceptCorrelationKind {
 }
 
 data class InterceptEvidenceLink(
-    val leftTargetId: String,
-    val rightTargetId: String,
+    val leftEncounterId: String,
+    val rightEncounterId: String,
     val kind: InterceptCorrelationKind,
     val confidence: Double,
     val supportingEvidenceIds: Set<String>,
@@ -39,7 +39,7 @@ object InterceptEvidenceCorrelationEngine {
         require(nowMs > 0L) { "nowMs must be positive." }
         require(windowMs in 1_000L..3_600_000L) { "Correlation window must be between 1 second and 1 hour." }
 
-        data class Observation(val targetId: String, val evidence: WorldEvidence)
+        data class Observation(val encounterId: String, val evidence: WorldEvidence)
         val observations = encounters.flatMap { encounter ->
             encounter.evidence
                 .filter { nowMs - it.observedAt in 0..windowMs }
@@ -48,9 +48,9 @@ object InterceptEvidenceCorrelationEngine {
         val links = LinkedHashMap<String, InterceptEvidenceLink>()
 
         fun add(left: Observation, right: Observation, kind: InterceptCorrelationKind, confidence: Double, explanation: String) {
-            if (left.targetId == right.targetId || left.evidence.id == right.evidence.id) return
-            val first = minOf(left.targetId, right.targetId)
-            val second = maxOf(left.targetId, right.targetId)
+            if (left.encounterId == right.encounterId || left.evidence.id == right.evidence.id) return
+            val first = minOf(left.encounterId, right.encounterId)
+            val second = maxOf(left.encounterId, right.encounterId)
             val evidenceIds = setOf(left.evidence.id, right.evidence.id)
             val key = "$first|$second|$kind|" + evidenceIds.sorted().joinToString("|")
             links[key] = InterceptEvidenceLink(first, second, kind, confidence, evidenceIds, explanation)
@@ -105,7 +105,7 @@ object InterceptEvidenceCorrelationEngine {
         }
 
         return links.values
-            .sortedWith(compareByDescending<InterceptEvidenceLink> { it.confidence }.thenBy { it.leftTargetId }.thenBy { it.rightTargetId })
+            .sortedWith(compareByDescending<InterceptEvidenceLink> { it.confidence }.thenBy { it.leftEncounterId }.thenBy { it.rightEncounterId })
             .take(MAX_LINKS)
     }
 }
