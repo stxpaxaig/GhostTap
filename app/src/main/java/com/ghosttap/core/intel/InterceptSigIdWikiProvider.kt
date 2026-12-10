@@ -31,14 +31,14 @@ data class SigIdWikiReport(
     fun summary(): String = buildString {
         append("SigID Wiki reference lookup: ").append(matches.size).append(" candidate page(s).")
         matches.take(10).forEach { match ->
-            append("\\n- ").append(match.title)
+            append('\n').append("- ").append(match.title)
             if (match.frequenciesMHz.isNotEmpty()) append(" — ").append(match.frequenciesMHz.joinToString(", ") { "%.6f MHz".format(it) })
             if (match.modes.isNotEmpty()) append(" — mode ").append(match.modes.joinToString("/"))
             if (match.modulations.isNotEmpty()) append(" — modulation ").append(match.modulations.joinToString("/"))
             match.distanceHz?.let { append(" — ").append(it).append(" Hz from tuned frequency") }
-            append("\\n  ").append(match.url)
+            append('\n').append("  ").append(match.url)
         }
-        append("\\nCommunity-maintained reference metadata only; a page match is not a decoded signal identity.")
+        append('\n').append("Community-maintained reference metadata only; a page match is not a decoded signal identity.")
     }
 }
 

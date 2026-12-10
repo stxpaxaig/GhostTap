@@ -270,7 +270,7 @@ object InterceptSignalGuessEngine {
             val explanation = if (mod != null) {
                 "The signal at %.3f MHz with %s modulation is not matched by this heuristic's current allocation table for %s. This does not mean the frequency is unused.".format(freqMhz, mod, normalizedRegion)
             } else {
-                "The signal at %.3f MHz is not matched by this heuristic's current allocation table for %s. Additional measurements may help.".format(freqMhz, normalizedRegion)
+                "The signal at %.3f MHz is not matched by this heuristic's current allocation table for %s. This does not mean the frequency is unused; additional measurements may help.".format(freqMhz, normalizedRegion)
             }
             return SignalGuessResult(frequencyHz, mod, bandwidthHz, normalizedRegion, "Unknown Signal",
                 SignalGuessConfidence.LOW, emptyList(), explanation, listOf("unknown"), emptyMap())
