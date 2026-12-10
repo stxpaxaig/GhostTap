@@ -3,6 +3,7 @@ package com.ghosttap.core.ops
 import com.ghosttap.core.OpResult
 import com.ghosttap.core.SignalIntelligenceEngine
 import com.ghosttap.core.intel.InterceptSpaceWeatherProvider
+import com.ghosttap.core.intel.InterceptTleProvider
 import com.ghosttap.core.intel.InterceptKiwiSdrProvider
 
 /** Connects iNTERCEPT-derived decoders and public data providers to Ghost Tap's canonical operations. */
