@@ -76,12 +76,13 @@ internal fun classifyWifiSecurityCapabilities(capabilities: String): String {
         .map { it.groupValues[1].trim() }
         .toList()
     return when {
+        // Enterprise authentication takes precedence over WPA generation markers.
+        "EAP" in caps || "SUITE_B" in caps || "FILS-" in caps || "OSEN" in caps -> "ENTERPRISE"
         "WPA3" in caps || "SAE" in caps -> "WPA3"
         "WPA2" in caps -> "WPA2"
         "WPA" in caps -> "WPA"
         "WEP" in caps -> "WEP"
         "OWE" in caps -> "OWE"
-        "EAP" in caps || "SUITE_B" in caps || "FILS-" in caps || "OSEN" in caps -> "ENTERPRISE"
         "WAPI" in caps -> "WAPI"
         "PSK" in caps -> "WPA"
         "DPP" in caps -> "SECURED"
