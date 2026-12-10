@@ -9,6 +9,7 @@ import com.ghosttap.core.vnic.WorldEvidence
 import com.ghosttap.core.vnic.WorldChannel
 import com.ghosttap.core.vnic.EvidenceProvenance
 import com.ghosttap.core.intel.InterceptSigIdWikiProvider
+import com.ghosttap.core.intel.InterceptEvidenceCorrelationEngine
 import com.ghosttap.core.intel.InterceptSignalGuessEngine
 import com.ghosttap.core.SignalIntelligenceEngine
 import com.ghosttap.core.intel.InterceptSpaceWeatherProvider
@@ -603,6 +604,60 @@ fun registerInterceptSignalOperations() {
                         "; S-meter=" + (state.smeterDbm ?: "—") + " dBm; frames=" + state.framesReceived +
                         "; audio_bytes=" + state.audioBytesReceived +
                         (state.error?.let { "; error=" + it } ?: "")
+                )
+            }
+        )
+    )
+
+
+    OperationRegistry.register(
+        Operation(
+            id = "intel.intercept.correlate-world-evidence",
+            title = "Correlate current world evidence",
+            description = "Compares recent observations across the shared world model using conservative iNTERCEPT-derived correlation rules. Results are relationship leads only; encounters are not merged and device identity is never inferred from a shared frequency, protocol label or fingerprint alone.",
+            area = OperationArea.INVESTIGATIONS,
+            prerequisites = listOf("Recent observations from one or more registered discovery or intelligence providers."),
+            inputs = listOf("window_seconds"),
+            riskLevel = "READ",
+            verified = false,
+            sourceMethods = listOf(
+                "WorldEncounterRegistry.all",
+                "InterceptEvidenceCorrelationEngine.correlate",
+                "WorldEncounter evidence provenance"
+            ),
+            execute = { context ->
+                val seconds = context.pendingArgs["window_seconds"]?.toLongOrNull() ?: 120L
+                if (seconds !in 1L..3600L) {
+                    return@Operation OpResult(false, "window_seconds must be between 1 and 3600.")
+                }
+                val encounters = WorldEncounterRegistry.all()
+                val links = InterceptEvidenceCorrelationEngine.correlate(
+                    encounters = encounters,
+                    windowMs = seconds * 1000L
+                )
+                if (links.isEmpty()) {
+                    return@Operation OpResult(
+                        true,
+                        "No cross-encounter evidence relationships met the current correlation rules in the last $seconds second(s). This is not proof that no relationship exists.",
+                        "encounters=${encounters.size}; links=0; window_seconds=$seconds"
+                    )
+                }
+                val summary = buildString {
+                    append("Conservative cross-domain correlation found ").append(links.size)
+                        .append(" relationship lead(s) across ").append(encounters.size).append(" encounter(s).")
+                    links.take(20).forEach { link ->
+                        append("\\n- ").append(link.leftTargetId.take(80)).append(" ↔ ").append(link.rightTargetId.take(80))
+                        append(": ").append(link.kind).append(" (confidence ")
+                            .append("%.2f".format(link.confidence)).append(")")
+                        append("; evidence=").append(link.supportingEvidenceIds.joinToString(",").take(120))
+                        append(". ").append(link.explanation)
+                    }
+                    append("\\nThese are contextual relationships only. No device identity was confirmed and no encounters were merged.")
+                }
+                OpResult(
+                    true,
+                    summary,
+                    "encounters=${encounters.size}; links=${links.size}; window_seconds=$seconds; source_revision=${InterceptEvidenceCorrelationEngine.SOURCE_REVISION}"
                 )
             }
         )
