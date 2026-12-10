@@ -71,6 +71,10 @@ import com.ghosttap.core.text.RawBytes
 internal fun classifyWifiSecurityCapabilities(capabilities: String): String {
     val caps = capabilities.uppercase()
     if (caps.isBlank()) return "UNKNOWN"
+    val tags = Regex("\\[([^]]+)]")
+        .findAll(caps)
+        .map { it.groupValues[1].trim() }
+        .toList()
     return when {
         "WPA3" in caps || "SAE" in caps -> "WPA3"
         "WPA2" in caps -> "WPA2"
@@ -81,7 +85,7 @@ internal fun classifyWifiSecurityCapabilities(capabilities: String): String {
         "WAPI" in caps -> "WAPI"
         "PSK" in caps -> "WPA"
         "DPP" in caps -> "SECURED"
-        "ESS" in caps -> "OPEN"
+        tags.isNotEmpty() && "ESS" in tags && tags.all { it == "ESS" || it == "WPS" } -> "OPEN"
         else -> "UNKNOWN"
     }
 }
