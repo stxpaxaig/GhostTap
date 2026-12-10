@@ -174,4 +174,23 @@ class InterceptPlannerIntegrationTest {
         assertTrue(plan.any { it.capabilityId == id })
     }
 
+
+    @Test fun crossDomainCorrelationIntentSelectsSharedWorldEvidenceEngine() {
+        val id = "intel.intercept.correlate-world-evidence"
+        register(id)
+        val plan = Planner.planFor(
+            IntelTarget(
+                kind = "MANUAL",
+                title = "Cross-correlate observations from the last 5 minutes",
+                text = "Run relationship analysis across the world evidence"
+            ),
+            CapabilityRegistry
+        )
+        val step = plan.firstOrNull { it.capabilityId == id }
+        assertNotNull(step)
+        assertEquals("300", step!!.args["window_seconds"])
+        assertTrue(step.auto)
+    }
+
+
 }
