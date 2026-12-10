@@ -307,3 +307,14 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Predecessor run #974: ID `48512511392`, source SHA `222fe3db6e1d0a8db59a18c24f83a584d0cb7550`. JVM tests failed only at the test assertion contract mismatch documented in section 24; APK job remained in progress at last check. It is not approved for installation.
 - Run #972 on source SHA `8926abe1de888e0753311462020c9435451c1604` was cancelled after the parser failure was identified. Run #973 was cancelled by the parser correction.
 - Main head at this checkpoint is the code commit above; this following update is documentation-only and does not alter app code.
+
+
+## 26. Core iNTERCEPT signal-analysis implementation pushed (2026-12-10)
+
+- Source change: the prior offline signal catalog operation has been replaced by `intel.intercept.analyze-signal-capture`, registered in the existing `OperationRegistry` and published through the existing `CapabilityRegistry` at app startup.
+- New core engine: `SignalIntelligenceEngine` now imports Flipper RAW Sub-GHz and IR files, runs the existing Princeton and IR protocol decoder registries, extracts pulse timing features, computes a stable SHA-256 fingerprint, and publishes protocol/evidence/candidate data into `WorldEncounterRegistry` for VNIC and planner consumption.
+- Real adapter entry points are provided for live Sub-GHz and IR captures; they publish OBSERVED evidence. Imported files remain HYPOTHESIS evidence and do not claim a live transmitter is present.
+- Unknown signals still produce timing analysis and retained evidence; no protocol is fabricated when a decoder does not validate.
+- The previous offline 594-record iNTERCEPT catalog and its bundled signal asset are removed from the Android package due to unresolved derived-database licensing. The old reference-only lookup is no longer the registered signal operation.
+- NOAA SWPC space-weather briefing remains a separate active public-data operation.
+- This code was committed directly to canonical `main`; CI is run on the mainline commit and any failures are corrected on main. See the next master pin for exact commit/run state.

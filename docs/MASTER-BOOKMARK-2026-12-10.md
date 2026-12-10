@@ -114,3 +114,16 @@ At every new source/build milestone, update this file with the exact main SHA, c
 - Run #972 / ID `48511959118` was superseded/cancelled after its compile failure; run #973 / ID `48512445616` was cancelled by the next push.
 - Last fully verified installable artifact remains historical build #971 on commit `4e7072a...`; it predates the iNTERCEPT integration. Do not label it as containing the new providers.
 - This pin records the state even while CI is queued/running. Refresh #975 before claiming build success.
+
+
+## User-directed correction: executable signal intelligence is now on main
+
+The user explicitly rejected a reference-only integration and directed that capabilities be baked into Ghost Tap's core intelligence, pushed directly to main, with failures corrected on main.
+
+- Replaced the registered offline signal-catalog operation with `intel.intercept.analyze-signal-capture`.
+- Added core `SignalIntelligenceEngine`: Flipper Sub-GHz RAW/IR import, actual Princeton and NEC/Samsung/Sony decoders, timing feature extraction, SHA-256 capture fingerprinting, decoded-field retention, protocol candidate publication and shared-world encounter ingestion.
+- Added live adapter entry points for real Sub-GHz and IR capture objects; live calls publish OBSERVED evidence. Imported file calls publish HYPOTHESIS evidence.
+- Unknown signals are still fingerprinted and feature-analyzed; no unsupported protocol is invented.
+- Kept the NOAA SWPC operation as a separate executable public-data capability.
+- Removed the GPL-derived signal catalog asset and the former catalog-only parser/test.
+- CI is run against the mainline implementation commit; do not create a parallel preflight branch.

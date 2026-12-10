@@ -118,3 +118,24 @@ The upstream `utils/dependencies.py` defines the following host tools and profil
 Python dependencies from `requirements.txt`/`pyproject.toml` include Flask, Flask-WTF, Flask-Compress, Flask-Limiter, requests, Werkzeug, Bleak, Skyfield, NumPy, SciPy, Pillow, PySerial, Meshtastic, MeshCore, Scapy, qrcode, cryptography, Flask-Sock, simple-websocket, websocket-client, psutil, Paho MQTT, psycopg2-binary, Gunicorn and Gevent. No Python/host runtime or native SDR binary is bundled in Ghost Tap by this integration. Each external package/tool requires a separate license and Android/ABI/driver audit before redistribution.
 
 **Excluded from automatic Ghost Tap operation:** `aireplay-ng` deauthentication/packet injection; PMKID capture/extraction tools; password/handshake attacks; protected communications decoding/decryption; IRK extraction for non-consenting tracker/person location; covert surveillance or interference. Passive, authorized, public-data and user-owned-lab subsets remain eligible.
+
+
+## 13. Executable core signal-analysis path
+
+The app no longer registers the offline iNTERCEPT catalog as its signal capability. The canonical operation is `intel.intercept.analyze-signal-capture`, registered by `registerInterceptSignalOperations()` during app startup and published through the existing OperationRegistry-to-CapabilityRegistry bridge.
+
+`SignalIntelligenceEngine` is an executable core subsystem. It:
+- imports Flipper Sub-GHz RAW and IR capture formats;
+- invokes Ghost Tap's existing Princeton Sub-GHz decoder and built-in NEC/Samsung/Sony IR parser registry;
+- calculates pulse count, duration, mark/space timing statistics and stable SHA-256 fingerprints;
+- retains decoded fields, parser identity, confidence, source, acquisition mode and warnings;
+- publishes the result as an encounter in the existing WorldEncounterRegistry, which is the evidence surface consumed by VNIC;
+- creates an unconfirmed protocol candidate when a decoder validates a frame;
+- retains unknown captures and their measured features when no parser validates them;
+- exposes live adapter entry points that publish OBSERVED evidence, while file imports are marked HYPOTHESIS.
+
+This is functional protocol analysis, not a catalog-only lookup. It does not claim that a file import is a current RF observation or that a decoded protocol proves transmitter identity. The live adapter entry points are ready for supported receiver transports to call; they do not manufacture an RF front end.
+
+## 14. Removed unlicensed derived catalog from APK assets
+
+The bundled `signals-public.json` derived from the upstream Artemis-DB/GPL data is removed from Android assets together with its iNTERCEPT catalog metadata/license/notice files. The corresponding offline catalog parser and test are removed. The Android package no longer redistributes those catalog records. The app's Apache-licensed source integration remains independent of that derived dataset.
