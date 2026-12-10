@@ -193,6 +193,18 @@ object Planner {
             )
         }
 
+        if (Regex("(?i)\\b(drone|drones|uav|remote\\s*id|open\\s*drone\\s*id)\\b").containsMatchIn(text)) {
+            val hours = Regex("(?i)\\b(\\d{1,3})\\s*(hours?|hrs?)\\b").find(text)
+                ?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(1, 168) ?: 24
+            add(
+                PlanStep(
+                    "intel.intercept.remote-id-observations",
+                    mapOf("hours" to hours.toString()),
+                    why = "Asked about drones or Remote ID — review recent ASTM F3411 broadcasts received by the phone BLE scanner in the shared world model.",
+                    auto = true
+                )
+            )
+        }
         if (Regex("(?i)\\b(satellite|iss)\\b").containsMatchIn(text) &&
             Regex("(?i)\\b(pass|passes|overhead|visible|over me)\\b").containsMatchIn(text)
         ) {
