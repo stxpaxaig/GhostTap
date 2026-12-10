@@ -355,3 +355,14 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Source mapping: iNTERCEPT `routes/websdr.py` / `utils/kiwisdr.py`; `routes/satellite.py` / `utils/tle_store.py` / `utils/satellite_predict.py`; upstream source pin `d1a655e41123ee25d5b2179d7706be90cbd568b7`.
 - Latest code commit: `fba6692bff15cead19ebaefe3f7a826eb928d8d3`. The next Actions run must be verified against the final documentation-updated main SHA before an APK is approved.
 - Remaining related work: KiwiSDR WebSocket session lifecycle and audio pipeline; SGP4 pass prediction and ground tracks; more public APIs; secure trusted remote sensor agents; imported audio/IQ analysis; physical SDR adapter abstraction; remaining upstream module-by-module ports and test fixtures.
+
+
+## 30. Unified provider intake expanded across native discovery and VNIC (2026-12-10)
+
+- The shared `WorldEvidenceIngestion` now receives Android Wi-Fi scan observations, network reachability results, mDNS/NSD resolution, all InvestigationLedger reports, VNIC external research findings, VNIC execution outcomes and ESP32-C6 simulation status, in addition to signal capture analysis, NOAA SWPC, KiwiSDR directory and CelesTrak TLE providers.
+- Each path carries a source-family and acquisition-method provenance marker. Remote research references include HTTPS source URLs where available. Simulation stays SIMULATED; remote research/catalogs stay REFERENCE; live Android observations remain OBSERVED; connection and execution grades remain CONNECTED/VERIFIED only as their real result supports.
+- The shared intake has bounded source, target, metadata and candidate fields to prevent unbounded evidence payloads from entering persistent world memory.
+- Natural-language planner mappings now select KiwiSDR directory, CelesTrak TLE and NOAA space-weather operations from user intent. Planner tests cover remote receiver frequency extraction, satellite group selection and space-weather routing.
+- Full user directive is now preserved verbatim at `docs/GHOSTTAP-INTERCEPT-MASTER-DIRECTIVE.md`; archive SHA-256: `5451f42ba33620a22521b5e7269fa85b4b769e8c083ebd6be3e7c97ba13f0ac0`.
+- Latest code commit before this bookmark update: `ee6839738d82712aaab1d6c354fa061899d2248a`. Matching CI run #985 / ID `48542537593` was in progress at the time of this note; do not treat it as a successful artifact until both jobs and artifact are verified.
+- This remains staged integration, not completion of all 35 modes or every upstream utility. Next priorities: SGP4 pass prediction/ground tracks, KiwiSDR WebSocket session/audio, remaining software-only public data and remote-agent trust, imported DSP/audio paths, and hardware-specific SDR adapters.

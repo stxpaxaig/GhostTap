@@ -103,4 +103,41 @@ class WorldEvidenceIngestionTest {
         }.exceptionOrNull()
         assertNotNull(error)
     }
+
+    @Test fun sourceNamesAndTargetIdsMustBeBoundedAndMachineSafe() {
+        assertNotNull(runCatching {
+            EvidenceProvenance(sourceFamily = "untrusted source", acquisition = "api")
+        }.exceptionOrNull())
+        assertNotNull(runCatching {
+            WorldEvidenceIngestion.publish(
+                targetId = "x".repeat(513),
+                domain = WorldDomain.DEVICE,
+                evidence = WorldEvidence(
+                    channel = WorldChannel.OTHER,
+                    grade = WorldEvidenceGrade.REFERENCE,
+                    sourceId = "test",
+                    summary = "bounded input test"
+                ),
+                provenance = EvidenceProvenance(sourceFamily = "test", acquisition = "fixture")
+            )
+        }.exceptionOrNull())
+    }
+
+    @Test fun oversizedEvidenceMetadataIsRejected() {
+        val error = runCatching {
+            WorldEvidenceIngestion.publish(
+                targetId = "target:bounded-test",
+                domain = WorldDomain.DEVICE,
+                evidence = WorldEvidence(
+                    channel = WorldChannel.OTHER,
+                    grade = WorldEvidenceGrade.REFERENCE,
+                    sourceId = "test",
+                    summary = "oversized metadata test",
+                    metadata = mapOf("oversized" to "x".repeat(4097))
+                ),
+                provenance = EvidenceProvenance(sourceFamily = "test", acquisition = "fixture")
+            )
+        }.exceptionOrNull()
+        assertNotNull(error)
+    }
 }

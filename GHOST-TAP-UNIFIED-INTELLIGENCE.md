@@ -170,3 +170,12 @@ The shared evidence intake now receives three additional provider families along
 - Both providers are registered READ operations and are visible to the existing planner through the canonical operation/capability bridge.
 
 All provider evidence flows through `WorldEvidenceIngestion` into the existing `WorldEncounterRegistry`. No new planner, provider registry, executor, or memory store has been introduced.
+
+
+## Core source convergence — 2026-12-10
+
+The shared intake is no longer limited to the new iNTERCEPT providers. Android Wi-Fi, network reachability, mDNS/NSD, all InvestigationLedger source types, VNIC external research, VNIC execution outcomes and ESP32-C6 simulator status now feed the same provenance-aware `WorldEvidenceIngestion` path into `WorldEncounterRegistry`.
+
+The existing Planner now routes natural-language KiwiSDR/WebSDR, satellite/TLE/CelesTrak and space-weather intent to their real registered operations. This connects the newly acquired software-only providers to Ghost Tap's command-and-investigation path rather than leaving them as isolated operations.
+
+The exact user directive is stored at `docs/GHOSTTAP-INTERCEPT-MASTER-DIRECTIVE.md`. The source audit remains open: every upstream component still requires per-component implementation, license, compatibility and test status; a shared intake does not imply every source utility is already ported.

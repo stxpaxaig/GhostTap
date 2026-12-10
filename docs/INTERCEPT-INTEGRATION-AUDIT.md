@@ -174,3 +174,25 @@ The upstream `utils/satellite_predict.py` uses Skyfield `EarthSatellite.find_eve
 The upstream KiwiSDR client uses a WebSocket session with audio frame parsing, keepalive and tune controls. Ghost Tap currently imports the public directory and metadata only; it does not yet implement the remote WebSocket audio session. The receiver endpoint is metadata, not proof of a working connection.
 
 Remaining source families stay open: public ADS-B/AIS feeds (verify upstream availability and public API terms before adding), secure remote sensor agents, imported audio/IQ DSP, TSCM baseline/correlation algorithms, APRS/Morse/WeFax/weather satellite decoder paths, drone Remote ID parsing, MeshCore/Meshtastic adapter alignment, and physical SDR adapters. Preserve hardware/remote/software distinctions and per-component license review.
+
+
+## 12. Native/VNIC evidence convergence and planner wiring — 2026-12-10
+
+The shared `WorldEvidenceIngestion` boundary now covers the major existing local and cognitive sources as well as the iNTERCEPT-derived providers:
+
+- Android Wi-Fi scan broadcasts → `android-native.wifi`.
+- Android host reachability probes → `android-native.network`.
+- Android mDNS/NSD service resolution → `android-native.nsd`.
+- BLE, USB, NFC, network, visual, manual and VirtualESP32 investigation reports → `ghosttap.investigation.*`.
+- VNIC repository/documentation research → `vnic.research.repository` / `vnic.research.documentation`.
+- VNIC execution outcomes → `vnic.execution`.
+- ESP32-C6 simulation telemetry → `esp32sim.embedded`.
+- Signal capture, NOAA SWPC, remote KiwiSDR directory and CelesTrak TLE → their dedicated provider source families.
+
+These records all enter the same WorldEncounterRegistry and existing memory attachment. No second planner, registry, executor or memory store was introduced.
+
+Planner rules now route natural-language requests for remote KiwiSDR/WebSDR receivers, satellite/TLE/CelesTrak orbital catalog data and space-weather intelligence to the corresponding registered READ operations. Tests cover KiwiSDR frequency conversion, satellite group selection and NOAA space-weather intent routing.
+
+The intake validates bounded target IDs, metadata size, candidate fields and machine-safe provenance; provider source revisions are pinned to the audited iNTERCEPT commit where the implementation was ported from it.
+
+The original master directive is preserved verbatim in `docs/GHOSTTAP-INTERCEPT-MASTER-DIRECTIVE.md`; continue treating the extraction inventory as an open implementation ledger, not a completed checklist.

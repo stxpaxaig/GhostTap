@@ -183,3 +183,30 @@ This bookmark is the persistent engineering handoff. Resume from this state and 
 - Code commits: `93bd769a0bf279d9f4bf0570d5252298e9d2747d` (Kiwi provider), `9e9c95564888b3d1f353ed3c010b9017e0fe60ee` (Kiwi fixture/provenance correction), `e03fbc321cca3f23bcfb702cbd264e9a076b6a13` (CelesTrak provider), `fba6692bff15cead19ebaefe3f7a826eb928d8d3` (TLE parser compatibility correction).
 - The latest APK must be built from the final main SHA after this bookmark update. Earlier run #977 is historical and predates all these changes.
 - Do not mark the overall iNTERCEPT extraction complete. Next: SGP4 pass prediction, KiwiSDR session/audio, public ADS-B/AIS feeds if supported by verified upstream/public APIs, remote-agent enrollment/health with a redesigned trust model, additional software-only data, and hardware-bound adapters.
+
+
+## Full directive and unified core handoff — 2026-12-10
+
+The exact user-supplied directive is preserved verbatim in `docs/GHOSTTAP-INTERCEPT-MASTER-DIRECTIVE.md`. Original archive SHA-256: `5451f42ba33620a22521b5e7269fa85b4b769e8c083ebd6be3e7c97ba13f0ac0`. Read this file as the governing command, not a summary.
+
+The two source URLs are:
+- https://www.intercept-sigint.com/
+- https://github.com/smittix/intercept
+
+The upstream repository is pinned at commit `d1a655e41123ee25d5b2179d7706be90cbd568b7` (version 2.33.89; Apache-2.0 root license). The official site advertises 35 modes and 200+ protocols. The source tree inventory records 730 tree entries (676 files and 54 directories); the audit maps modules, routes, dependencies, tests, hardware/software distinctions and licensing concerns.
+
+### Unified implementation now on main
+- `WorldEvidenceIngestion` is the single shared provenance intake into existing `WorldEncounterRegistry`, not a second registry.
+- Signal analysis and NOAA SWPC use it.
+- Public KiwiSDR directory discovery uses it and is registered as `intel.intercept.find-remote-kiwisdr`.
+- CelesTrak TLE acquisition uses it and is registered as `intel.intercept.refresh-satellite-elements`.
+- Android Wi-Fi scans, host reachability, mDNS/NSD, InvestigationLedger reports, VNIC research references, VNIC execution outcomes and embedded ESP32-C6 simulator observations now use the same intake.
+- Planner maps natural language for KiwiSDR/WebSDR, satellite/TLE/CelesTrak and space-weather intents to the real registered operations.
+- Provenance preserves source family, acquisition method, HTTPS source URL, source revision, source observation time and local retrieval time. Evidence grades are not promoted by ingestion.
+- Current integration does NOT yet include accurate SGP4 pass prediction, KiwiSDR WebSocket audio sessions, all remaining iNTERCEPT decoders/adapters, every remote agent feature or all 35 advertised modes.
+
+### Current code and build handoff
+- Latest code commit: `ee6839738d82712aaab1d6c354fa061899d2248a`.
+- Matching CI run #985 / ID `48542537593`: https://github.com/stxpaxaig/GhostTap/actions/runs/48542537593
+- At this bookmark update, run #985 was still in progress; no approved artifact is claimed. Wait for both JVM test and APK jobs to succeed, verify `ghosttap-debug`, and update this bookmark with the exact result.
+- Previous successful build #977 on `cba48ada...` predates the current intake, KiwiSDR, TLE and planner changes. Do not use it as the artifact for the current integration.

@@ -16,17 +16,24 @@ data class EvidenceProvenance(
     val retrievedAtMs: Long = System.currentTimeMillis()
 ) {
     init {
-        require(sourceFamily.isNotBlank() && sourceFamily.length <= 128) {
-            "Evidence provenance requires a bounded source family."
+        require(sourceFamily.isNotBlank() && sourceFamily.length <= 128 &&
+            sourceFamily.all { it.isLetterOrDigit() || it in "._:-" }) {
+            "Evidence provenance requires a bounded, machine-safe source family."
         }
-        require(acquisition.isNotBlank() && acquisition.length <= 64) {
-            "Evidence provenance requires a bounded acquisition method."
+        require(acquisition.isNotBlank() && acquisition.length <= 64 &&
+            acquisition.all { it.isLetterOrDigit() || it in "._:-" }) {
+            "Evidence provenance requires a bounded, machine-safe acquisition method."
         }
-        require(sourceUri == null || (sourceUri.length <= 512 && sourceUri.startsWith("https://"))) {
-            "External provenance URLs must be bounded HTTPS URLs."
+        require(sourceUri == null || (
+            sourceUri.length <= 512 && sourceUri.startsWith("https://") &&
+                sourceUri.none { it.isWhitespace() || it.isISOControl() }
+        )) {
+            "External provenance URLs must be bounded HTTPS URLs without whitespace or control characters."
         }
-        require(sourceRevision == null || sourceRevision.length <= 128) {
-            "Source revision is too long."
+        require(sourceRevision == null || (
+            sourceRevision.length <= 128 && sourceRevision.none { it.isWhitespace() || it.isISOControl() }
+        )) {
+            "Source revision is too long or contains invalid characters."
         }
         require(retrievedAtMs > 0L)
         require(sourceObservedAtMs == null || sourceObservedAtMs > 0L)
@@ -57,7 +64,21 @@ object WorldEvidenceIngestion {
         candidateConfidence: Double = 0.25,
         candidateRationale: String = "Unconfirmed discovery lead."
     ): WorldEncounter {
-        require(targetId.isNotBlank()) { "An evidence target ID is required." }
+        require(targetId.isNotBlank() && targetId.length <= 512 &&
+            targetId.none { it.isISOControl() }) {
+            "An evidence target ID is required and must be bounded."
+        }
+        require(evidence.metadata.size <= 64 &&
+            evidence.metadata.all { (key, value) -> key.isNotBlank() && key.length <= 128 && value.length <= 4096 }) {
+            "Evidence metadata exceeds the bounded intake schema."
+        }
+        require(candidateConfidence in 0.0..1.0) { "Candidate confidence must be between 0 and 1." }
+        require(candidateRationale.isNotBlank() && candidateRationale.length <= 1000) {
+            "Candidate rationale must be non-empty and bounded."
+        }
+        require(candidateLabel == null || (candidateLabel.isNotBlank() && candidateLabel.length <= 256)) {
+            "Candidate labels must be non-empty and bounded."
+        }
         require(!evidence.identityProof || evidence.grade == WorldEvidenceGrade.VERIFIED) {
             "Identity proof requires VERIFIED evidence."
         }
