@@ -107,4 +107,30 @@ class InterceptPlannerIntegrationTest {
         assertTrue(step.auto)
     }
 
+
+    @Test fun connectKiwiSdrIntentSelectsLiveRemoteSessionOperation() {
+        val id = "intel.intercept.connect-remote-kiwisdr"
+        register(id)
+        val plan = Planner.planFor(
+            IntelTarget(kind = "MANUAL", title = "Connect to KiwiSDR remote:kiwisdr:rx.example:8073 at 7.2 MHz USB", text = "Listen to the remote receiver"),
+            CapabilityRegistry
+        )
+        val step = plan.firstOrNull { it.capabilityId == id }
+        assertNotNull(step)
+        assertEquals("7200.0", step!!.args["frequency_khz"])
+        assertEquals("usb", step.args["mode"])
+        assertEquals("remote:kiwisdr:rx.example:8073", step.args["receiver_id"])
+        assertTrue(step.auto)
+    }
+
+    @Test fun disconnectKiwiSdrIntentSelectsSessionShutdown() {
+        val id = "intel.intercept.disconnect-remote-kiwisdr"
+        register(id)
+        val plan = Planner.planFor(
+            IntelTarget(kind = "MANUAL", title = "Disconnect KiwiSDR", text = "Stop listening"),
+            CapabilityRegistry
+        )
+        assertTrue(plan.any { it.capabilityId == id })
+    }
+
 }

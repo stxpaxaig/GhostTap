@@ -9,7 +9,7 @@ Source project:
 Selected code-derived components ported into Ghost Tap:
 - Signal frequency/modulation heuristic definitions and scoring from utils/signal_guess.py.
 - SigID Wiki Semantic MediaWiki lookup/ranking from routes/signalid.py.
-- KiwiSDR public directory parser/provider from routes/websdr.py.
+- KiwiSDR public directory parser/provider from routes/websdr.py and WebSocket/audio protocol from utils/kiwisdr.py.
 - Satellite TLE acquisition and orbit-prediction concepts from routes/satellite.py and utils/satellite_predict.py.
 - NOAA space-weather provider concepts from routes/space_weather.py.
 - ASTM F3411 Remote ID parser reference from utils/drone/remote_id.py.

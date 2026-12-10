@@ -238,10 +238,20 @@ The original master directive is preserved verbatim in `docs/GHOSTTAP-INTERCEPT-
 
 ## 22. Open iNTERCEPT work remains
 
-- KiwiSDR: public directory discovery only; WebSocket session, PCM audio, tuning and keepalive are not yet integrated.
+- KiwiSDR: public directory discovery plus live WebSocket session, AM/USB/LSB/CW tuning, SND frame parsing, 44.1 kHz PCM16 Android playback, S-meter reporting and keepalive are implemented. Foreground-service persistence and automatic reconnect remain open.
 - ADS-B: remote feed provider only; no local RTL-SDR decoder, track history or alerting workspace.
 - Remote ID: BLE Basic ID/Location only; Wi-Fi beacon monitor-mode ingestion, multi-message aggregation and RF detector correlation remain.
 - Signal identification: local 20-entry heuristic and SigID Wiki metadata lookup; no bundled 594-entry signal database or broad demodulator/decoder suite.
 - AIS, ACARS, VDL2, APRS, DSC, pager, RTL-AMR, radiosonde, weather-satellite, SatDump, SSTV, WeFax, Meshtastic/MeshCore and Bluetooth tracker-signature algorithms remain unported or require separate host/hardware integration.
 - Distributed agents require a new authenticated, typed, replay-resistant trust protocol; do not port the upstream arbitrary-command agent as-is.
 - The source manifest is an exhaustive path census, not a claim of exhaustive semantic porting. Every route/utility/data asset still needs an explicit status, license decision, compatibility decision, operation/UI wiring and tests.
+
+
+## 23. Live KiwiSDR remote receiver session
+
+- `KiwiSdrProtocol` ports the upstream `utils/kiwisdr.py` WebSocket handshake and command sequence, including auth, compression, AGC, AM/USB/LSB/CW filter settings, audio-rate negotiation and keepalive.
+- `KiwiSdrSessionManager` connects only to a receiver returned by the public KiwiSDR directory provider. It validates public network addressing, pins the resolved DNS addresses for the WebSocket request, rejects private/local/reserved destinations, limits incoming SND frame size, and does not accept arbitrary user-supplied host URLs.
+- The SND parser validates the 10-byte header, sequence number and signed S-meter value, then routes PCM16 mono 44.1 kHz audio to Android `AudioTrack`. The remote receiver is explicitly identified as remote; this is not phone-local RF reception.
+- New operations connect, tune, disconnect and report status. The connect operation records a CONNECTED-grade remote-session event in the existing shared world evidence store. Planner natural-language routing supports connect/listen, tune, disconnect and status intents.
+- Tests cover handshake commands, mode filters, frequency bounds, WebSocket URL construction, SND parsing and malformed frame rejection. JVM CI passed in build #1018 before this feature was added; this Kiwi implementation needs its own CI run.
+- Remaining: foreground media-playback service/notification, automatic reconnect, receiver selection based on Android last-known location, and live-device testing against a real public KiwiSDR.

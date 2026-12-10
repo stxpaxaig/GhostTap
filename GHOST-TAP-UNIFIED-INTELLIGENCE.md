@@ -186,3 +186,8 @@ The exact user directive is stored at `docs/GHOSTTAP-INTERCEPT-MASTER-DIRECTIVE.
 The iNTERCEPT frequency heuristic is ported as a local, region-aware scoring engine. It uses frequency ranges, modulation hints, bandwidth and burst/repetition traits to produce ranked candidates with LOW/MEDIUM/HIGH confidence, always as HYPOTHESIS evidence. A bounded SigID Wiki metadata provider enriches results with page links and frequency/mode/modulation metadata as REFERENCE evidence; no page text or uncleared 594-entry database is bundled.
 
 These results use the existing Planner, operation registry and shared `WorldEvidenceIngestion` / `WorldEncounterRegistry`. They do not create a parallel signal database or identity store. The implementation and tests must pass their own CI before being treated as build-verified.
+
+
+## Remote KiwiSDR sessions
+
+The remote KiwiSDR path now extends beyond directory discovery: Ghost Tap can open a public receiver WebSocket, negotiate AM/USB/LSB/CW audio, parse SND telemetry and stream PCM16 mono audio through Android playback. Session state, tuning and teardown are routed through the existing operation registry and Planner. A successful connection is recorded as a remote CONNECTED event, never as evidence of phone-local RF hardware. Foreground persistence, reconnect and real receiver validation remain open.

@@ -14,6 +14,7 @@ import com.ghosttap.core.SignalIntelligenceEngine
 import com.ghosttap.core.intel.InterceptSpaceWeatherProvider
 import com.ghosttap.core.intel.InterceptTleProvider
 import com.ghosttap.core.intel.InterceptKiwiSdrProvider
+import com.ghosttap.core.intel.KiwiSdrSessionManager
 import com.ghosttap.core.intel.InterceptAdsbProvider
 import com.ghosttap.core.intel.InterceptOrbitPredictionEngine
 
@@ -411,6 +412,151 @@ fun registerInterceptSignalOperations() {
                 OpResult(
                     true, message,
                     "frequency_hz=$frequencyHz; heuristic=HYPOTHESIS; wiki_references=" + references.size + "; external_data=REFERENCE"
+                )
+            }
+        )
+    )
+
+
+    OperationRegistry.register(
+        Operation(
+            id = "intel.intercept.connect-remote-kiwisdr",
+            title = "Connect to a public KiwiSDR",
+            description = "Opens a live WebSocket session to a selected public KiwiSDR receiver and plays its PCM audio through Android AudioTrack. The radio is remote; this is not phone-local RF reception.",
+            area = OperationArea.INVESTIGATIONS,
+            prerequisites = listOf("Find public KiwiSDR receivers first, or provide a receiver_id. Choose a frequency inside the receiver's advertised range."),
+            inputs = listOf("receiver_id", "frequency_khz", "mode", "latitude", "longitude"),
+            riskLevel = "CONTROL",
+            verified = false,
+            sourceMethods = listOf("InterceptKiwiSdrProvider.fetchAndPublish", "KiwiSdrProtocol.initialCommands", "KiwiSdrSessionManager.connect", "WorldEvidenceIngestion.publish"),
+            execute = { context ->
+                val args = context.pendingArgs
+                val frequency = args["frequency_khz"]?.toDoubleOrNull()
+                    ?: return@Operation OpResult(false, "Provide frequency_khz, for example 7200 for 7.2 MHz.")
+                val receiverId = args["receiver_id"]?.trim()?.takeIf { it.isNotBlank() }
+                val latitude = args["latitude"]?.toDoubleOrNull()
+                val longitude = args["longitude"]?.toDoubleOrNull()
+                val directory = runCatching {
+                    InterceptKiwiSdrProvider.fetchAndPublish(frequency, latitude, longitude)
+                }.getOrElse { error ->
+                    return@Operation OpResult(false, "Could not refresh KiwiSDR directory: " + (error.message ?: "network error"))
+                }
+                val receiver = if (receiverId != null) {
+                    directory.receivers.firstOrNull { it.id == receiverId }
+                } else {
+                    directory.receivers.firstOrNull { it.available }
+                } ?: return@Operation OpResult(false, if (receiverId != null)
+                    "That receiver_id is not in the current directory results. Run Find KiwiSDR receivers again."
+                else "No available public KiwiSDR receiver currently advertises that frequency.")
+                if (!receiver.available) return@Operation OpResult(false, "That receiver was listed as full at the last directory refresh.")
+                val mode = args["mode"]?.trim()?.takeIf { it.isNotBlank() } ?: "am"
+                val connected = runCatching {
+                    KiwiSdrSessionManager.connect(receiver, frequency, mode)
+                }.getOrElse { error ->
+                    return@Operation OpResult(false, "KiwiSDR connection failed: " + (error.message ?: "connection error"))
+                }
+                val state = KiwiSdrSessionManager.status.value
+                if (!connected || state.state != "CONNECTED") return@Operation OpResult(false, state.error ?: "KiwiSDR connection did not complete.")
+                val now = System.currentTimeMillis()
+                WorldEvidenceIngestion.publish(
+                    targetId = receiver.id,
+                    domain = WorldDomain.RADIO,
+                    evidence = WorldEvidence(
+                        channel = WorldChannel.HTTP_API,
+                        grade = WorldEvidenceGrade.CONNECTED,
+                        sourceId = "intercept.kiwisdr.session",
+                        summary = "Ghost Tap opened a live remote KiwiSDR WebSocket session to " + receiver.name + ", tuned to " + frequency + " kHz in " + mode.uppercase() + " mode.",
+                        fingerprint = "kiwisdr-session:" + receiver.id + ":" + frequency + ":" + mode.lowercase() + ":" + now,
+                        observedAt = now,
+                        confidence = 0.95,
+                        metadata = mapOf(
+                            "receiver_id" to receiver.id,
+                            "receiver_name" to receiver.name,
+                            "endpoint" to receiver.endpoint,
+                            "frequency_khz" to frequency.toString(),
+                            "mode" to mode.lowercase(),
+                            "audio_rate_hz" to "44100",
+                            "audio_codec" to "PCM_S16LE_MONO",
+                            "transport" to "remote-websocket"
+                        )
+                    ),
+                    provenance = EvidenceProvenance(
+                        sourceFamily = "intercept.remote-kiwisdr-session",
+                        acquisition = "remote-websocket-session",
+                        retrievedAtMs = now
+                    ),
+                    candidateLabel = receiver.name,
+                    candidateConfidence = 0.95,
+                    candidateRationale = "Ghost Tap completed a live WebSocket session to this public remote receiver. This proves remote session connectivity, not phone-local RF reception."
+                )
+                val audioStatus = if (state.framesReceived > 0L) {
+                    "Received " + state.framesReceived + " remote SND audio frame(s) for Android playback."
+                } else {
+                    "WebSocket session is open; waiting for the first remote SND audio frame."
+                }
+                OpResult(true, "Connected to " + receiver.name + " at " + frequency + " kHz (" + mode.uppercase() + "). " + audioStatus,
+                    "receiver_id=" + receiver.id + "; state=" + state.state + "; audio_rate_hz=44100; frames=" + state.framesReceived)
+            }
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "intel.intercept.tune-remote-kiwisdr",
+            title = "Tune the active KiwiSDR",
+            description = "Changes frequency and demodulation mode on the currently connected remote KiwiSDR session.",
+            area = OperationArea.INVESTIGATIONS,
+            prerequisites = listOf("An active public KiwiSDR WebSocket session."),
+            inputs = listOf("frequency_khz", "mode"),
+            riskLevel = "CONTROL",
+            verified = false,
+            sourceMethods = listOf("KiwiSdrProtocol.tuneCommand", "KiwiSdrSessionManager.tune"),
+            execute = { context ->
+                val frequency = context.pendingArgs["frequency_khz"]?.toDoubleOrNull()
+                    ?: return@Operation OpResult(false, "Provide frequency_khz.")
+                val mode = context.pendingArgs["mode"]?.trim()?.takeIf { it.isNotBlank() } ?: "am"
+                val tuned = KiwiSdrSessionManager.tune(frequency, mode)
+                val state = KiwiSdrSessionManager.status.value
+                OpResult(tuned, if (tuned) "Remote KiwiSDR tuned to " + frequency + " kHz (" + mode.uppercase() + ")."
+                    else state.error ?: "No active KiwiSDR session, or the requested frequency/mode is outside the receiver's range.")
+            }
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "intel.intercept.disconnect-remote-kiwisdr",
+            title = "Disconnect the active KiwiSDR",
+            description = "Closes the remote KiwiSDR WebSocket and releases Android audio playback resources.",
+            area = OperationArea.INVESTIGATIONS,
+            riskLevel = "CONTROL",
+            verified = false,
+            sourceMethods = listOf("KiwiSdrSessionManager.disconnect"),
+            execute = { _ ->
+                KiwiSdrSessionManager.disconnect()
+                OpResult(true, "Remote KiwiSDR session disconnected and audio resources released.")
+            }
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "intel.intercept.remote-kiwisdr-status",
+            title = "Check remote KiwiSDR session",
+            description = "Reports the current remote receiver connection, tuning and audio-frame status.",
+            area = OperationArea.INVESTIGATIONS,
+            riskLevel = "READ",
+            verified = false,
+            sourceMethods = listOf("KiwiSdrSessionManager.status"),
+            execute = { _ ->
+                val state = KiwiSdrSessionManager.status.value
+                OpResult(
+                    state.state == "CONNECTED",
+                    "KiwiSDR " + state.state + ": " + (state.receiverName ?: "no receiver") +
+                        "; frequency=" + (state.frequencyKhz ?: "—") + " kHz; mode=" + (state.mode ?: "—") +
+                        "; S-meter=" + (state.smeterDbm ?: "—") + " dBm; frames=" + state.framesReceived +
+                        "; audio_bytes=" + state.audioBytesReceived +
+                        (state.error?.let { "; error=" + it } ?: "")
                 )
             }
         )

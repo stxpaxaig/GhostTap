@@ -193,17 +193,40 @@ object Planner {
         }
 
         if (Regex("(?i)\\b(kiwisdr|kiwi\\s+sdr|websdr|remote\\s+sdr|shortwave\\s+receiver)\\b").containsMatchIn(text)) {
+            val kiwiSpecific = Regex("(?i)\\b(kiwisdr|kiwi\\s+sdr)\\b").containsMatchIn(text)
+            val disconnect = kiwiSpecific && Regex("(?i)\\b(disconnect|stop listening|stop receiver)\\b").containsMatchIn(text)
+            val connect = kiwiSpecific && Regex("(?i)\\b(connect|listen|stream|open receiver)\\b").containsMatchIn(text)
+            val tune = kiwiSpecific && Regex("(?i)\\b(tune|retune|change frequency)\\b").containsMatchIn(text)
+            val status = kiwiSpecific && Regex("(?i)\\b(status|connection state|is it connected)\\b").containsMatchIn(text)
             val frequencyMatch = Regex("(?i)\\b(\\d+(?:\\.\\d+)?)\\s*(khz|mhz)\\b").find(text)
             val frequencyKhz = frequencyMatch?.let { match ->
                 val value = match.groupValues[1].toDoubleOrNull()
                 value?.let { if (match.groupValues[2].equals("mhz", true)) it * 1000.0 else it }
             }
-            val args = frequencyKhz?.let { mapOf("frequency_khz" to it.toString()) } ?: emptyMap()
+            val receiverId = Regex("remote:kiwisdr:[A-Za-z0-9._:-]+").find(text)?.value?.trimEnd(',', '.', ';')
+            val mode = Regex("(?i)\\b(AM|USB|LSB|CW)\\b").find(text)?.value?.lowercase()
+            val operationId = when {
+                disconnect -> "intel.intercept.disconnect-remote-kiwisdr"
+                connect -> "intel.intercept.connect-remote-kiwisdr"
+                tune -> "intel.intercept.tune-remote-kiwisdr"
+                status -> "intel.intercept.remote-kiwisdr-status"
+                else -> "intel.intercept.find-remote-kiwisdr"
+            }
+            val args = buildMap {
+                frequencyKhz?.let { put("frequency_khz", it.toString()) }
+                receiverId?.let { put("receiver_id", it) }
+                mode?.let { put("mode", it) }
+            }
             add(
                 PlanStep(
-                    "intel.intercept.find-remote-kiwisdr",
-                    args,
-                    why = "Asked for a remote KiwiSDR/WebSDR receiver — query the public receiver directory and retain its entries as remote reference evidence.",
+                    operationId, args,
+                    why = when (operationId) {
+                        "intel.intercept.connect-remote-kiwisdr" -> "Asked to connect/listen to a public KiwiSDR — open the remote WebSocket and route PCM audio to Android playback."
+                        "intel.intercept.tune-remote-kiwisdr" -> "Asked to tune the active remote KiwiSDR session."
+                        "intel.intercept.disconnect-remote-kiwisdr" -> "Asked to stop the remote receiver session."
+                        "intel.intercept.remote-kiwisdr-status" -> "Asked for the active remote receiver session state."
+                        else -> "Asked for public remote KiwiSDR receivers — query the directory and retain remote receiver metadata as REFERENCE evidence."
+                    },
                     auto = true
                 )
             )
