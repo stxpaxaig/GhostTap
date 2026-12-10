@@ -62,7 +62,7 @@ object InterceptEvidenceCorrelationEngine {
             for (i in 0 until group.size) for (j in i + 1 until group.size) {
                 val a = group[i]
                 val b = group[j]
-                if (a.targetId == b.targetId || a.evidence.sourceId == b.evidence.sourceId) continue
+                if (a.encounterId == b.encounterId || a.evidence.sourceId == b.evidence.sourceId) continue
                 val bothPhysical = a.evidence.isPhysicalWorldEvidence && b.evidence.isPhysicalWorldEvidence
                 add(
                     a, b, InterceptCorrelationKind.SHARED_FINGERPRINT,
@@ -79,7 +79,7 @@ object InterceptEvidenceCorrelationEngine {
             for (i in 0 until group.size) for (j in i + 1 until group.size) {
                 val a = group[i]
                 val b = group[j]
-                if (a.targetId == b.targetId || a.evidence.channel == b.evidence.channel) continue
+                if (a.encounterId == b.encounterId || a.evidence.channel == b.evidence.channel) continue
                 if (abs(a.evidence.observedAt - b.evidence.observedAt) > windowMs) continue
                 add(
                     a, b, InterceptCorrelationKind.COINCIDENT_FREQUENCY, 0.38,
@@ -96,7 +96,7 @@ object InterceptEvidenceCorrelationEngine {
             for (i in 0 until group.size) for (j in i + 1 until group.size) {
                 val a = group[i]
                 val b = group[j]
-                if (a.targetId == b.targetId || a.evidence.channel == b.evidence.channel) continue
+                if (a.encounterId == b.encounterId || a.evidence.channel == b.evidence.channel) continue
                 add(
                     a, b, InterceptCorrelationKind.SHARED_PROTOCOL_CONTEXT, 0.25,
                     "Different channels reference the same protocol label. This describes shared protocol context only, not a device identity or a direct communication link."
