@@ -64,4 +64,17 @@ class InterceptPlannerIntegrationTest {
         assertEquals("40", step!!.args["radius_nm"])
         assertTrue(step.auto)
     }
+    @Test fun issPassIntentSelectsEmbeddedSgp4Prediction() {
+        val id = "intel.intercept.predict-satellite-passes"
+        register(id)
+        val plan = Planner.planFor(
+            IntelTarget(kind = "MANUAL", title = "When is the next ISS pass over me?", text = "Predict visible pass"),
+            CapabilityRegistry
+        )
+        val step = plan.firstOrNull { it.capabilityId == id }
+        assertNotNull(step)
+        assertEquals("25544", step!!.args["norad_id"])
+        assertEquals("stations", step.args["group"])
+        assertTrue(step.auto)
+    }
 }
