@@ -17,6 +17,7 @@ import com.ghosttap.core.intel.InterceptKiwiSdrProvider
 import com.ghosttap.core.intel.KiwiSdrSessionManager
 import com.ghosttap.core.intel.InterceptAdsbProvider
 import com.ghosttap.core.intel.InterceptOrbitPredictionEngine
+import com.ghosttap.KiwiSdrPlaybackService
 
 /** Connects iNTERCEPT-derived decoders and public data providers to Ghost Tap's canonical operations. */
 fun registerInterceptSignalOperations() {
@@ -450,13 +451,22 @@ fun registerInterceptSignalOperations() {
                 else "No available public KiwiSDR receiver currently advertises that frequency.")
                 if (!receiver.available) return@Operation OpResult(false, "That receiver was listed as full at the last directory refresh.")
                 val mode = args["mode"]?.trim()?.takeIf { it.isNotBlank() } ?: "am"
+                val appContext = context.appContext
+                    ?: return@Operation OpResult(false, "The Android application context is unavailable; cannot start persistent remote audio playback.")
+                runCatching { KiwiSdrPlaybackService.start(appContext) }.getOrElse { error ->
+                    return@Operation OpResult(false, "Could not start the KiwiSDR foreground playback service: " + (error.message ?: "service start failed"))
+                }
                 val connected = runCatching {
                     KiwiSdrSessionManager.connect(receiver, frequency, mode)
                 }.getOrElse { error ->
+                    KiwiSdrPlaybackService.stop(appContext)
                     return@Operation OpResult(false, "KiwiSDR connection failed: " + (error.message ?: "connection error"))
                 }
                 val state = KiwiSdrSessionManager.status.value
-                if (!connected || state.state != "CONNECTED") return@Operation OpResult(false, state.error ?: "KiwiSDR connection did not complete.")
+                if (!connected || state.state != "CONNECTED") {
+                    KiwiSdrPlaybackService.stop(appContext)
+                    return@Operation OpResult(false, state.error ?: "KiwiSDR connection did not complete.")
+                }
                 val now = System.currentTimeMillis()
                 WorldEvidenceIngestion.publish(
                     targetId = receiver.id,
@@ -532,9 +542,10 @@ fun registerInterceptSignalOperations() {
             riskLevel = "CONTROL",
             verified = false,
             sourceMethods = listOf("KiwiSdrSessionManager.disconnect"),
-            execute = { _ ->
+            execute = { context ->
                 KiwiSdrSessionManager.disconnect()
-                OpResult(true, "Remote KiwiSDR session disconnected and audio resources released.")
+                context.appContext?.let { KiwiSdrPlaybackService.stop(it) }
+                OpResult(true, "Remote KiwiSDR session disconnected, foreground playback service stopped, and audio resources released.")
             }
         )
     )

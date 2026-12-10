@@ -26,6 +26,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -108,6 +109,12 @@
                 android:resource="@xml/filepaths" />
         </provider>
 
+
+        <!-- Keeps an active public KiwiSDR remote audio session alive while Ghost Tap is backgrounded. -->
+        <service
+            android:name=".KiwiSdrPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <!-- ESP32sim C6 engine is embedded in Ghost Tap; no companion app required. -->
         <service
