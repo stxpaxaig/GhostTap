@@ -17,6 +17,7 @@ import com.ghosttap.core.intel.InterceptKiwiSdrProvider
 import com.ghosttap.core.intel.KiwiSdrSessionManager
 import com.ghosttap.core.intel.InterceptAdsbProvider
 import com.ghosttap.core.intel.InterceptOrbitPredictionEngine
+import com.ghosttap.core.intel.InterceptSatnogsProvider
 import com.ghosttap.KiwiSdrPlaybackService
 
 /** Connects iNTERCEPT-derived decoders and public data providers to Ghost Tap's canonical operations. */
@@ -268,6 +269,40 @@ fun registerInterceptSignalOperations() {
                     true,
                     passReport.summary(),
                     "provider=CelesTrak+SGP4; NORAD=$noradId; passes=${passReport.passes.size}; evidence=REFERENCE; prediction_only=true"
+                )
+            }
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "intel.intercept.lookup-satellite-transmitters",
+            title = "Look up satellite transmitter frequencies",
+            description = "Queries the public SatNOGS DB transmitter catalogue for a NORAD ID, converts frequency ranges to MHz, and publishes CC BY-SA 4.0 REFERENCE data into the same satellite encounter as CelesTrak TLEs. Catalogue entries are not live RF observations and never trigger transmissions.",
+            area = OperationArea.INVESTIGATIONS,
+            prerequisites = listOf("Internet access and a valid NORAD catalog ID."),
+            inputs = listOf("norad_id"),
+            riskLevel = "READ",
+            verified = false,
+            sourceMethods = listOf(
+                "InterceptSatnogsProvider.fetchAndPublish",
+                "InterceptSatnogsProvider.parseTransmitterList",
+                "InterceptSatnogsProvider.recordReport",
+                "WorldEvidenceIngestion.publish"
+            ),
+            execute = { context ->
+                val noradId = context.pendingArgs["norad_id"]?.toIntOrNull()
+                    ?: return@Operation OpResult(false, "Provide a NORAD catalog ID, for example 25544 for the ISS.")
+                if (noradId !in 1..999_999) return@Operation OpResult(false, "NORAD ID must be between 1 and 999999.")
+                val report = runCatching {
+                    InterceptSatnogsProvider.fetchAndPublish(noradId)
+                }.getOrElse { error ->
+                    return@Operation OpResult(false, "SatNOGS transmitter lookup failed: " + (error.message ?: "unknown error"))
+                }
+                OpResult(
+                    true,
+                    report.summary(),
+                    "provider=SatNOGS DB; NORAD=$noradId; transmitters=${report.transmitters.size}; active=${report.transmitters.count { it.isActive }}; evidence=REFERENCE; license=CC-BY-SA-4.0; stale=${report.stale}"
                 )
             }
         )

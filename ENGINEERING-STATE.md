@@ -386,3 +386,18 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Added OkHttp 4.12.0 as an Apache-2.0 WebSocket dependency. Full Kiwi protocol/session tests are included in this commit and must pass the next CI run before the live-session feature is called build-verified.
 - Known limitations: no foreground media-playback service/notification, no automatic reconnect, no automatic last-known-location selection, and no real receiver/device validation yet.
 - Last fully green build before this commit: #1018 / run `48551234097`, source SHA `512c943e83bfeb53ff534ab80ce36c2e3fe09c11`; JVM tests and APK build both passed, including ESP32sim native runtime build and C6 class/native-link verification. Artifact `ghosttap-debug` ID `16409185171`, 43,351,129 bytes, SHA-256 `719df28a89490c6c9d584a5cc6c83632b45c0fe79c50cd268dc504b24657386c`, run https://github.com/stxpaxaig/GhostTap/actions/runs/48551234097.
+
+
+## 34. KiwiSDR foreground lifetime and shared connection lifecycle (2026-12-10)
+
+- Added `KiwiSdrPlaybackService`, declared as an Android `mediaPlayback` foreground service with the required foreground-service permissions. A user-started remote receiver session now keeps a foreground notification while Ghost Tap is backgrounded; the notification reports receiver/tuning/audio status and provides a Disconnect action.
+- Connect/tune/disconnect now register the live WebSocket handle and its `remote.audio.receive`, `remote.receiver.tune` and `session.disconnect` capabilities in `ConnectionEngine.shared`. Valid SND frames update inbound activity; tuning and keepalive sends update outbound activity; socket close/failure removes the native handle and records disconnection. Persistent metadata is not treated as a live handle after process restart.
+- Added a ConnectionEngine lifecycle test for the remote KiwiSDR transport. Build #1023 / run `48576580157`, source SHA `8cdf1d3c5c7e2bb90dbb3a39d637a8b384c0919d`, passed JVM tests, Android debug APK assembly, embedded ESP32-C6 runtime build/stage, and embedded class/native-link verification. Artifact `ghosttap-debug` ID `16420820721`, 43,931,295 bytes compressed, SHA-256 `d89f29425b6dd6f887d83b54301aaf3dea0f1cbe9d076e34d5e005707d380ac5`.
+- The APK extracted from that artifact is 62,541,310 bytes, SHA-256 `f654c118be6a2eca02df28b160218f7a8dd52e46a34136ec4bc5cc1b8791429a`. The artifact proves packaged service/classes and C6 linkage; it does not prove uninterrupted playback on a physical Revvl 8 or against a real receiver.
+- Remaining KiwiSDR work: bounded automatic reconnect, automatic receiver selection based on last-known location, and real-device/receiver validation. CI's debug signing key is ephemeral per hosted runner; a stable user-owned signing key is needed for seamless updates across CI builds.
+
+## 35. SatNOGS transmitter reference integration (2026-12-10)
+
+- Added `InterceptSatnogsProvider` and READ operation `intel.intercept.lookup-satellite-transmitters`. It queries only the requested NORAD ID, normalizes frequency ranges, preserves transmitter modes/status/baud/service and publishes CC BY-SA 4.0 REFERENCE evidence into the existing CelesTrak satellite encounter.
+- The provider uses bounded HTTPS fetches, a 2 MB response cap, 8-second timeouts and 24-hour per-NORAD caching with stale-cache fallback. The source attribution/license is included in both evidence metadata and `licenses/SATNOGS-DB-ATTRIBUTION.md`.
+- Tests cover parsing, filtering, empty results, license attribution and shared-encounter evidence grading. The new commit's CI run must pass before this provider is considered build-verified.

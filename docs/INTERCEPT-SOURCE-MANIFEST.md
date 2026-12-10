@@ -1091,3 +1091,11 @@
 - **Reference only**: catalog/metadata research; no live session or decoder.
 - **Hardware/host dependent**: requires a supported physical adapter, SDR, external process or trusted remote agent.
 - **Not ported**: no corresponding Ghost Tap-native implementation.
+
+
+## Additional Ghost Tap implementation crosswalk (2026-12-10)
+
+| Pinned iNTERCEPT source | Ghost Tap implementation | Status |
+|---|---|---|
+| `utils/kiwisdr.py` | `KiwiSdrProtocol`, `KiwiSdrSessionManager`, `KiwiSdrPlaybackService`, `ConnectionEngine.shared` | Partial: live remote session, foreground lifetime and shared connection state; automatic reconnect and live-device validation remain |
+| `utils/satnogs.py` | `InterceptSatnogsProvider`, `intel.intercept.lookup-satellite-transmitters` | Integrated: per-NORAD public API lookup, CC BY-SA attribution, shared satellite encounter and tests |

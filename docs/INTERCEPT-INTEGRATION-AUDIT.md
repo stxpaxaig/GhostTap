@@ -254,4 +254,14 @@ The original master directive is preserved verbatim in `docs/GHOSTTAP-INTERCEPT-
 - The SND parser validates the 10-byte header, sequence number and signed S-meter value, then routes PCM16 mono 44.1 kHz audio to Android `AudioTrack`. The remote receiver is explicitly identified as remote; this is not phone-local RF reception.
 - New operations connect, tune, disconnect and report status. The connect operation records a CONNECTED-grade remote-session event in the existing shared world evidence store. Planner natural-language routing supports connect/listen, tune, disconnect and status intents.
 - Tests cover handshake commands, mode filters, frequency bounds, WebSocket URL construction, SND parsing and malformed frame rejection. JVM CI passed in build #1018 before this feature was added; this Kiwi implementation needs its own CI run.
-- Remaining: foreground media-playback service/notification, automatic reconnect, receiver selection based on Android last-known location, and live-device testing against a real public KiwiSDR.
+- Foreground media-playback service/notification and shared ConnectionEngine lifecycle are now implemented. Remaining: bounded automatic reconnect, receiver selection based on Android last-known location, and live-device testing against a real public KiwiSDR.
+
+
+## 24. SatNOGS satellite-transmitter catalogue — software-only integration
+
+- Upstream source: `utils/satnogs.py`, which retrieves transmitter records from the public SatNOGS DB API and groups them by NORAD ID. Ghost Tap uses the API's per-satellite filter instead of downloading the entire catalogue.
+- New `InterceptSatnogsProvider` converts downlink/uplink/center frequencies from Hz to MHz, preserves mode, baud, service, status, type, inverted and unconfirmed fields, filters mismatched NORAD rows, bounds the response to 2 MB, uses fixed HTTPS host/timeout and caches each NORAD ID for 24 hours.
+- New READ operation `intel.intercept.lookup-satellite-transmitters` exposes the lookup. It publishes `REFERENCE` evidence to the existing `public:satellite:norad:<id>` / `INFRASTRUCTURE` encounter used by the CelesTrak TLE provider; it does not create a second satellite registry or claim a live RF observation.
+- Data attribution and license metadata are retained in each evidence record. SatNOGS DB states that its API data are distributed under CC BY-SA 4.0 and that the database is community-contributed; the attribution notice is `licenses/SATNOGS-DB-ATTRIBUTION.md`. <Link url="https://docs.satnogs.org/projects/satnogs-db/en/stable/api.html" title="SatNOGS API and license"/> · <Link url="https://db.satnogs.org/about/" title="SatNOGS DB About and data provenance"/>.
+- Tests cover Hz-to-MHz conversion, NORAD filtering, active/inactive status, empty catalogs, attribution metadata and shared-encounter REFERENCE grading.
+- No receiver hardware is needed to query the catalog. This does not implement live satellite reception or transmission.
