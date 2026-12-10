@@ -1,0 +1,55 @@
+package com.ghosttap.core
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class InterceptPlannerIntegrationTest {
+    private fun register(id: String) {
+        CapabilityRegistry.register(
+            IntelCapability(
+                id = id,
+                title = id,
+                detail = "Test capability",
+                category = "INTERCEPT",
+                readOnly = true,
+                riskLevel = "READ",
+                run = { OpResult(true, "ok") }
+            )
+        )
+    }
+
+    @Test fun remoteReceiverIntentSelectsKiwiProviderAndParsesFrequency() {
+        val id = "intel.intercept.find-remote-kiwisdr"
+        register(id)
+        val plan = Planner.planFor(
+            IntelTarget(kind = "MANUAL", title = "Find a KiwiSDR receiver for 7.2 MHz", text = "Search WebSDR"),
+            CapabilityRegistry
+        )
+        val step = plan.firstOrNull { it.capabilityId == id }
+        assertNotNull(step)
+        assertEquals("7200.0", step!!.args["frequency_khz"])
+        assertTrue(step.auto)
+    }
+
+    @Test fun satelliteIntentSelectsRelevantCelestrakGroup() {
+        val id = "intel.intercept.refresh-satellite-elements"
+        register(id)
+        val plan = Planner.planFor(
+            IntelTarget(kind = "MANUAL", title = "Find NOAA weather satellite orbital elements", text = "TLE"),
+            CapabilityRegistry
+        )
+        val step = plan.firstOrNull { it.capabilityId == id }
+        assertNotNull(step)
+        assertEquals("noaa", step!!.args["group"])
+    }
+
+    @Test fun spaceWeatherIntentSelectsNoaaProvider() {
+        val id = "intel.intercept.space-weather-briefing"
+        register(id)
+        val plan = Planner.planFor(
+            IntelTarget(kind = "MANUAL", title = "Check current solar wind and geomagnetic conditions", text = "space weather"),
+            CapabilityRegistry
+        )
+        assertTrue(plan.any { it.capabilityId == id && it.auto })
+    }
+}

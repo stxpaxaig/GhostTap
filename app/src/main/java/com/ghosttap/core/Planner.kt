@@ -153,6 +153,55 @@ object Planner {
         // command box runs itself — no plan shown, no tap-through.
         val lower = text.lowercase()
         val ipOrHost = ip ?: hostRegex.find(text)?.value
+
+        // iNTERCEPT software-only sources: route natural-language intent into
+        // the same registered operations and world-evidence pipeline.
+        if (Regex("(?i)\\b(kiwisdr|kiwi\\s+sdr|websdr|remote\\s+sdr|shortwave\\s+receiver)\\b").containsMatchIn(text)) {
+            val frequencyMatch = Regex("(?i)\\b(\\d+(?:\\.\\d+)?)\\s*(khz|mhz)\\b").find(text)
+            val frequencyKhz = frequencyMatch?.let { match ->
+                val value = match.groupValues[1].toDoubleOrNull()
+                value?.let { if (match.groupValues[2].equals("mhz", true)) it * 1000.0 else it }
+            }
+            val args = frequencyKhz?.let { mapOf("frequency_khz" to it.toString()) } ?: emptyMap()
+            add(
+                PlanStep(
+                    "intel.intercept.find-remote-kiwisdr",
+                    args,
+                    why = "Asked for a remote KiwiSDR/WebSDR receiver — query the public receiver directory and retain its entries as remote reference evidence.",
+                    auto = true
+                )
+            )
+        }
+
+        if (Regex("(?i)\\b(satellite|tle|orbital\\s+elements|celestrak|satnogs)\\b").containsMatchIn(text)) {
+            val group = when {
+                lower.contains("starlink") -> "starlink"
+                lower.contains("noaa") -> "noaa"
+                lower.contains("weather satellite") -> "weather"
+                lower.contains("goes") -> "goes"
+                lower.contains("amateur satellite") -> "amateur"
+                lower.contains("cubesat") -> "cubesat"
+                else -> "stations"
+            }
+            add(
+                PlanStep(
+                    "intel.intercept.refresh-satellite-elements",
+                    mapOf("group" to group),
+                    why = "Asked about satellite orbital catalog data — fetch the selected public CelesTrak TLE group into the world model. This does not claim current visibility or pass prediction.",
+                    auto = true
+                )
+            )
+        }
+
+        if (Regex("(?i)\\b(space\\s+weather|solar\\s+wind|geomagnetic|kp\\s+index|solar\\s+radiation)\\b").containsMatchIn(text)) {
+            add(
+                PlanStep(
+                    "intel.intercept.space-weather-briefing",
+                    why = "Asked for space-weather intelligence — retrieve timestamped public NOAA SWPC feeds as reference evidence.",
+                    auto = true
+                )
+            )
+        }
         if (lower.contains("traceroute") || lower.contains("trace route") ||
             lower.contains("hops to") || lower.contains("route to")
         ) {
