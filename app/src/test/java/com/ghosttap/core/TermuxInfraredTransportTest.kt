@@ -47,7 +47,7 @@ class TermuxInfraredTransportTest {
 
     @Test
     fun rejectsPatternThatReachesTwoSeconds() {
-        val result = TermuxInfraredTransport.validateRawPattern(38000L, "1000000,999999")
+        val result = TermuxInfraredTransport.validateRawPattern(38000L, "1000000,1000000")
         assertTrue(result is InfraredPatternValidation.Invalid)
     }
 
