@@ -31,6 +31,9 @@ fun ShizukuScreen(viewModel: ShizukuViewModel, onBack: () -> Unit) {
     var targetPermission by remember { mutableStateOf("android.permission.CAMERA") }
     var actionRunning by remember { mutableStateOf(false) }
     var actionOutput by remember { mutableStateOf("") }
+    var shellCommand by remember { mutableStateOf("") }
+    var shellRunning by remember { mutableStateOf(false) }
+    var shellOutput by remember { mutableStateOf("") }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun perform(action: String) {
         if (targetPackage.isBlank() || actionRunning) return
@@ -40,6 +43,18 @@ fun ShizukuScreen(viewModel: ShizukuViewModel, onBack: () -> Unit) {
             val outcome = viewModel.runWriteOperation(action, targetPackage, targetPermission)
             actionOutput = if (outcome.ok) outcome.data.ifBlank { outcome.summary } else "FAILED: " + outcome.summary
             actionRunning = false
+        }
+    }
+    fun runShell() {
+        if (shellCommand.isBlank() || shellRunning) return
+        shellRunning = true
+        shellOutput = "Running under " + viewModel.privilege + "…"
+        val command = shellCommand
+        scope.launch {
+            val outcome = viewModel.runShellCommand(command)
+            shellOutput = if (outcome.ok) outcome.data.ifBlank { outcome.summary }
+                else "FAILED: " + outcome.summary + "\n" + outcome.data
+            shellRunning = false
         }
     }
     LaunchedEffect(Unit) {
@@ -76,7 +91,7 @@ fun ShizukuScreen(viewModel: ShizukuViewModel, onBack: () -> Unit) {
         }
 
         PanelBox("DEVICE & EXECUTION IDENTITY") {
-            Text("Inspections use a fixed catalog. The package-action section adds validated typed writes; arbitrary shell text is never accepted.",
+            Text("Inspections use a fixed catalog. The shell panel accepts only a command you explicitly enter and runs it as the identity shown above.",
                 color = Dim, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             TerminalButton("CHECK EXECUTION IDENTITY") { viewModel.runDiagnostic("identity", "Execution identity") }
             TerminalButton("READ DEVICE INFORMATION") { viewModel.runDiagnostic("device", "Device information") }
@@ -91,6 +106,17 @@ fun ShizukuScreen(viewModel: ShizukuViewModel, onBack: () -> Unit) {
             }
         }
 
+        PanelBox("AUTHORIZED SHELL / SYSTEM COMMANDS") {
+            Text("Runs the exact command you enter as the Shizuku/Sui identity shown above. A wireless-debugging session normally runs as Android shell (UID 2000), not root. Android permissions and OEM restrictions still apply.",
+                color = Dim, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(value = shellCommand, onValueChange = { shellCommand = it },
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                label = { Text("Android shell command") }, minLines = 2, maxLines = 5)
+            TerminalButton("RUN SHELL COMMAND") { runShell() }
+            if (shellRunning) Text("Executing command…", color = Accent, fontFamily = FontFamily.Monospace)
+            if (shellOutput.isNotBlank()) Text(shellOutput, color = Dim, fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall)
+        }
         PanelBox("AUTHORIZED PACKAGE ACTIONS") {
             Text("These are real write operations executed under the Shizuku/Sui identity. Enter the exact package name. Android may reject actions based on app ownership, target SDK, permission protection level, OEM policy, or shell/root privilege. The result is not treated as verified until the state is checked again.",
                 color = Dim, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)

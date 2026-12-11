@@ -53,6 +53,7 @@ class ShizukuEngine(private val viewModel: ShizukuViewModel) : Engine {
             "Inspect mounted filesystems",
             "Read kernel and OS information",
             "Read Android system properties",
-            "Check SELinux enforcement state"
+            "Check SELinux enforcement state",
+            "Run an authorized Android shell command"
         ) else emptyList()
 }

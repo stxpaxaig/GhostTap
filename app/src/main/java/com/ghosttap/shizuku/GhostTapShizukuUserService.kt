@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Runs inside Shizuku's UserService process under the granted shell/root identity.
- * Exposes fixed inspections plus narrowly typed package-management writes; no shell-string input.
+ * Exposes fixed inspections, typed package actions, and an explicit user-supplied shell command.
  */
 class GhostTapShizukuUserService : IShizukuShellService.Stub() {
     private val stopped = AtomicBoolean(false)
@@ -104,7 +104,19 @@ class GhostTapShizukuUserService : IShizukuShellService.Stub() {
         return runArgv(argv, operationId)
     }
 
-    private fun runArgv(argv: List<String>, operationId: String): String = try {
+    /** Execute an explicit command supplied by the user through the authorized shell identity. */
+    override fun runShellCommand(command: String): String {
+        if (stopped.get()) return "Service is stopped."
+        if (command.isBlank()) return "Shell command is blank."
+        if (command.length > MAX_SHELL_COMMAND_CHARS) return "Shell command exceeds the 16,000-character limit."
+        if (command.indexOf('\u0000') >= 0) return "Shell command contains a null character."
+        return runArgv(listOf("sh", "-c", command), "shell_command", SHELL_TIMEOUT_SECONDS)
+    }
+    private fun runArgv(
+        argv: List<String>,
+        operationId: String,
+        timeoutSeconds: Long = WRITE_TIMEOUT_SECONDS
+    ): String = try {
         val process = ProcessBuilder(argv).redirectErrorStream(true).start()
         val output = StringBuilder()
         val reader = Thread {
@@ -116,7 +128,7 @@ class GhostTapShizukuUserService : IShizukuShellService.Stub() {
                 }
             }
         }.apply { isDaemon = true; start() }
-        val finished = process.waitFor(WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        val finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
         if (!finished) {
             process.destroy()
             if (!process.waitFor(300, TimeUnit.MILLISECONDS)) process.destroyForcibly()
@@ -124,9 +136,9 @@ class GhostTapShizukuUserService : IShizukuShellService.Stub() {
         reader.join(500)
         val body = synchronized(output) { output.toString().trim() }
         when {
-            !finished -> "Timed out after $WRITE_TIMEOUT_SECONDS seconds.\\n$body"
-            process.exitValue() == 0 -> "SUCCESS (exit 0)\\n$body"
-            else -> "FAILED (exit ${process.exitValue()})\\n$body"
+            !finished -> "Timed out after $timeoutSeconds seconds.\n$body"
+            process.exitValue() == 0 -> "SUCCESS (exit 0)\n$body"
+            else -> "FAILED (exit ${process.exitValue()})\n$body"
         }
     } catch (e: Exception) {
         Log.w(TAG, "Shizuku write operation failed: $operationId", e)
@@ -143,6 +155,8 @@ class GhostTapShizukuUserService : IShizukuShellService.Stub() {
         private const val COMMAND_TIMEOUT_SECONDS = 8L
         private const val MAX_OUTPUT = 40_000
         private const val WRITE_TIMEOUT_SECONDS = 12L
+        private const val SHELL_TIMEOUT_SECONDS = 30L
+        private const val MAX_SHELL_COMMAND_CHARS = 16_000
         private val PACKAGE_NAME = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
         private val PERMISSION_NAME = Regex("android\\.permission\\.[A-Z0-9_]+")
     }

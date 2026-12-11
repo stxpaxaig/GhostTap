@@ -677,8 +677,12 @@ class VisualIntelViewModel(application: Application) : AndroidViewModel(applicat
      */
     var connectedWifiSsid by mutableStateOf<String?>(null)
         private set
+    /** Unknown-security networks that Android rejected without a password. */
+    var wifiJoinNeedsPasswordSsid by mutableStateOf<String?>(null)
+        private set
 
     fun joinWifi(ssid: String, password: String?, security: String) {
+        wifiJoinNeedsPasswordSsid = null
         if (ssid.isBlank()) {
             statusLine = "No network name to join — the code didn't scan clearly."
             return
@@ -717,8 +721,15 @@ class VisualIntelViewModel(application: Application) : AndroidViewModel(applicat
                 }
 
                 override fun onUnavailable() {
+                    val passwordMayBeRequired = password.isNullOrEmpty() &&
+                        (security.isBlank() || security.equals("UNKNOWN", ignoreCase = true))
                     postMain {
-                        statusLine = "Couldn't connect to '$ssid' — try again."
+                        if (passwordMayBeRequired) wifiJoinNeedsPasswordSsid = ssid
+                        statusLine = if (passwordMayBeRequired) {
+                            "Android rejected the password-free attempt to '$ssid'. Its security type is still unknown; enter its password to retry if it is secured."
+                        } else {
+                            "Couldn't connect to '$ssid' — try again."
+                        }
                     }
                 }
 
@@ -736,7 +747,14 @@ class VisualIntelViewModel(application: Application) : AndroidViewModel(applicat
             cm.requestNetwork(request, callback, 30000)
             statusLine = "Asking to connect to '$ssid' — approve it on the popup, and Ghost Tap holds that connection."
         } catch (e: Exception) {
-            statusLine = "Couldn't connect to '$ssid' — try again."
+            val passwordMayBeRequired = password.isNullOrEmpty() &&
+                (security.isBlank() || security.equals("UNKNOWN", ignoreCase = true))
+            if (passwordMayBeRequired) wifiJoinNeedsPasswordSsid = ssid
+            statusLine = if (passwordMayBeRequired) {
+                "The password-free attempt to '$ssid' failed. Its security type is unknown; enter its password to retry if it is secured."
+            } else {
+                "Couldn't connect to '$ssid' — try again."
+            }
         }
     }
 

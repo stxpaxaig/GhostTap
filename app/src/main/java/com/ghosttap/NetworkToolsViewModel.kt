@@ -563,7 +563,8 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
         val id = "wifi:${info.bssid.ifBlank { info.ssid }}"
         val securityWords = when (info.security) {
             "OPEN" -> "Open — no password needed"
-            else -> "Needs a password (${info.security})"
+            "UNKNOWN" -> "Not identified — password requirement is unconfirmed; try a password-free connection first"
+            else -> "Marked secured (" + info.security + ") — credentials may be required"
         }
         val readable = mutableListOf<String>()
         if (info.ssid.isNotBlank()) readable += "Network name: ${info.ssid}"

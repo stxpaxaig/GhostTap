@@ -2153,15 +2153,23 @@ private fun NetworkToolsScreen(
             if (wifiId != null) {
                 val security = viewModel.wifiSecurityById[wifiId]
                 val ssid = report.targetLabel
-                // Join directly only for an open network with a real
-                // name. Anything else (needs a password, name unknown,
-                // or security not known from the last scan) asks for
-                // the password right here in Ghost Tap.
-                val joinDirectly = security == "OPEN" &&
+                // Unknown security is not proof that a password is required.
+                // Try a password-free request first; only offer the password
+                // prompt after Android rejects that attempt.
+                val unknownSecurity = security.isNullOrBlank() || security == "UNKNOWN"
+                val passwordRetry = visualVm?.wifiJoinNeedsPasswordSsid == ssid
+                val joinDirectly = (security == "OPEN" || (unknownSecurity && !passwordRetry)) &&
                     ssid.isNotBlank() && ssid != "Unknown device"
-                if (!joinDirectly) {
+                if (unknownSecurity && !passwordRetry) {
                     Text(
-                        "This one needs its password — tap Connect and type it right here.",
+                        "Security wasn't identified. Ghost Tap will try a password-free connection first.",
+                        color = Dim,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                } else if (!joinDirectly) {
+                    Text(
+                        "The password-free attempt failed or this network is marked secured. Tap Connect to enter its password.",
                         color = Dim,
                         fontFamily = FontFamily.Monospace,
                         style = MaterialTheme.typography.bodySmall
@@ -2178,7 +2186,7 @@ private fun NetworkToolsScreen(
                     isConnected = visualVm?.connectedWifiSsid == ssid,
                     onConnect = {
                         if (joinDirectly) {
-                            visualVm?.joinWifi(ssid, null, "")
+                            visualVm?.joinWifi(ssid, null, security ?: "UNKNOWN")
                             viewModel.noteWifiJoinAttempt(ssid, open = true)
                         } else {
                             viewModel.askWifiPassword(ssid)

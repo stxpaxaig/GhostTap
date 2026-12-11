@@ -11,7 +11,7 @@ import rikka.shizuku.Shizuku
 /**
  * Official Shizuku/Sui API adapter.
  *
- * The UserService exposes fixed inspections and typed package writes. Arbitrary shell text is never accepted.
+ * The UserService exposes fixed inspections, typed package writes, and explicit user-supplied shell commands.
  */
 class ShizukuClient(private val context: Context) {
     companion object {
@@ -127,6 +127,15 @@ class ShizukuClient(private val context: Context) {
         return service.runWriteOperation(operationId, packageName, permissionName)
     }
 
+    @Throws(RemoteException::class)
+    fun runShellCommand(command: String): String {
+        val normalized = command.trim()
+        require(normalized.isNotEmpty()) { "Shell command must not be blank" }
+        require(normalized.length <= 16_000) { "Shell command exceeds the 16,000-character limit" }
+        require(normalized.indexOf('\u0000') < 0) { "Shell command contains a null character" }
+        val service = remote ?: throw IllegalStateException("Shizuku execution service is not connected")
+        return service.runShellCommand(normalized)
+    }
     fun unbind() {
         remote = null
         if (bindRequested) {

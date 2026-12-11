@@ -1,6 +1,6 @@
 # Shizuku / Sui Integration
 
-Implementation status: native Shizuku/Sui adapter and 32 fixed read-only operations are on `main`. GitHub Actions run 722 (commit `bf932158b05f8247b3b770c0a5428285304e8482`) passed the Android APK build and JVM unit tests. Physical-phone runtime validation is still pending.
+Implementation status: native Shizuku/Sui adapter, 32 fixed inspections, typed package writes and an explicit authorized shell-command path are on `main`. GitHub Actions run 722 (commit `bf932158b05f8247b3b770c0a5428285304e8482`) passed the Android APK build and JVM unit tests. Physical-phone runtime validation is still pending.
 
 ## What was used as a reference
 
@@ -16,9 +16,9 @@ Implementation status: native Shizuku/Sui adapter and 32 fixed read-only operati
 ## Ghost Tap implementation
 
 - `ShizukuClient.kt`: binder detection, permission checks, identity reporting, UserService binding and teardown.
-- `IShizukuShellService.aidl` + `GhostTapShizukuUserService.kt`: a dedicated Shizuku UserService. It accepts only fixed diagnostic IDs; it does not accept arbitrary shell text.
-- `ShizukuViewModel.kt` + `ShizukuScreen.kt`: connection, explicit permission request, service status and read-only diagnostics.
-- `ShizukuEngine.kt`: supplies the human-readable titles for the 32 Shizuku system-inspection operations in the engine workspace.
+- `IShizukuShellService.aidl` + `GhostTapShizukuUserService.kt`: a dedicated Shizuku UserService. It accepts fixed diagnostic IDs, typed package writes, and a shell command explicitly supplied by the user.
+- `ShizukuViewModel.kt` + `ShizukuScreen.kt`: connection, automatic Android authorization prompt when Shizuku is already running, service status, diagnostics, typed writes and an explicit shell-command workspace.
+- `ShizukuEngine.kt`: supplies the human-readable titles for the 32 inspections plus the authorized shell-command capability.
 - `OperationSeeds.registerShizukuOperations()` registers the ten operations; `OperationRegistry.publishToCapabilityRegistry()` exposes them to the same shared capability engine as Termux, NFC/EMV, BLE, USB/UART, network and visual operations.
 - `ShizukuCommandResult.kt`: interprets the UserService process result. Only exit code 0 is success; non-zero exits, timeouts and unstructured output are failures.
 
@@ -59,7 +59,7 @@ Implementation status: native Shizuku/Sui adapter and 32 fixed read-only operati
 | `properties` | Read Android system properties | Read-only |
 | `selinux` | Check SELinux enforcement state | Read-only |
 
-Commands are fixed argument arrays; user-supplied strings are never interpreted as shell syntax. Each process has an eight-second timeout and output cap. A command is reported successful only when the UserService reports exit code 0; timeout, non-zero exit and unstructured status are surfaced as failures. No package installation, permission changes, app-data access, security-setting changes, credential extraction, or arbitrary command execution is included.
+The 32 inspections remain fixed argument arrays with an eight-second timeout and output cap. Typed package actions remain separate operations. The new shell operation accepts the exact command the user supplies, executes it as `sh -c` under the identity Shizuku/Sui has already granted to Ghost Tap, enforces a 16,000-character input limit, a 30-second timeout and a 40,000-character output cap, and reports the real exit status. It does not bypass Shizuku authorization or elevate shell UID to root.
 
 ## Runtime and privilege boundaries
 
@@ -74,6 +74,6 @@ Commands are fixed argument arrays; user-supplied strings are never interpreted 
 
 The service now exposes 32 fixed inspections spanning identity, packages, permissions, process/activity state, Bluetooth, Wi-Fi, connectivity, location, USB, sensors, power, thermal state, jobs, alarms, notifications, Doze, network statistics, filesystems, kernel and SELinux state. OEM and Android-version differences are expected: unsupported commands return their real non-zero exit status and are not reported as success. Output is capped at 40,000 characters and each command has an eight-second timeout.
 
-## Next execution layer
+## Execution boundary
 
-This release deliberately expands the inspection surface without adding a general-purpose shell. The next layer should be typed operations for package lifecycle, service control and device configuration, with operation-specific parameter validation, impact/risk metadata, an in-app confirmation step, post-action verification and audit history. Operations that Android blocks for shell UID must report that boundary rather than pretending to be available. Do not port OmniShizuku's experimental privilege-escalation connector or LPE activator flow, and do not import its GPL-3.0 implementation without an explicit licensing decision.
+The shell command is user-supplied and runs only after Shizuku/Sui is active and Android has granted Ghost Tap permission. A wireless-debugging session normally runs as Android shell UID 2000; root is available only when the installed Shizuku/Sui service itself is root-backed. Ghost Tap does not start Shizuku through an exploit, bypass the permission prompt, or claim that shell UID is root. Android/OEM restrictions and command exit status remain visible. Do not port OmniShizuku's experimental privilege-escalation connector or LPE activator flow, and do not import its GPL-3.0 implementation without an explicit licensing decision.

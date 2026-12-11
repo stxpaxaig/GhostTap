@@ -158,6 +158,30 @@ private fun registerShizukuOperations() {
             )
         )
     }
+
+    OperationRegistry.register(
+        Operation(
+            id = "system.shizuku.run-shell-command",
+            title = "Run an Android shell command",
+            description = "Executes the exact command supplied by the user through the Shizuku/Sui identity already authorized by Android and returns the real output and exit status.",
+            area = OperationArea.SYSTEM,
+            prerequisites = listOf("Shizuku/Sui must be running and Ghost Tap must have its permission."),
+            inputs = listOf("command"),
+            execute = { context ->
+                val command = context.pendingArgs["command"]?.trim().orEmpty()
+                if (command.isBlank()) {
+                    OpResult(false, "No shell command was supplied.")
+                } else {
+                    val backend = context.shizuku
+                    if (backend == null) OpResult(false, "Shizuku/Sui backend is not attached to this session.")
+                    else backend.runShellCommand(command)
+                }
+            },
+            riskLevel = "WRITE",
+            verified = false,
+            sourceMethods = listOf("ShizukuViewModel.runShellCommand")
+        )
+    )
 }
 
 

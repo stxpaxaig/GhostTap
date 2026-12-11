@@ -35,7 +35,8 @@ class ShizukuViewModel(application: Application) : AndroidViewModel(application)
     var result by mutableStateOf("")
         private set
 
-    private val binderReceived = Shizuku.OnBinderReceivedListener { refresh() }
+    private var automaticPermissionRequestAttempted = false
+    private val binderReceived = Shizuku.OnBinderReceivedListener { requestAccessIfNeeded() }
     private val binderDead = Shizuku.OnBinderDeadListener {
         binderConnected = false
         permissionGranted = false
@@ -57,7 +58,7 @@ class ShizukuViewModel(application: Application) : AndroidViewModel(application)
             Shizuku.addBinderDeadListener(binderDead)
             Shizuku.addRequestPermissionResultListener(permissionResult)
         }
-        refresh()
+        requestAccessIfNeeded()
     }
 
     fun refresh() {
@@ -67,7 +68,7 @@ class ShizukuViewModel(application: Application) : AndroidViewModel(application)
         privilege = if (binderConnected) client.privilegeLabel() else "UNKNOWN"
         serviceConnected = client.isServiceConnected()
         status = when {
-            binderConnected && permissionGranted && serviceConnected -> "Connected. Inspections and typed system actions are available."
+            binderConnected && permissionGranted && serviceConnected -> "Connected. System inspections, typed actions and authorized shell commands are available."
             binderConnected && permissionGranted -> "Shizuku is running and permission is granted. Connecting the execution service…"
             binderConnected -> "Shizuku is running. Ghost Tap still needs your permission."
             managerInstalled -> "Shizuku is installed but its service is not running. Start it in Shizuku."
@@ -80,11 +81,11 @@ class ShizukuViewModel(application: Application) : AndroidViewModel(application)
     fun requestAccessIfNeeded() {
         refresh()
         when {
-            binderConnected && !permissionGranted -> {
-                status = "Shizuku is running. Waiting for Android to ask you to authorize Ghost Tap."
+            binderConnected && !permissionGranted && !automaticPermissionRequestAttempted -> {
+                automaticPermissionRequestAttempted = true
+                status = "Shizuku is running. Android will ask you to authorize Ghost Tap."
                 client.requestPermission()
             }
-            binderConnected && permissionGranted && !serviceConnected -> connect()
         }
     }
 
@@ -109,7 +110,7 @@ class ShizukuViewModel(application: Application) : AndroidViewModel(application)
 
     private fun refreshServiceState() {
         serviceConnected = client.isServiceConnected()
-        if (serviceConnected) status = "Connected. Inspections and typed system actions are available."
+        if (serviceConnected) status = "Connected. System inspections, typed actions and authorized shell commands are available."
     }
 
     suspend fun runReadOnlyDiagnostic(commandId: String): com.ghosttap.core.OpResult {
@@ -175,6 +176,33 @@ class ShizukuViewModel(application: Application) : AndroidViewModel(application)
         )
     }
 
+    /** Run the exact command supplied by the user under Shizuku's granted execution identity. */
+    suspend fun runShellCommand(command: String): com.ghosttap.core.OpResult {
+        val normalized = command.trim()
+        if (normalized.isBlank()) return com.ghosttap.core.OpResult(false, "Type a shell command first.")
+        if (normalized.length > 16_000) return com.ghosttap.core.OpResult(false, "The shell command exceeds the 16,000-character limit.")
+        if (!client.hasPermission()) {
+            refresh()
+            return com.ghosttap.core.OpResult(false, "Shizuku is not authorized for Ghost Tap.")
+        }
+        if (!client.isServiceConnected()) {
+            connect()
+            return com.ghosttap.core.OpResult(false, "Shizuku execution service is still connecting.")
+        }
+        val execution = withContext(Dispatchers.IO) { runCatching { client.runShellCommand(normalized) } }
+        return execution.fold(
+            onSuccess = { output ->
+                result = output
+                val parsed = com.ghosttap.core.parseShizukuCommandResult(output)
+                status = if (parsed.ok) "Shell command completed with exit code 0."
+                    else "Shell command failed or timed out: ${parsed.summary}"
+                com.ghosttap.core.OpResult(parsed.ok, parsed.summary, output)
+            },
+            onFailure = { error ->
+                com.ghosttap.core.OpResult(false, "Shell command failed: ${error.javaClass.simpleName}: ${error.message.orEmpty()}")
+            }
+        )
+    }
     suspend fun healthCheck(): com.ghosttap.core.OpResult {
         refresh()
         return when {

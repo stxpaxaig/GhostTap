@@ -28,6 +28,19 @@ class ShizukuCommandResultTest {
     }
 
     @Test
+    fun parsesAuthorizedShellSuccessStatus() {
+        val parsed = parseShizukuCommandResult("SUCCESS (exit 0)\nuid=2000(shell)")
+        assertTrue(parsed.ok)
+        assertEquals(0, parsed.exitCode)
+    }
+
+    @Test
+    fun parsesAuthorizedShellFailureStatus() {
+        val parsed = parseShizukuCommandResult("FAILED (exit 127)\nsh: nmap: not found")
+        assertFalse(parsed.ok)
+        assertEquals(127, parsed.exitCode)
+    }
+    @Test
     fun timeoutIsFailure() {
         val result = parseShizukuCommandResult("Timed out after 8 seconds.\npartial output")
         assertFalse(result.ok)
