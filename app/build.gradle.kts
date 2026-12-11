@@ -41,26 +41,6 @@ android {
     }
 
 
-    // Compile the Classic ESP32/QEMU backend directly into GhostTap. Only the
-    // old companion launcher and its duplicate C6 service/runtime are excluded;
-    // the bridge, firmware manager, HAL, UART, GPIO and network adapters become
-    // first-party components of this application.
-    sourceSets {
-        getByName("main") {
-            java.srcDir(fileTree("../virtual-esp32/app/src/main/java") {
-                include("dev/virtualesp32/*.java")
-                exclude(
-                    "dev/virtualesp32/MainActivity.java",
-                    "dev/virtualesp32/C6SimulationRuntime.java",
-                    "dev/virtualesp32/C6SimulationService.java"
-                )
-            })
-            assets.srcDir(fileTree("../virtual-esp32/app/src/main/assets") {
-                include("esp32-v3-rom.bin", "esp32-v3-rom-app.bin")
-            })
-        }
-    }
-
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/c6/CMakeLists.txt")
