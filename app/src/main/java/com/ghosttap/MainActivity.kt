@@ -127,13 +127,11 @@ class MainActivity : ComponentActivity() {
         // Bring the companion IPC online as the app opens; VNIC and the
         // operation registry receive the same live client immediately.
         vesp32Client.connect()
-        // Do not boot the native ESP32-C6 runtime during Activity startup.
-        // Its firmware/native execution is isolated behind an explicit C6
-        // action; eagerly starting it here can take down the entire Android
-        // process on devices where the native runtime is incompatible.
-        // Keep the IPC client attached so all other Ghost Tap functions remain
-        // available. C6 starts only when its dedicated workspace requests it.
+        // Attach the shared adapter first, then bring the embedded C6 engine
+        // online automatically. The service runs in the dedicated :c6 process,
+        // so a native simulator fault cannot terminate Ghost Tap's command center.
         intelVm.attachVesp32(vesp32Client)
+        vesp32Client.startC6Simulation()
 
         setContent {
             GhostTapApp(

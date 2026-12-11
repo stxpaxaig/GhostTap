@@ -119,6 +119,7 @@
         <!-- ESP32sim C6 engine is embedded in Ghost Tap; no companion app required. -->
         <service
             android:name="dev.virtualesp32.C6SimulationService"
+            android:process=":c6"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property

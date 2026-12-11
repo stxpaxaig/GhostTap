@@ -364,8 +364,8 @@ class VirtualEsp32Client(private val context: Context) {
         val c6Actions = setOf(ACTION_C6_START, ACTION_C6_RUN, ACTION_C6_ADVANCE, ACTION_C6_QUERY, ACTION_C6_STOP, ACTION_C6_CREATE, ACTION_C6_ADD_NODE, ACTION_C6_LOAD_IMAGE, ACTION_C6_BOOT, ACTION_C6_GPIO, ACTION_C6_CONSOLE)
         try {
             if (action in c6Actions) {
-                // C6 is an in-process Ghost Tap component; no separate package,
-                // app launch, or user configuration is required.
+                // C6 is an embedded Ghost Tap service in its own app process;
+                // no companion package, manual app launch, or user configuration is required.
                 intent.setClassName(context, "dev.virtualesp32.C6SimulationService")
                 if (action == ACTION_C6_STOP) context.startService(intent)
                 else ContextCompat.startForegroundService(context, intent)
