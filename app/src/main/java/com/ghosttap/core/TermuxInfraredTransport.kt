@@ -120,9 +120,7 @@ object TermuxInfraredTransport {
         val stdout = extractStdout(evidence)
         val start = stdout.indexOf('{')
         if (start < 0) return null
-        val obj = runCatching { JSONObject(stdout.substring(start)) }.getOrNull()
-            ?: return Regex(""""API_ERROR"\s*:\s*"([^"]+)"""")
-                .find(stdout)?.groupValues?.getOrNull(1)
+        val obj = runCatching { JSONObject(stdout.substring(start)) }.getOrNull() ?: return null
         if (!obj.has("API_ERROR")) return null
         return obj.optString("API_ERROR").takeIf { it.isNotBlank() }
     }

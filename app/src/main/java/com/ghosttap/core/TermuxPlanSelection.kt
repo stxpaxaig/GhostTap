@@ -524,6 +524,7 @@ object TermuxPlanSelection {
         listOf("nslookup", "dig").forEach { put(it, "dns") }
         listOf("nmap", "arp-scan").forEach { put(it, "discovery") }
         listOf("aircrack-ng", "airmon-ng", "airodump-ng", "aireplay-ng", "iw", "rfkill").forEach { put(it, "wireless-audit") }
+        listOf("termux-infrared-frequencies", "termux-infrared-transmit").forEach { put(it, "termux-api") }
         listOf("python3", "python", "pip").forEach { put(it, "python") }
         listOf("jq").forEach { put(it, "json") }
         listOf("git", "ssh", "scp").forEach { put(it, "dev") }

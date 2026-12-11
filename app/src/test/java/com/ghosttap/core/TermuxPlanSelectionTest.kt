@@ -176,7 +176,7 @@ class TermuxPlanSelectionTest {
 
 
     @Test
-    fun \`explicit raw infrared transmit request creates one manual Termux step\`() {
+    fun `explicit raw infrared transmit request creates one manual Termux step`() {
         TermuxPlanSelection.gateProvider = { gate() }
         val irFile = """
             Transmit this infrared signal once.
@@ -194,7 +194,7 @@ class TermuxPlanSelectionTest {
     }
 
     @Test
-    fun \`raw infrared file is not transmitted without an explicit transmit request\`() {
+    fun `raw infrared file is not transmitted without an explicit transmit request`() {
         TermuxPlanSelection.gateProvider = { gate() }
         val irFile = """
             name: TV Power
@@ -208,7 +208,7 @@ class TermuxPlanSelectionTest {
     }
 
     @Test
-    fun \`parsed infrared record is not routed to the raw timing transmitter\`() {
+    fun `parsed infrared record is not routed to the raw timing transmitter`() {
         TermuxPlanSelection.gateProvider = { gate() }
         val irFile = """
             Transmit this infrared signal once.
@@ -223,7 +223,7 @@ class TermuxPlanSelectionTest {
     }
 
     @Test
-    fun \`raw infrared transmit is withheld when Termux API was not confirmed\`() {
+    fun `raw infrared transmit is withheld when Termux API was not confirmed`() {
         TermuxPlanSelection.gateProvider = { gate(available = setOf("python", "network")) }
         val irFile = """
             Transmit this infrared signal once.
@@ -306,6 +306,14 @@ class TermuxPlanSelectionTest {
                 "zigbee-tools", "sdr-rf-tools", "serial-usb-tools", "canbus-tools", "jtag-swd-tools"
             ),
             ids
+        )
+    }
+
+    @Test
+    fun `Termux infrared commands are gated by the Termux API capability`() {
+        assertEquals(
+            setOf("termux-api"),
+            TermuxPlanSelection.capabilitiesForCommand("termux-infrared-transmit -f 38000 '500,500'")
         )
     }
 
