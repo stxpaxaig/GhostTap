@@ -130,6 +130,7 @@ jobs:
           grep -Fq "Ldev/virtualesp32/BridgeCommandReceiver;" /tmp/ghosttap-dexdump.txt
           grep -Fq "Ldev/virtualesp32/FirmwareEmulatorRuntime;" /tmp/ghosttap-dexdump.txt
           grep -Fq "Ldev/virtualesp32/ClassicEsp32QemuBackend;" /tmp/ghosttap-dexdump.txt
+          grep -Fq "Ldev/virtualesp32/ClassicEsp32RuntimeService;" /tmp/ghosttap-dexdump.txt
           NDK="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
           LLVM_READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           for ABI in arm64-v8a armeabi-v7a; do
@@ -193,26 +194,25 @@ jobs:
           unzip -l "$APK" | grep -Fq "assets/virtualesp32-test-micropython-4mb.bin"
           echo "VirtualESP32 bridge, classic Xtensa QEMU, C6 runtime and firmware assets are packaged"
 
-      - name: Upload VirtualESP32 companion debug APK
+      - name: Upload optional legacy standalone VirtualESP32 APK
         uses: actions/upload-artifact@v4
         with:
-          name: virtualesp32-debug
+          name: virtualesp32-legacy-reference-debug
           path: virtual-esp32/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-      - name: Bundle both installable APKs
+      - name: Bundle the single Ghost Tap installer
         run: |
           set -euo pipefail
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/GhostTap-debug.apk
-          cp virtual-esp32/app/build/outputs/apk/debug/app-debug.apk dist/VirtualESP32-debug.apk
-          (cd dist && zip -9 ../ghosttap-unified-installers.zip *.apk)
+          (cd dist && zip -9 ../ghosttap-unified-installer.zip GhostTap-debug.apk)
 
       - name: Upload unified install bundle
         uses: actions/upload-artifact@v4
         with:
-          name: ghosttap-unified-installers
-          path: ghosttap-unified-installers.zip
+          name: ghosttap-unified-installer
+          path: ghosttap-unified-installer.zip
           if-no-files-found: error
 
   unit-tests:

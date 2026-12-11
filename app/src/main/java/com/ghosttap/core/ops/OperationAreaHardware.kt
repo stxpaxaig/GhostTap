@@ -1757,23 +1757,23 @@ fun registerAreaHardwareOperations() {
         )
     )
 
-    // ---- Is the practice-board app installed? (D-21). ----
+    // ---- Check the embedded ESP32 runtime (D-21). ----
     OperationRegistry.register(
         Operation(
             id = "vesp32.check-installed",
-            title = "Is the practice-board app installed?",
-            description = "Checks whether the practice-board app is on this phone — the practice board lives in that app, not in Ghost Tap.",
+            title = "Check the embedded ESP32 runtime",
+            description = "Checks that Ghost Tap contains the Classic Xtensa/QEMU engine. The ESP32-C6 simulator is embedded alongside it.",
             area = OperationArea.USB,
             sourceMethods = listOf("VirtualEsp32Client.isInstalled"),
             execute = { context ->
                 val client = context.vesp32
                     ?: return@Operation OpResult(false, "The practice board isn't available right now.")
                 if (client.isInstalled()) {
-                    OpResult(true, "The practice-board app is on this phone.", "vesp32-installed")
+                    OpResult(true, "The Classic ESP32/QEMU engine is embedded in Ghost Tap.", "vesp32-installed")
                 } else {
                     OpResult(
                         false,
-                        "The practice-board app isn't on this phone yet — install 'Virtual ESP32' first, then tap this again."
+                        "The embedded Classic ESP32/QEMU engine is not available in this build."
                     )
                 }
             },
@@ -1787,18 +1787,18 @@ fun registerAreaHardwareOperations() {
         Operation(
             id = "vesp32.connect-practice-board",
             title = "Connect to the practice board",
-            description = "Opens the link to the practice board in the other app, then checks the link is really open.",
+            description = "Connects to Ghost Tap's embedded Classic ESP32/QEMU service and checks its local bridge.",
             area = OperationArea.USB,
             sourceMethods = listOf("VirtualEsp32Client.isInstalled", "VirtualEsp32Client.connect"),
             preparation = listOf(
-                PreparationStep("Checking the practice-board app is installed") { context ->
+                PreparationStep("Checking the embedded ESP32 runtime is present") { context ->
                     val client = context.vesp32
                         ?: return@PreparationStep PreparationOutcome.Failed(
                             "The practice board isn't available right now."
                         )
                     if (client.isInstalled()) PreparationOutcome.Ready
                     else PreparationOutcome.Failed(
-                        "The practice-board app isn't on this phone yet — install 'Virtual ESP32' first, then tap this again."
+                        "The embedded Classic ESP32/QEMU engine is not available in this build."
                     )
                 }
             ),
@@ -1814,7 +1814,7 @@ fun registerAreaHardwareOperations() {
                 } else {
                     OpResult(
                         false,
-                        "Couldn't connect to the practice board — the practice-board app may not be running."
+                        "Couldn't connect to the practice board — the embedded ESP32 runtime may not be running."
                     )
                 }
             },
@@ -1824,9 +1824,9 @@ fun registerAreaHardwareOperations() {
                         "The practice board isn't available right now."
                     )
                 if (client.connectionState.value is VirtualEsp32Client.ConnectionState.Connected) {
-                    VerificationOutcome.Verified("The practice-board link is open.")
+                    VerificationOutcome.Verified("The embedded Classic ESP32 bridge is open.")
                 } else {
-                    VerificationOutcome.NotVerified("The practice-board link closed.")
+                    VerificationOutcome.NotVerified("The embedded Classic ESP32 bridge closed.")
                 }
             },
             riskLevel = "CONFIGURE",
@@ -1877,16 +1877,16 @@ fun registerAreaHardwareOperations() {
             description = "Does the whole practice-board flow in one tap: checks the app is installed, connects, loads software, and starts it.",
             area = OperationArea.USB,
             sourceMethods = listOf("VirtualEsp32Client.isInstalled", "VirtualEsp32Client.connect", "VirtualEsp32Client.useBuiltinFirmware", "VirtualEsp32Client.startGuest"),
-            prerequisites = listOf("The practice-board app installed"),
+            prerequisites = listOf("The embedded ESP32 runtime installed"),
             preparation = listOf(
-                PreparationStep("Checking the practice-board app is installed") { context ->
+                PreparationStep("Checking the embedded ESP32 runtime is present") { context ->
                     val client = context.vesp32
                         ?: return@PreparationStep PreparationOutcome.Failed(
                             "The practice board isn't available right now."
                         )
                     if (client.isInstalled()) PreparationOutcome.Ready
                     else PreparationOutcome.Failed(
-                        "The practice-board app isn't on this phone yet — install 'Virtual ESP32' first, then tap this again."
+                        "The embedded Classic ESP32/QEMU engine is not available in this build."
                     )
                 }
             ),
@@ -1900,7 +1900,7 @@ fun registerAreaHardwareOperations() {
                 if (!connected) {
                     return@Operation OpResult(
                         false,
-                        "Couldn't connect to the practice board — the practice-board app may not be running."
+                        "Couldn't connect to the practice board — the embedded ESP32 runtime may not be running."
                     )
                 }
                 val loadedName = client.firmwareInfo.value?.fileName
@@ -1922,7 +1922,7 @@ fun registerAreaHardwareOperations() {
                         return@Operation OpResult(
                             false,
                             if (reason != null) "The software that comes with Ghost Tap didn't load — $reason"
-                            else "The software that comes with Ghost Tap didn't load — the practice-board app didn't answer."
+                            else "The software that comes with Ghost Tap didn't load — the embedded ESP32 runtime didn't answer."
                         )
                     }
                 }
@@ -1935,7 +1935,7 @@ fun registerAreaHardwareOperations() {
                     return@Operation OpResult(
                         false,
                         hint ?: "The practice board started but didn't report back — " +
-                            "check the practice-board app is running and software is loaded in it."
+                            "check the embedded ESP32 runtime is running and software is loaded in it."
                     )
                 }
                 val info = client.targetInfo.value
@@ -2014,7 +2014,7 @@ fun registerAreaHardwareOperations() {
                     OpResult(
                         false,
                         hint ?: "The practice board started but didn't report back — " +
-                            "check software is loaded in the practice-board app."
+                            "check software is loaded in the embedded ESP32 runtime."
                     )
                 }
             },
@@ -2310,7 +2310,7 @@ fun registerAreaHardwareOperations() {
                     return@Operation OpResult(
                         false,
                         if (reason != null) "The built-in test software didn't load — $reason"
-                        else "The built-in test software didn't load — the practice-board app didn't answer."
+                        else "The built-in test software didn't load — the embedded ESP32 runtime didn't answer."
                     )
                 }
                 val info = client.firmwareInfo.value

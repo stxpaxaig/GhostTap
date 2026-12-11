@@ -124,12 +124,12 @@ class MainActivity : ComponentActivity() {
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         vm.handleNfcIntent(intent)
         val vesp32Client = VirtualEsp32Client(applicationContext)
-        // Bring the companion IPC online as the app opens; VNIC and the
-        // operation registry receive the same live client immediately.
+        // Register the embedded Classic ESP32 bridge as the app opens; VNIC
+        // and the operation registry receive the same live client immediately.
         vesp32Client.connect()
         // Attach the shared adapter first, then bring the embedded C6 engine
-        // online automatically. The service runs in the dedicated :c6 process,
-        // so a native simulator fault cannot terminate Ghost Tap's command center.
+        // online automatically in its dedicated :c6 process. Classic QEMU uses
+        // its own :classic process and starts only when a board task needs it.
         intelVm.attachVesp32(vesp32Client)
         vesp32Client.startC6Simulation()
 

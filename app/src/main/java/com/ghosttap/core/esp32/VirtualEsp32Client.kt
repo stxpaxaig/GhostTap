@@ -321,8 +321,9 @@ class VirtualEsp32Client(private val context: Context) {
         }
         _connectionState.value = ConnectionState.Connected
         // Both the C6 simulator and Classic Xtensa/QEMU backend are embedded.
+        // Register and query only. Do not boot the native QEMU guest just
+        // because Ghost Tap opened; actual UART/GPIO/start requests boot it on demand.
         queryStatus()
-        readGpio2()
         if (heartbeatJob?.isActive != true) {
             heartbeatJob = scope.launch {
                 while (receiverRegistered) {
@@ -361,10 +362,14 @@ class VirtualEsp32Client(private val context: Context) {
                 else ContextCompat.startForegroundService(context, intent)
                 return
             }
-            // Classic Xtensa/QEMU commands are routed to the in-process
-            // receiver compiled into this APK; no companion package is queried.
-            intent.setClassName(context, "dev.virtualesp32.BridgeCommandReceiver")
-            context.sendBroadcast(intent)
+            // Classic Xtensa/QEMU runs in Ghost Tap's isolated :classic process.
+            // The engine is embedded in this APK; no companion package is queried.
+            intent.setClassName(context, "dev.virtualesp32.ClassicEsp32RuntimeService")
+            if (action == ACTION_QUERY_STATUS || action == ACTION_STOP_GUEST) {
+                context.startService(intent)
+            } else {
+                ContextCompat.startForegroundService(context, intent)
+            }
         } catch (e: Exception) {
             _lastError.value = "ESP32 command failed: ${e.message ?: "unknown error"}"
         }
@@ -377,7 +382,7 @@ class VirtualEsp32Client(private val context: Context) {
             delay(2500)
             // If the service never responded, say so plainly instead of silence.
             if (_targetInfo.value == null && lastError.value == null) {
-                appendUart("RX: ERROR - no response from VirtualESP32 service. Check: (1) VirtualESP32 bridge build installed, (2) firmware imported in VirtualESP32 app.")
+                appendUart("RX: ERROR - embedded Classic ESP32 runtime did not reply. Check the QEMU runtime status and firmware validation.")
             }
             queryStatus()
             readGpio2()

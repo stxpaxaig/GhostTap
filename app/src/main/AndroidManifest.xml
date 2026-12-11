@@ -122,6 +122,7 @@
              cross-app IPC setup is required. -->
         <receiver
             android:name="dev.virtualesp32.BridgeCommandReceiver"
+            android:process=":classic"
             android:enabled="true"
             android:exported="false">
             <intent-filter>
@@ -137,6 +138,15 @@
                 <action android:name="dev.virtualesp32.action.READ_GPIO" />
             </intent-filter>
         </receiver>
+        <service
+            android:name="dev.virtualesp32.ClassicEsp32RuntimeService"
+            android:process=":classic"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Embedded Classic Xtensa ESP32 firmware emulation and UART/GPIO execution runtime" />
+        </service>
         <service
             android:name="dev.virtualesp32.VirtualDeviceService"
             android:exported="false"

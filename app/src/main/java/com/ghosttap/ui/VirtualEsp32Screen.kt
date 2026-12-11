@@ -182,7 +182,7 @@ fun VirtualEsp32Screen(
         val info = targetInfo
         if (info == null) {
             virtualDiscoverNote = if (!installed) {
-                "The board app is not installed — install it first."
+                "The embedded Classic ESP32 runtime is not available in this build."
             } else {
                 "No board info yet — tap CONNECT, wait a moment, then tap this again."
             }
@@ -302,9 +302,9 @@ fun VirtualEsp32Screen(
         // Op "vesp32.check-installed": no button on the page before —
         // the install check only ran by itself when the screen opened.
         GhostActionCard(
-            "Is the board app installed?",
-            "Checks whether the board app is on this phone — the board runs in that app, not in Ghost Tap.",
-            "Is the board app installed?",
+            "Check embedded ESP32 runtime",
+            "Confirms the Classic Xtensa/QEMU engine is included in Ghost Tap. The ESP32-C6 simulator is embedded too.",
+            "Check embedded ESP32 runtime",
             onClick = { onRunLiveCommand?.invoke("vesp32.check-installed", null) },
             enabled = onRunLiveCommand != null
         )
@@ -312,7 +312,7 @@ fun VirtualEsp32Screen(
         // before.
         GhostActionCard(
             "Use the board",
-            "Does the whole board flow in one tap: checks the app is installed, connects, loads software, and starts it.",
+            "Runs the whole embedded-board flow in one tap: connects the local engine, loads bundled firmware if needed, and starts the guest.",
             "Use the board",
             onClick = { onRunLiveCommand?.invoke("vesp32.use-practice-board", null) },
             enabled = onRunLiveCommand != null
@@ -322,7 +322,7 @@ fun VirtualEsp32Screen(
         // not a claim that the phone has a physical 802.15.4 radio.
         PanelBox(title = "ESP32-C6 RADIO SIMULATION") {
             Text(
-                "ESP32sim is built into Ghost Tap. Start the C6 engine here when you need the virtual 802.15.4 lab; it is kept off during ordinary app startup to protect app stability. Physical radio access still uses real phone hardware or an external adapter.",
+                "ESP32sim is built into Ghost Tap and runs in its own isolated process. This panel can restart the C6 engine or run the ten-minute RF simulation. Physical radio access still uses real phone hardware or an external adapter.",
                 color = Dim, fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -362,17 +362,6 @@ fun VirtualEsp32Screen(
                 TerminalButton("REFRESH", client::queryC6Simulation)
             }
         }
-
-        // The embedded C6 runtime is independent of the optional legacy companion.
-        // Keep its health and proof visible even on a clean install with no companion APK.
-        if (!installed) {
-            Text(
-                "Classic ESP32 companion is not installed. The embedded C6 engine below runs inside Ghost Tap and does not need that app.",
-                color = Dim, fontFamily = FontFamily.Monospace
-            )
-        }
-
-        if (!installed) return@Column
 
         // Firmware manager (top: load before connecting)
         PanelBox(title = "FIRMWARE") {

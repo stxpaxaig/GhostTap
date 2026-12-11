@@ -106,6 +106,11 @@ public class BridgeCommandReceiver extends BroadcastReceiver {
         VirtualHal hal = VirtualHal.get(context);
         String path = hal.get("firmwareImagePath", "");
         String result = FirmwareEmulatorRuntime.start(context, new File(path));
+        long deadline = System.currentTimeMillis() + 8_000L;
+        while ("starting".equals(result) && System.currentTimeMillis() < deadline) {
+            Thread.sleep(100L);
+            result = FirmwareEmulatorRuntime.status();
+        }
         if (!"running".equals(result) || !FirmwareEmulatorRuntime.running()) {
             sendError(context, "Classic ESP32/QEMU did not reach running state (" +
                     FirmwareEmulatorRuntime.status() + "; " + result + ")");
@@ -116,6 +121,11 @@ public class BridgeCommandReceiver extends BroadcastReceiver {
     }
 
     @Override public void onReceive(Context context, Intent intent) {
+        handleCommand(context, intent);
+    }
+
+    /** Runs inside ClassicEsp32RuntimeService's isolated :classic process. */
+    void handleCommand(Context context, Intent intent) {
         log(context, "RECEIVER FIRED");
         if (intent == null || intent.getAction() == null) {
             log(context, "NULL INTENT/ACTION");
