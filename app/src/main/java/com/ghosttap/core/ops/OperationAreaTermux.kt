@@ -3,6 +3,7 @@ package com.ghosttap.core.ops
 import com.ghosttap.core.OpResult
 import com.ghosttap.core.InfraredPatternValidation
 import com.ghosttap.core.TermuxInfraredTransport
+import com.ghosttap.core.engines.FlipperEmuEngine
 import com.ghosttap.termux.TermuxCapabilityState
 
 /**
@@ -494,10 +495,7 @@ fun registerAreaTermuxOperations() {
                         is InfraredPatternValidation.Valid -> result.pattern
                         is InfraredPatternValidation.Invalid -> return@PreparationStep PreparationOutcome.Failed(result.reason)
                     }
-                    val bridge = termux.bridgeHealthCheck()
-                    if (!bridge.ok) {
-                        return@PreparationStep PreparationOutcome.Failed("Ghost Tap's Termux bridge is not responding: " + bridge.summary)
-                    }
+                    // Direct RUN_COMMAND is sufficient; the optional localhost bridge is not required for IR API calls.
                     val probe = termux.runFreeCommandAndWait("termux-infrared-frequencies", timeoutMs = 15000)
                     if (!probe.ok) {
                         return@PreparationStep PreparationOutcome.Failed("The phone's infrared hardware check did not complete: " + probe.summary)
@@ -561,4 +559,220 @@ fun registerAreaTermuxOperations() {
     )
 
 
+    registerFlipperEmuOperations()
+
+}
+
+
+/**
+ * FlipperZeroEmu runs as a QEMU guest hosted by Termux/PRoot. These
+ * operations exercise virtual firmware/peripherals only; their results
+ * must never be merged into physical radio/device observations.
+ */
+private fun registerFlipperEmuOperations() {
+    fun readinessStep() = PreparationStep("Checking the Flipper emulator runtime") { context ->
+        val termux = context.termux
+            ?: return@PreparationStep PreparationOutcome.Failed("Termux is not available to Ghost Tap.")
+        val ready = termux.runFreeCommandAndWait(
+            FlipperEmuEngine.readinessCommand(),
+            timeoutMs = 30_000L
+        )
+        if (ready.ok) PreparationOutcome.Ready
+        else PreparationOutcome.Failed(
+            ready.summary.ifBlank { "FlipperZeroEmu is not installed. Run the install operation first." }
+        )
+    }
+
+    OperationRegistry.register(
+        Operation(
+            id = "termux.flipperemu.install",
+            title = "Install FlipperZeroEmu and headless QEMU",
+            description = "Builds the pinned FlipperZeroEmu/QEMU runtime inside Debian PRoot managed by Termux. This is a large first-time install and may take a while.",
+            area = OperationArea.TERMUX,
+            prerequisites = listOf("Termux direct command execution is available.", "A stable internet connection and sufficient free storage."),
+            preparation = listOf(
+                PreparationStep("Checking direct Termux execution") { context ->
+                    val termux = context.termux
+                        ?: return@PreparationStep PreparationOutcome.Failed("Termux is not available to Ghost Tap.")
+                    val check = termux.executionHealthCheck()
+                    if (check.ok) PreparationOutcome.Ready
+                    else PreparationOutcome.Failed(check.summary)
+                }
+            ),
+            execute = { context ->
+                val termux = context.termux
+                    ?: return@Operation OpResult(false, "Termux is not available to Ghost Tap.")
+                val result = termux.runFreeCommandAndWait(
+                    FlipperEmuEngine.provisioningCommand(),
+                    timeoutMs = FlipperEmuEngine.INSTALL_TIMEOUT_MS
+                )
+                OpResult(result.ok, if (result.ok) "FlipperZeroEmu and headless QEMU installation completed." else result.summary, result.data)
+            },
+            verify = { context, result ->
+                if (!result.ok) VerificationOutcome.NotVerified(result.summary)
+                else {
+                    val termux = context.termux
+                    if (termux == null) VerificationOutcome.NotVerified("Termux is no longer available.")
+                    else {
+                        val ready = termux.runFreeCommandAndWait(FlipperEmuEngine.readinessCommand(), timeoutMs = 30_000L)
+                        if (ready.ok) VerificationOutcome.Verified(
+                            "Pinned FlipperZeroEmu " + FlipperEmuEngine.UPSTREAM_COMMIT + " and headless QEMU answer from Termux."
+                        ) else VerificationOutcome.NotVerified(ready.summary)
+                    }
+                }
+            },
+            riskLevel = "WRITE",
+            verified = false,
+            sourceMethods = listOf("FlipperEmuEngine.provisioningCommand", "TermuxViewModel.runFreeCommandAndWait")
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "termux.flipperemu.download-unleashed",
+            title = "Download and verify Unleashed firmware",
+            description = "Downloads the pinned Unleashed update package and checks its SHA-256 before making it available to the virtual Flipper.",
+            area = OperationArea.TERMUX,
+            preparation = listOf(readinessStep()),
+            execute = { context ->
+                val termux = context.termux
+                    ?: return@Operation OpResult(false, "Termux is not available to Ghost Tap.")
+                val result = termux.runFreeCommandAndWait(
+                    FlipperEmuEngine.downloadUnleashedFirmwareCommand(),
+                    timeoutMs = FlipperEmuEngine.FIRMWARE_TIMEOUT_MS
+                )
+                OpResult(result.ok, if (result.ok) "Unleashed " + FlipperEmuEngine.UNLEASHED_TAG + " firmware downloaded and SHA-256 verified." else result.summary, result.data)
+            },
+            verify = { _, result ->
+                if (result.ok && result.data.contains("UNLEASHED_FIRMWARE_READY")) {
+                    VerificationOutcome.Verified("Unleashed " + FlipperEmuEngine.UNLEASHED_TAG + " update package passed the pinned SHA-256 check.")
+                } else VerificationOutcome.NotVerified(result.summary)
+            },
+            riskLevel = "WRITE",
+            verified = false,
+            sourceMethods = listOf("FlipperEmuEngine.downloadUnleashedFirmwareCommand")
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "termux.flipperemu.boot-unleashed",
+            title = "Boot the Unleashed virtual Flipper",
+            description = "Starts a headless FlipperZeroEmu guest using the verified Unleashed firmware package. GPIO, serial, IR, Sub-GHz, NFC, RFID and BLE behavior stays simulated inside QEMU.",
+            area = OperationArea.TERMUX,
+            preparation = listOf(
+                readinessStep(),
+                PreparationStep("Checking the verified Unleashed firmware file") { context ->
+                    val termux = context.termux
+                        ?: return@PreparationStep PreparationOutcome.Failed("Termux is not available to Ghost Tap.")
+                    val checkCommand = "test -f \"\\$HOME/FlipperFirmware/" +
+                        FlipperEmuEngine.UNLEASHED_FIRMWARE_FILE + "\" && echo UNLEASHED_FILE_PRESENT"
+                    val check = termux.runFreeCommandAndWait(checkCommand, timeoutMs = 20_000L)
+                    if (check.ok) PreparationOutcome.Ready
+                    else PreparationOutcome.Failed("Download and verify the Unleashed firmware package first.")
+                }
+            ),
+            execute = { context ->
+                val termux = context.termux
+                    ?: return@Operation OpResult(false, "Termux is not available to Ghost Tap.")
+                val result = termux.runFreeCommandAndWait(FlipperEmuEngine.bootUnleashedCommand(), timeoutMs = 180_000L)
+                OpResult(result.ok, if (result.ok) "The virtual Flipper boot command returned from QEMU." else result.summary, result.data)
+            },
+            verify = { context, result ->
+                if (!result.ok) VerificationOutcome.NotVerified(result.summary)
+                else {
+                    val termux = context.termux
+                    if (termux == null) VerificationOutcome.NotVerified("Termux is no longer available.")
+                    else {
+                        val status = termux.runFreeCommandAndWait(FlipperEmuEngine.statusCommand(), timeoutMs = 30_000L)
+                        val running = Regex("\"running\"\\s*:\\s*true").containsMatchIn(status.data)
+                        if (status.ok && running) VerificationOutcome.Verified(
+                            "FlipperZeroEmu reports the GHOSTTAP virtual device running Unleashed firmware."
+                        ) else VerificationOutcome.NotVerified(
+                            "The boot command returned, but QEMU did not verify a running virtual device. " + status.summary
+                        )
+                    }
+                }
+            },
+            riskLevel = "CONTROL",
+            verified = false,
+            sourceMethods = listOf("FlipperEmuEngine.bootUnleashedCommand", "FlipperEmuEngine.statusCommand")
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "termux.flipperemu.status",
+            title = "Inspect the virtual Flipper",
+            description = "Reads the QEMU guest's simulated USB, battery, GPIO, UART, I2C, SPI, IR, Sub-GHz, NFC, RFID, BLE and firmware state.",
+            area = OperationArea.TERMUX,
+            preparation = listOf(readinessStep()),
+            execute = { context ->
+                val termux = context.termux
+                    ?: return@Operation OpResult(false, "Termux is not available to Ghost Tap.")
+                val result = termux.runFreeCommandAndWait(FlipperEmuEngine.statusCommand(), timeoutMs = FlipperEmuEngine.COMMAND_TIMEOUT_MS)
+                OpResult(result.ok, if (result.ok) "SIMULATION ONLY — FlipperZeroEmu guest status." else result.summary, result.data)
+            },
+            riskLevel = "READ",
+            verified = false,
+            sourceMethods = listOf("FlipperEmuEngine.statusCommand")
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "termux.flipperemu.command",
+            title = "Control the virtual Flipper",
+            description = "Runs a FlipperZeroEmu CLI operation against the GHOSTTAP virtual device. Use GPIO, UART, I2C, SPI, BLE, IR, Sub-GHz, NFC, RFID, USB, firmware, SD-card, app, log and snapshot commands. This never transmits through physical radios.",
+            area = OperationArea.TERMUX,
+            prerequisites = listOf("FlipperZeroEmu is installed.", "The GHOSTTAP virtual device is booted for commands that require running firmware."),
+            preparation = listOf(
+                readinessStep(),
+                PreparationStep("Validating the virtual-device command") { context ->
+                    val raw = context.pendingArgs["args"].orEmpty()
+                    runCatching { FlipperEmuEngine.buildUserCommand(raw) }
+                        .fold(
+                            onSuccess = { PreparationOutcome.Ready },
+                            onFailure = { PreparationOutcome.Failed(it.message ?: "The FlipperEmu command is invalid.") }
+                        )
+                }
+            ),
+            execute = { context ->
+                val termux = context.termux
+                    ?: return@Operation OpResult(false, "Termux is not available to Ghost Tap.")
+                val command = runCatching {
+                    FlipperEmuEngine.buildUserCommand(context.pendingArgs["args"].orEmpty())
+                }.getOrElse { return@Operation OpResult(false, it.message ?: "The FlipperEmu command is invalid.") }
+                val result = termux.runFreeCommandAndWait(command, timeoutMs = FlipperEmuEngine.COMMAND_TIMEOUT_MS)
+                OpResult(
+                    result.ok,
+                    if (result.ok) "SIMULATION ONLY — FlipperZeroEmu command completed." else result.summary,
+                    "SIMULATION ONLY — no physical radio or device was accessed.\n" + result.data
+                )
+            },
+            riskLevel = "CONTROL",
+            verified = false,
+            inputs = listOf("args"),
+            sourceMethods = listOf("FlipperEmuEngine.buildUserCommand", "TermuxViewModel.runFreeCommandAndWait")
+        )
+    )
+
+    OperationRegistry.register(
+        Operation(
+            id = "termux.flipperemu.stop",
+            title = "Stop the virtual Flipper",
+            description = "Stops the GHOSTTAP QEMU guest without changing physical hardware or radios.",
+            area = OperationArea.TERMUX,
+            preparation = listOf(readinessStep()),
+            execute = { context ->
+                val termux = context.termux
+                    ?: return@Operation OpResult(false, "Termux is not available to Ghost Tap.")
+                val result = termux.runFreeCommandAndWait(FlipperEmuEngine.stopCommand(), timeoutMs = 30_000L)
+                OpResult(result.ok, if (result.ok) "The GHOSTTAP virtual Flipper stopped." else result.summary, result.data)
+            },
+            riskLevel = "CONTROL",
+            verified = false,
+            sourceMethods = listOf("FlipperEmuEngine.stopCommand")
+        )
+    )
 }

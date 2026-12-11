@@ -56,6 +56,29 @@ class OperationRegistryTest {
     }
 
     @Test
+    fun flipperEmuOperationsAreRegisteredAsExplicitSimulationOperations() {
+        registerAreaTermuxOperations()
+        val install = OperationRegistry.get("termux.flipperemu.install")
+        val firmware = OperationRegistry.get("termux.flipperemu.download-unleashed")
+        val boot = OperationRegistry.get("termux.flipperemu.boot-unleashed")
+        val status = OperationRegistry.get("termux.flipperemu.status")
+        val command = OperationRegistry.get("termux.flipperemu.command")
+        val stop = OperationRegistry.get("termux.flipperemu.stop")
+        listOf(install, firmware, boot, status, command, stop).forEach { assertNotNull(it) }
+        assertEquals("WRITE", install?.riskLevel)
+        assertEquals("WRITE", firmware?.riskLevel)
+        assertEquals("CONTROL", boot?.riskLevel)
+        assertEquals("READ", status?.riskLevel)
+        assertEquals("CONTROL", command?.riskLevel)
+        assertEquals("CONTROL", stop?.riskLevel)
+        assertEquals(listOf("args"), command?.inputs)
+        listOf(install, firmware, boot, status, command, stop).forEach {
+            assertFalse(it?.verified ?: true)
+        }
+        assertTrue(command?.description?.contains("never transmits through physical radios") == true)
+    }
+
+    @Test
     fun nativeAndroidDiagnosticsAreRegisteredAsReadOnlyOperations() {
         registerSeedOperations()
         val expected = listOf(

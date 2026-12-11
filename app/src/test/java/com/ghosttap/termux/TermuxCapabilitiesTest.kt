@@ -9,7 +9,7 @@ import org.junit.Test
 
 /**
  * JVM tests for the Termux capability registry: the allowlist, the
- * argument validation, the probe-answer parsing, and the 15
+ * argument validation, the probe-answer parsing, and the 26
  * categories. Pure Kotlin, JUnit 4 — no Android framework.
  */
 class TermuxCapabilitiesTest {
@@ -68,8 +68,9 @@ class TermuxCapabilitiesTest {
     @Test
     fun `registry covers core and advanced connected-device tool families`() {
         val caps = TermuxRegistry.defaultCapabilities()
-        assertEquals(25, caps.size)
-        assertEquals(25, caps.map { it.id }.toSet().size)
+        assertEquals(26, caps.size)
+        assertEquals(26, caps.map { it.id }.toSet().size)
+        assertTrue(caps.any { it.id == "flipper-emulation" && it.probeTools == listOf("flipperemu") })
         assertTrue(caps.any { it.id == "firmware-analysis" && it.probeTools.contains("binwalk") })
         assertTrue(caps.any { it.id == "embedded-debug" && it.probeTools.contains("esptool.py") })
         assertTrue(caps.any { it.id == "iot-protocols" && it.probeTools.contains("mosquitto_sub") })

@@ -414,6 +414,12 @@ object TermuxRegistry {
             title = "Hardware debug and flash tools",
             detail = "Detects JTAG/SWD probes and firmware flashing utilities. Actual access depends on probe, target voltage, wiring, drivers, and explicit user approval.",
             probeTools = listOf("pyocd", "JLinkExe", "st-flash", "st-info", "avrdude", "dfu-util", "flashrom")
+        ),
+        TermuxCapability(
+            id = "flipper-emulation", category = "Flipper firmware emulation",
+            title = "FlipperZeroEmu and QEMU",
+            detail = "Detects the pinned headless FlipperZeroEmu/QEMU runtime. Its GPIO, UART, I2C, SPI, IR, Sub-GHz, NFC, RFID and BLE activity is simulated inside QEMU, not observed from physical radios.",
+            probeTools = listOf("flipperemu")
         )
     )
 
