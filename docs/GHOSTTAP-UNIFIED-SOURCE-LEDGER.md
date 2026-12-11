@@ -70,4 +70,4 @@
 - C6 auto-start/process-isolation commit: `35d05c6ce11d19d00fa1ebd1754bc59237777b19`.
 - Build #1047 / Actions run `48821602141`: success; 645 JVM tests, 0 failures, 1 ignored; APK package and embedded C6 native-link checks passed.
 - APK SHA-256: `5af7d2cb567a81631c51cfaae7d74e84f941d1da84e27b6800620df783880b72`.
-- Startup auto-discovery commit: `c42a78f06bdfff65857236d7dd46468761109c3a`; build #1048 is the validation run for this commit.
+- Startup auto-discovery commit: `c42a78f06bdfff65857236d7dd46468761109c3a`; build #1048 / run `48823137588` passed: 645 JVM tests, 0 failures, 1 ignored; APK package and embedded C6 native-link checks passed. APK size 62,590,494 bytes; SHA-256 `e573d91d6bfedbf3f993deba289d8818d94e2f1acaa1d121caaf4039e91c9c68`; artifact ID `16543283343`.

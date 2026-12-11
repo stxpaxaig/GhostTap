@@ -476,3 +476,10 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Added `docs/GHOSTTAP-UNIFIED-SOURCE-LEDGER.md` as the durable cross-source index for GhostTap, AndroidForge, VirtualESP32, ESP32sim, Espressif emulation/QEMU, Flipper Unleashed, FlipperZeroEmu, TermuxFlipper, Termux-IRBlaster, Flipper-IRDB, Termux, Shizuku/OmniShizuku, iNTERCEPT and Levoit.
 - The ledger explicitly separates integrated code from research-only references, historical archives, hardware/host-dependent items and unported upstream features. It is not a claim of complete porting.
 - The iNTERCEPT directive ZIP is already in the Library and has been inspected; do not request another upload.
+
+## 44. Automatic backend discovery build validation — 2026-12-11
+
+- Commit `c42a78f06bdfff65857236d7dd46468761109c3a` passed Android build #1048 / run `48823137588`.
+- JVM suite: 645 tests, 0 failures, 1 ignored. Android APK package and embedded ESP32-C6 class/native-link verification passed.
+- APK artifact ID `16543283343`; extracted APK `/mnt/data/ghosttap1048-app-debug.apk`; size 62,590,494 bytes; SHA-256 `e573d91d6bfedbf3f993deba289d8818d94e2f1acaa1d121caaf4039e91c9c68`.
+- This build contains automatic Termux discovery and automatic Shizuku authorization request when the Shizuku binder is already active. It does not prove the five-second crash is resolved on the owner's device; phone runtime validation remains outstanding.
