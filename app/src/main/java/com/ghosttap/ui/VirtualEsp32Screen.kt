@@ -322,7 +322,7 @@ fun VirtualEsp32Screen(
         // not a claim that the phone has a physical 802.15.4 radio.
         PanelBox(title = "ESP32-C6 RADIO SIMULATION") {
             Text(
-                "ESP32sim is built into Ghost Tap and initializes automatically at launch. Its C6 firmware, multi-node radio model and execution runtime are local; physical radio access still uses real phone hardware or an external adapter.",
+                "ESP32sim is built into Ghost Tap. Start the C6 engine here when you need the virtual 802.15.4 lab; it is kept off during ordinary app startup to protect app stability. Physical radio access still uses real phone hardware or an external adapter.",
                 color = Dim, fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -347,9 +347,9 @@ fun VirtualEsp32Screen(
                 if (status.message.isNotBlank()) Text(status.message, color = Color(0xFFFF8A80))
             } ?: Text("WAITING — no ESP32-C6 engine reply received yet.", color = Color(0xFFFF8A80), fontFamily = FontFamily.Monospace)
             GhostActionCard(
-                "REINITIALIZE C6 ENGINE",
-                "Recovery control only. Ghost Tap initializes the embedded engine automatically on startup.",
-                "REINITIALIZE C6 ENGINE",
+                "START / REINITIALIZE C6 ENGINE",
+                "Starts the embedded native C6 runtime on demand. If it fails, the error is shown here without affecting ordinary Ghost Tap startup.",
+                "START / REINITIALIZE C6 ENGINE",
                 onClick = client::startC6Simulation
             )
             GhostActionCard(
