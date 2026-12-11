@@ -665,7 +665,7 @@ private fun registerFlipperEmuOperations() {
                 PreparationStep("Checking the verified Unleashed firmware file") { context ->
                     val termux = context.termux
                         ?: return@PreparationStep PreparationOutcome.Failed("Termux is not available to Ghost Tap.")
-                    val checkCommand = "test -f \"\\$HOME/FlipperFirmware/" +
+                    val checkCommand = "test -f \"\$HOME/FlipperFirmware/" +
                         FlipperEmuEngine.UNLEASHED_FIRMWARE_FILE + "\" && echo UNLEASHED_FILE_PRESENT"
                     val check = termux.runFreeCommandAndWait(checkCommand, timeoutMs = 20_000L)
                     if (check.ok) PreparationOutcome.Ready
