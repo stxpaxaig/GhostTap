@@ -28,7 +28,7 @@ class TermuxEngine(private val viewModel: TermuxViewModel) : Engine {
 
     override fun isInstalled(): Boolean = viewModel.termuxInstalled
 
-    override suspend fun healthCheck(): OpResult = viewModel.bridgeHealthCheck()
+    override suspend fun healthCheck(): OpResult = viewModel.executionHealthCheck()
 
     override fun capabilityTitles(): List<String> =
         viewModel.capabilities.filter { it.enabled }.map { it.title }

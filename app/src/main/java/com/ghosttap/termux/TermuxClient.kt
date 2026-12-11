@@ -90,6 +90,8 @@ class TermuxClient(private val context: Context) {
 
         /** Termux home, for the allowlisted script paths. */
         const val TERMUX_HOME = "/data/data/com.termux/files/home"
+        const val TERMUX_BASH_PATH = "/data/data/com.termux/files/usr/bin/bash"
+        private const val MAX_DIRECT_COMMAND_CHARS = 100_000
         const val TASKER_DIR = "/data/data/com.termux/files/home/.termux/tasker"
 
         /** Action for our own result receiver (never exported). */
@@ -113,6 +115,7 @@ class TermuxClient(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val nextRequestCode = AtomicInteger(1)
     private val pending = mutableMapOf<Int, (RunOutcome) -> Unit>()
+    private val strictResultCodes = mutableSetOf<Int>()
     private val pendingLock = Any()
     private var receiverRegistered = false
 
@@ -121,9 +124,12 @@ class TermuxClient(private val context: Context) {
             if (intent?.action != ACTION_RUN_RESULT) return
             val requestCode = intent.getIntExtra("ghosttap_request_code", -1)
             val runId = intent.getStringExtra("ghosttap_run_id") ?: return
-            val outcome = parseRunResult(runId, intent)
+            val outcome: RunOutcome
             val callback: ((RunOutcome) -> Unit)?
-            synchronized(pendingLock) { callback = pending.remove(requestCode) }
+            synchronized(pendingLock) {
+                outcome = parseRunResult(runId, intent, requireExitCode = strictResultCodes.remove(requestCode))
+                callback = pending.remove(requestCode)
+            }
             callback?.invoke(outcome)
         }
     }
@@ -247,13 +253,23 @@ class TermuxClient(private val context: Context) {
         } catch (_: Exception) {
             null
         }
-        synchronized(pendingLock) { pending[requestCode] = onResult }
+        synchronized(pendingLock) {
+            pending[requestCode] = onResult
+            if (bridgePort == null || bridgeToken == null) strictResultCodes.add(requestCode)
+        }
+        if (resultPending == null && (bridgePort == null || bridgeToken == null)) {
+            finishPending(requestCode, runId, onResult, "Android could not create the Termux result callback.")
+            return runId
+        }
 
         // Watchdog: Termux never answering must end the run honestly.
         scope.launch {
             delay(timeoutMs)
             val callback: ((RunOutcome) -> Unit)?
-            synchronized(pendingLock) { callback = pending.remove(requestCode) }
+            synchronized(pendingLock) {
+                strictResultCodes.remove(requestCode)
+                callback = pending.remove(requestCode)
+            }
             callback?.invoke(
                 RunOutcome(
                     runId, false,
@@ -311,6 +327,92 @@ class TermuxClient(private val context: Context) {
         return runId
     }
 
+    /**
+     * Run a command directly through Termux RUN_COMMAND. No Ghost Tap helper
+     * script, Tasker plugin, or localhost bridge is needed.
+     */
+    fun runShellCommand(
+        command: String,
+        timeoutMs: Long = DEFAULT_RESULT_TIMEOUT_MS,
+        runId: String = "termux-direct-${System.currentTimeMillis()}-${nextRequestCode.get()}",
+        onResult: (RunOutcome) -> Unit
+    ): String {
+        val normalized = command.trim()
+        if (normalized.isEmpty()) {
+            onResult(RunOutcome(runId, false, problem = "Type a command first."))
+            return runId
+        }
+        if (normalized.length > MAX_DIRECT_COMMAND_CHARS) {
+            onResult(RunOutcome(runId, false, problem = "The command is too long for Android to pass to Termux."))
+            return runId
+        }
+        if (!isInstalled()) {
+            onResult(RunOutcome(runId, false, problem = "Termux is not on this phone."))
+            return runId
+        }
+        if (!hasRunCommandPermission()) {
+            onResult(RunOutcome(runId, false, problem = "Ghost Tap needs Android's permission to run commands in Termux."))
+            return runId
+        }
+        ensureReceiver()
+        val requestCode = nextRequestCode.getAndIncrement()
+        val resultIntent = Intent(ACTION_RUN_RESULT).apply {
+            setPackage(context.packageName)
+            putExtra("ghosttap_request_code", requestCode)
+            putExtra("ghosttap_run_id", runId)
+        }
+        val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+        val resultPending = try {
+            PendingIntent.getBroadcast(context, requestCode, resultIntent, pendingFlags)
+        } catch (_: Exception) { null }
+        synchronized(pendingLock) {
+            pending[requestCode] = onResult
+            strictResultCodes.add(requestCode)
+        }
+        if (resultPending == null) {
+            finishPending(requestCode, runId, onResult, "Android could not create the Termux result callback.")
+            return runId
+        }
+        scope.launch {
+            delay(timeoutMs)
+            val callback: ((RunOutcome) -> Unit)?
+            synchronized(pendingLock) {
+                strictResultCodes.remove(requestCode)
+                callback = pending.remove(requestCode)
+            }
+            callback?.invoke(RunOutcome(runId, false, problem = "Termux did not return a result before the time limit."))
+        }
+        val intent = Intent(ACTION_RUN_COMMAND).apply {
+            component = ComponentName(PKG, RUN_COMMAND_SERVICE)
+            putExtra(EXTRA_PATH, TERMUX_BASH_PATH)
+            putExtra(EXTRA_ARGUMENTS, arrayOf("-lc", normalized))
+            putExtra(EXTRA_WORKDIR, TERMUX_HOME)
+            putExtra(EXTRA_BACKGROUND, true)
+            putExtra(EXTRA_SESSION_ACTION, "0")
+            putExtra(EXTRA_DESCRIPTION, "Ghost Tap command")
+            if (resultPending != null) putExtra(EXTRA_PENDING_INTENT, resultPending)
+        }
+        try {
+            context.startService(intent)
+            pubTermux("termux.run.direct", true, "Sent a direct command to Termux.")
+        } catch (e: IllegalStateException) {
+            try {
+                if (Build.VERSION.SDK_INT >= 26) {
+                    context.startForegroundService(intent)
+                    pubTermux("termux.run.direct", true, "Sent a direct command to Termux.")
+                } else throw e
+            } catch (_: Exception) {
+                finishPending(requestCode, runId, onResult, "Could not start Termux. Open Termux once and retry.")
+            }
+        } catch (_: SecurityException) {
+            finishPending(requestCode, runId, onResult, "Termux denied the command. Check Ghost Tap's RUN_COMMAND permission and Termux's external-app setting.")
+        } catch (_: Exception) {
+            finishPending(requestCode, runId, onResult, "Could not reach Termux.")
+        }
+        return runId
+    }
+
     private fun finishPending(
         requestCode: Int,
         runId: String,
@@ -318,28 +420,41 @@ class TermuxClient(private val context: Context) {
         problem: String
     ) {
         val callback: ((RunOutcome) -> Unit)?
-        synchronized(pendingLock) { callback = pending.remove(requestCode) }
+        synchronized(pendingLock) {
+            strictResultCodes.remove(requestCode)
+            callback = pending.remove(requestCode)
+        }
         (callback ?: onResult).invoke(RunOutcome(runId, false, problem = problem))
     }
 
     /**
-     * Reads a RUN_COMMAND result out of the PendingIntent's intent.
-     * The exact result-bundle key strings were NOT verified against
-     * official docs, so this scans the intent's extras and any Bundle
-     * inside them for keys mentioning stdout / stderr / exit code,
-     * instead of trusting one guessed key name.
+     * Reads the documented Termux RUN_COMMAND result Bundle. Key names are
+     * recognized semantically to remain compatible across Termux releases
+     * that expose the same result fields through nested Bundles.
      */
-    fun parseRunResult(runId: String, intent: Intent): RunOutcome {
+    fun parseRunResult(runId: String, intent: Intent, requireExitCode: Boolean = false): RunOutcome {
         var stdout = ""
         var stderr = ""
         var exitCode: Int? = null
+        var internalError: Int? = null
+        var internalErrorMessage = ""
         fun scan(bundle: android.os.Bundle) {
             for (key in bundle.keySet()) {
                 val lower = key.lowercase()
                 try {
                     when {
-                        "stdout" in lower -> stdout = bundle.get(key)?.toString() ?: stdout
-                        "stderr" in lower -> stderr = bundle.get(key)?.toString() ?: stderr
+                        "stdout" in lower && "original" !in lower -> stdout = bundle.get(key)?.toString() ?: stdout
+                        "stderr" in lower && "original" !in lower -> stderr = bundle.get(key)?.toString() ?: stderr
+                        "errmsg" in lower -> internalErrorMessage = bundle.get(key)?.toString().orEmpty()
+                        (lower.endsWith(".err") || lower == "err") -> {
+                            val value = bundle.get(key)
+                            internalError = when (value) {
+                                is Int -> value
+                                is Number -> value.toInt()
+                                is String -> value.toIntOrNull()
+                                else -> internalError
+                            }
+                        }
                         "exit" in lower && "code" in lower -> {
                             val v = bundle.get(key)
                             exitCode = when (v) {
@@ -366,15 +481,21 @@ class TermuxClient(private val context: Context) {
             }
         } catch (_: Exception) {
         }
-        val ok = exitCode == null || exitCode == 0
+        val resultBundleFailed = internalError != null && internalError != -1
+        val missingExitCode = requireExitCode && exitCode == null
+        val ok = !resultBundleFailed && !missingExitCode && (exitCode == null || exitCode == 0)
         return RunOutcome(
             runId = runId,
             ok = ok,
             stdout = stdout,
             stderr = stderr,
             exitCode = exitCode,
-            problem = if (ok) "" else "Termux said the script finished with a problem" +
-                (exitCode?.let { " (code $it)" } ?: "") + "."
+            problem = when {
+                ok -> ""
+                resultBundleFailed -> internalErrorMessage.ifBlank { "Termux reported an internal command-launch error ($internalError)." }
+                missingExitCode -> "Termux returned no exit code, so Ghost Tap cannot verify command completion."
+                else -> "Termux said the command finished with a problem" + (exitCode?.let { " (code $it)" } ?: "") + "."
+            }
         )
     }
 

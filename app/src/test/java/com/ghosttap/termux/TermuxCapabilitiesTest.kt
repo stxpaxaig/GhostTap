@@ -111,6 +111,17 @@ class TermuxCapabilitiesTest {
         val updated = TermuxRegistry.applyProbeResult(caps, """{"aircrack-ng":true}""")
         assertEquals(TermuxCapabilityState.YES, updated.first { it.id == "wireless-audit" }.state)
     }
+    @Test
+    fun directProbeCommandIsHelperFreeAndOnlyEmbedsValidExecutableNames() {
+        val command = buildTermuxProbeCommand(listOf("python3", "bash", "nmap", "bad;touch"))
+        assertTrue(command.contains("for tool in python3 bash nmap"))
+        assertFalse(command.contains("bad;touch"))
+        assertFalse(command.contains("ghosttap-probe.sh"))
+        assertTrue(command.contains("command -v"))
+        assertTrue(command.contains("found=true"))
+    }
+
+    @Test
     fun `probe JSON parsing reads true and false per tool`() {
         val parsed = parseProbeToolsJson("""{"python3":true,"git":false,"curl":true}""")
         assertNotNull(parsed)

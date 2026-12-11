@@ -150,9 +150,9 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
      * True when nothing is left to set up: Termux is there, Ghost Tap
      * is allowed to run things in it, and a real probe has answered
      * (at least one capability YES or NO — a probe that ran and found
-     * nothing is still a real answer). A probe can only complete when
-     * the helper scripts are in Termux, so a real probe answer is
-     * honest proof the scripts are there too. The screen shows one
+     * nothing is still a real answer). The probe runs directly through
+     * Termux RUN_COMMAND and does not require Ghost Tap helper scripts.
+     * The screen shows one
      * "Termux is ready" line instead of the setup steps when this is
      * true.
      */
@@ -163,9 +163,9 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
             }
 
     /**
-     * The ONE thing still missing, in plain words. Blank when setup
-     * is complete. Checked in order, so the screen never lists five
-     * steps — it names the next one only.
+     * The ONE thing still missing, in plain words. Blank when direct
+     * Termux execution is ready. Checked in order, so the screen names
+     * only the next required step.
      */
     val setupMissingLine: String
         get() = when {
@@ -173,7 +173,7 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
             !hasRunPermission -> "Termux hasn't been told to let Ghost Tap run things yet."
             capabilities.none {
                 it.state == TermuxCapabilityState.YES || it.state == TermuxCapabilityState.NO
-            } -> "The helper scripts aren't in Termux yet, or the check hasn't run."
+            } -> "Ghost Tap hasn't completed a live Termux capability check yet."
             else -> ""
         }
 
@@ -181,7 +181,7 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
 
     /**
      * Runs the discovery chain once per session from app startup
-     * (install check -> link -> probe), so the shared engine knows which
+     * (install check -> Android permission -> direct Termux probe), so the shared engine knows which
      * Termux capabilities are actually available without opening a separate
      * workspace. Later calls in the same session do nothing — "Check again"
      * re-runs it any time. A
@@ -303,19 +303,15 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
                 setStatus(check.summary)
                 return@launch
             }
-            val port = ensureBridge()
-            if (port < 0) {
-                setStatus("Termux is there, but Ghost Tap couldn't start its own link. Close other apps and tap \"Check again\".")
-                return@launch
-            }
+            // Direct RUN_COMMAND execution does not need the optional Termux-to-GhostTap bridge.
             if (!hasRunPermission) {
                 setStatus(
-                    "Termux is there, and the link is up — but Termux hasn't been told to let Ghost Tap run things yet. " +
+                    "Termux is installed, but Android has not granted Ghost Tap permission to run commands in it. " +
                         "Open Settings, find Ghost Tap, and allow \"Run commands in Termux environment\", then tap \"Check again\"."
                 )
                 return@launch
             }
-            setStatus("Termux is there and the link is up. Checking what Termux can do…")
+            setStatus("Termux is installed. Checking its live toolchain directly…")
             runProbe()
         }
     }
@@ -355,6 +351,9 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** Starts the bridge if needed and pings it. True only on a real pong. */
+    /** Checks actual Termux command execution without requiring the optional localhost bridge. */
+    suspend fun executionHealthCheck(): OpResult = checkInstalledNow()
+
     suspend fun bridgeHealthCheck(): OpResult = withContext(Dispatchers.IO) {
         val port = ensureBridge()
         if (port < 0) {
@@ -399,33 +398,55 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
     /** Commands the user typed before, most recent first — offered as one-tap picks. */
     fun recentFreeCommands(): List<String> {
         return execution.history()
-            .filter { it.scriptId == TermuxRegistry.FREE_COMMAND_SCRIPT_ID }
+            .filter { it.scriptId == "direct-command" || it.scriptId == TermuxRegistry.FREE_COMMAND_SCRIPT_ID }
             .map { it.scriptTitle }
             .distinct()
             .take(5)
     }
 
     /**
-     * Asks Termux what scripts the user put there. Runs the library
-     * lister; the answer comes back on the bridge and lands in
-     * [libraryScripts]. Nothing here reads Termux's files — Termux
-     * lists them itself and sends the list.
+     * Lists user scripts directly through Termux RUN_COMMAND. No
+     * helper script or localhost bridge is required.
      */
     fun refreshLibrary() {
         setStatus("Checking what scripts are in Termux…")
-        runApprovedScript(TermuxRegistry.LIST_LIBRARY_SCRIPT_ID)
+        val command = "for f in \"\$HOME\"/.termux/tasker/*.sh; do [ -f \"\$f\" ] || continue; basename \"\$f\"; done"
+        runFreeCommand(command, timeoutMs = 30_000L) { run ->
+            val names = run.stdout.lineSequence().map { it.trim() }
+                .filter { it.endsWith(".sh") && it.matches(Regex("[A-Za-z0-9._-]+\\.sh")) }
+                .toList()
+            val found = TermuxRegistry.mergeLibrary(names)
+            viewModelScope.launch(Dispatchers.Main) {
+                libraryScripts = found
+                statusLine = if (found.isEmpty()) "No user scripts were found in Termux's tasker folder."
+                    else "Found ${found.size} user script${if (found.size == 1) "" else "s"}."
+            }
+            viewModelScope.launch(Dispatchers.IO) { saveLibrary(found) }
+        }
     }
 
     /**
-     * Operation-runner variant: wait for Termux's actual script execution
-     * result instead of reporting success immediately after dispatch.
-     * The library list itself is still delivered by the Termux bridge event.
+     * Operation-runner variant: wait for Termux's actual directory listing
+     * result and preserve the discovered script names.
      */
     suspend fun refreshLibraryAndWait(
         timeoutMs: Long = settings.defaultTimeoutMs
     ): OpResult {
         setStatus("Checking what scripts are in Termux…")
-        return runScriptAndWait(TermuxRegistry.LIST_LIBRARY_SCRIPT_ID, timeoutMs = timeoutMs)
+        val command = "for f in \"\$HOME\"/.termux/tasker/*.sh; do [ -f \"\$f\" ] || continue; basename \"\$f\"; done"
+        val result = runFreeCommandAndWait(command, timeoutMs)
+        if (!result.ok) return result
+        val stdout = result.data.substringAfter("\nSTDOUT:\n", "").substringBefore("\nSTDERR:")
+        val names = stdout.lineSequence().map { it.trim() }
+            .filter { it.endsWith(".sh") && it.matches(Regex("[A-Za-z0-9._-]+\\.sh")) }
+            .toList()
+        val found = TermuxRegistry.mergeLibrary(names)
+        withContext(Dispatchers.Main) {
+            libraryScripts = found
+            statusLine = "Found ${found.size} user script${if (found.size == 1) "" else "s"}."
+        }
+        withContext(Dispatchers.IO) { saveLibrary(found) }
+        return OpResult(true, "Listed ${found.size} user scripts.", names.joinToString("\n"))
     }
 
     fun selectScript(id: String?) {
@@ -485,23 +506,38 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
             setStatus("Type a command first.")
             return null
         }
-        val script = TermuxRegistry.scriptById(TermuxRegistry.FREE_COMMAND_SCRIPT_ID)
-            ?: run {
-                setStatus("The command runner isn't set up yet — check the setup steps on the Termux screen.")
-                return null
-            }
-        val args = mapOf("command" to text)
-        val problem = TermuxRegistry.validateArgsProblem(script, args)
-        if (problem.isNotBlank()) {
-            setStatus(problem)
-            return null
-        }
-        val cleanArgs = TermuxRegistry.validateArgs(script, args) ?: run {
-            setStatus("That command is too long to send — shorten it and try again.")
+        if (text.length > 100_000) {
+            setStatus("That command is too long for Android to pass to Termux.")
             return null
         }
         val displayTitle = if (text.length > 60) text.take(60) + "…" else text
-        return launchScriptRun(script, cleanArgs, displayTitle, timeoutMs, onFinished)
+        return launchDirectCommandRun(text, displayTitle, timeoutMs, onFinished)
+    }
+
+    /**
+     * Direct Termux RUN_COMMAND path for user/planner commands.
+     * No Ghost Tap helper script or bridge is needed.
+     */
+    private fun launchDirectCommandRun(
+        command: String,
+        displayTitle: String,
+        timeoutMs: Long,
+        onFinished: ((TermuxRun) -> Unit)?
+    ): String {
+        val runId = "run-" + UUID.randomUUID().toString()
+        viewModelScope.launch(Dispatchers.IO) {
+            execution.startRun(runId, "direct-command", displayTitle, listOf(command))
+            refreshRuns()
+            setStatus("Running \"$displayTitle\" directly in Termux…")
+            runCatching {
+                client.runShellCommand(command, timeoutMs, runId) { outcome ->
+                    finishRun(runId, outcome, onFinished)
+                }
+            }.onFailure { error ->
+                finishRun(runId, TermuxClient.RunOutcome(runId, false, problem = "Termux command failed: ${error.message.orEmpty()}"), onFinished)
+            }
+        }
+        return runId
     }
 
     /**
@@ -548,19 +584,17 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
     ): String {
         val runId = "run-" + UUID.randomUUID().toString()
         viewModelScope.launch(Dispatchers.IO) {
-            val port = ensureBridge()
-            if (port < 0) {
-                // The run never started — say so as a finished failed
-                // run, so a waiter (runScriptAndWait) is never left
-                // hanging on a callback that will never come.
+            val useBridge = script.origin == ScriptOrigin.BUILT_IN
+            val port = if (useBridge) ensureBridge() else -1
+            if (useBridge && port < 0) {
                 execution.startRun(runId, script.id, displayTitle, cleanArgs)
                 val failed = execution.completeRun(
                     runId, false, "", "", null,
-                    "Ghost Tap couldn't start its own link, so nothing was run."
+                    "Ghost Tap couldn't start its optional script-response link, so nothing was run."
                 )
                 saveHistory()
                 refreshRuns()
-                setStatus("Ghost Tap couldn't start its own link, so nothing was run.")
+                setStatus("Ghost Tap couldn't start its optional script-response link.")
                 if (failed != null) onFinished?.invoke(failed)
                 return@launch
             }
@@ -571,8 +605,8 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
                 client.runApprovedScript(
                     script = script,
                     args = cleanArgs,
-                    bridgePort = port,
-                    bridgeToken = bridge.token,
+                    bridgePort = if (useBridge) port else null,
+                    bridgeToken = if (useBridge) bridge.token else null,
                     timeoutMs = timeoutMs,
                     runId = runId,
                     onResult = { outcome -> finishRun(runId, outcome, onFinished) }
@@ -664,9 +698,28 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
 
     // ----- Capabilities -----
 
-    /** Runs the probe script: checks every tool and reports back. */
+    /** Runs a helper-free live probe through Termux RUN_COMMAND. */
     fun runProbe() {
-        runApprovedScript(TermuxRegistry.PROBE_SCRIPT_ID)
+        val toolNames = TermuxRegistry.defaultCapabilities().flatMap { it.probeTools }.distinct()
+        val command = buildTermuxProbeCommand(toolNames)
+        runFreeCommand(command, timeoutMs = 45_000L) { run ->
+            val raw = run.stdout.trim()
+            val parsed = parseProbeToolsJson(raw)
+            viewModelScope.launch(Dispatchers.Main) {
+                if (run.state == TermuxRunState.DONE && parsed != null) {
+                    val enabled = settings.capabilityEnabled
+                    capabilities = TermuxRegistry.applyProbeResult(capabilities, raw)
+                        .map { it.copy(enabled = enabled[it.id] ?: true) }
+                    statusLine = capabilitySummary()
+                    viewModelScope.launch(Dispatchers.IO) {
+                        runCatching { historyStore.saveProbe(raw) }
+                    }
+                } else {
+                    capabilities = capabilities.map { it.copy(state = TermuxCapabilityState.COULD_NOT_CHECK) }
+                    statusLine = run.summary.ifBlank { "Termux capability probe did not return verifiable JSON." }
+                }
+            }
+        }
     }
 
     /** Tests one capability by re-running the probe. */
