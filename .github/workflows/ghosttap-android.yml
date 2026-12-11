@@ -46,7 +46,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools platforms;android-34 build-tools;34.0.0 ndk;27.2.12479018 cmake;3.22.1
+          packages: platform-tools platforms;android-34 platforms;android-35 build-tools;34.0.0 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1
 
       - name: Check out ESP32sim source
         uses: actions/checkout@v4
@@ -86,6 +86,17 @@ jobs:
           cp esp32sim-src/web/wasm/fw/public/c6-contiki-ptable.bin app/src/main/assets/c6-sim/
           cp esp32sim-src/web/wasm/fw/public/c6-contiki.bin app/src/main/assets/c6-sim/
           cp -R virtual-esp32/app/src/main/assets/c6-sim/licenses app/src/main/assets/c6-sim/
+          # Stage the same C6 runtime into the companion APK. The companion
+          # remains the classic Xtensa QEMU backend plus the same C6 simulator.
+          mkdir -p virtual-esp32/app/src/main/jniLibs/arm64-v8a virtual-esp32/app/src/main/assets/c6-sim
+          cp esp32sim-src/target/aarch64-linux-android/release/libesp32sim_wasm.so virtual-esp32/app/src/main/jniLibs/arm64-v8a/
+          cp esp32sim-src/roms/esp32c6_rev0_rom.elf virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-energy-bootloader.bin virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-energy-ptable.bin virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-energy_scan.bin virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-contiki-bootloader.bin virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-contiki-ptable.bin virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-contiki.bin virtual-esp32/app/src/main/assets/c6-sim/
 
       - name: Build Ghost Tap debug APK
         run: |
@@ -121,6 +132,64 @@ jobs:
         with:
           name: ghosttap-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Run VirtualESP32 protocol and firmware-image conformance vectors
+        working-directory: virtual-esp32
+        run: |
+          python3 tests/check_project.py
+          python3 tests/proto_vectors.py
+          python3 tests/firmware_image_layout.py
+
+      - name: Build VirtualESP32 companion debug APK
+        working-directory: virtual-esp32
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Verify VirtualESP32 native runtime packaging
+        run: |
+          set -euo pipefail
+          APK=virtual-esp32/app/build/outputs/apk/debug/app-debug.apk
+          mkdir -p /tmp/virtualesp32-dex /tmp/virtualesp32-libs
+          unzip -j "$APK" "classes*.dex" -d /tmp/virtualesp32-dex >/dev/null
+          DEXDUMP="$ANDROID_SDK_ROOT/build-tools/35.0.0/dexdump"
+          "$DEXDUMP" -f /tmp/virtualesp32-dex/classes*.dex > /tmp/virtualesp32-dexdump.txt
+          grep -Fq "Ldev/virtualesp32/ClassicEsp32QemuBackend;" /tmp/virtualesp32-dexdump.txt
+          grep -Fq "Ldev/virtualesp32/BridgeCommandReceiver;" /tmp/virtualesp32-dexdump.txt
+          grep -Fq "Ldev/virtualesp32/VirtualEsp32BridgeService;" /tmp/virtualesp32-dexdump.txt
+          NDK="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
+          LLVM_READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          for LIB in libesp32_qemu_android.so libesp32sim_wasm.so; do
+            unzip -p "$APK" "lib/arm64-v8a/$LIB" > "/tmp/virtualesp32-libs/$LIB"
+            test -s "/tmp/virtualesp32-libs/$LIB"
+            "$LLVM_READELF" -h "/tmp/virtualesp32-libs/$LIB" >/dev/null
+          done
+          unzip -l "$APK" | grep -Fq "assets/esp32-v3-rom.bin"
+          unzip -l "$APK" | grep -Fq "assets/esp32-v3-rom-app.bin"
+          unzip -l "$APK" | grep -Fq "assets/virtualesp32-test-micropython-4mb.bin"
+          echo "VirtualESP32 bridge, classic Xtensa QEMU, C6 runtime and firmware assets are packaged"
+
+      - name: Upload VirtualESP32 companion debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: virtualesp32-debug
+          path: virtual-esp32/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Bundle both installable APKs
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/GhostTap-debug.apk
+          cp virtual-esp32/app/build/outputs/apk/debug/app-debug.apk dist/VirtualESP32-debug.apk
+          (cd dist && zip -9 ../ghosttap-unified-installers.zip *.apk)
+
+      - name: Upload unified install bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghosttap-unified-installers
+          path: ghosttap-unified-installers.zip
           if-no-files-found: error
 
   unit-tests:
