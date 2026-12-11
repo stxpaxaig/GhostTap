@@ -174,6 +174,69 @@ class TermuxPlanSelectionTest {
         assertTrue(steps.any { it.capabilityId == "termux.list-capabilities" && it.auto })
     }
 
+
+    @Test
+    fun \`explicit raw infrared transmit request creates one manual Termux step\`() {
+        TermuxPlanSelection.gateProvider = { gate() }
+        val irFile = """
+            Transmit this infrared signal once.
+            name: TV Power
+            type: raw
+            frequency: 38000
+            duty_cycle: 0.33
+            data: 2410 597 1189 599 592 600 1186 602
+        """.trimIndent()
+        val steps = TermuxPlanSelection.stepsFor(target(irFile, kind = "MANUAL"), emptySet())
+        val transmit = steps.firstOrNull { it.capabilityId == "termux.infrared.transmit-raw" }
+        assertEquals("38000", transmit?.args?.get("frequency_hz"))
+        assertEquals("2410,597,1189,599,592,600,1186,602", transmit?.args?.get("raw_timings"))
+        assertFalse(transmit?.auto ?: true)
+    }
+
+    @Test
+    fun \`raw infrared file is not transmitted without an explicit transmit request\`() {
+        TermuxPlanSelection.gateProvider = { gate() }
+        val irFile = """
+            name: TV Power
+            type: raw
+            frequency: 38000
+            duty_cycle: 0.33
+            data: 2410 597 1189 599 592 600 1186 602
+        """.trimIndent()
+        val steps = TermuxPlanSelection.stepsFor(target(irFile, kind = "MANUAL"), emptySet())
+        assertFalse(steps.any { it.capabilityId == "termux.infrared.transmit-raw" })
+    }
+
+    @Test
+    fun \`parsed infrared record is not routed to the raw timing transmitter\`() {
+        TermuxPlanSelection.gateProvider = { gate() }
+        val irFile = """
+            Transmit this infrared signal once.
+            name: TV Power
+            type: parsed
+            protocol: NEC
+            address: 07 00 00 00
+            command: 02 00 00 00
+        """.trimIndent()
+        val steps = TermuxPlanSelection.stepsFor(target(irFile, kind = "MANUAL"), emptySet())
+        assertFalse(steps.any { it.capabilityId == "termux.infrared.transmit-raw" })
+    }
+
+    @Test
+    fun \`raw infrared transmit is withheld when Termux API was not confirmed\`() {
+        TermuxPlanSelection.gateProvider = { gate(available = setOf("python", "network")) }
+        val irFile = """
+            Transmit this infrared signal once.
+            name: TV Power
+            type: raw
+            frequency: 38000
+            duty_cycle: 0.33
+            data: 2410 597 1189 599 592 600 1186 602
+        """.trimIndent()
+        val steps = TermuxPlanSelection.stepsFor(target(irFile, kind = "MANUAL"), emptySet())
+        assertFalse(steps.any { it.capabilityId == "termux.infrared.transmit-raw" })
+    }
+
     // ----- Matching: the negative paths -----
 
     @Test

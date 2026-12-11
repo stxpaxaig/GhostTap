@@ -209,8 +209,8 @@ object TermuxPlanSelection {
             needs = "a job to run on a schedule — the plan cannot schedule from a target on its own"
         ),
         TermuxJob(
-            "termux-api", "termux.run-command",
-            needs = "a phone detail to read — not in a target on its own"
+            "termux-api", "termux.infrared.transmit-raw",
+            needs = "an imported Flipper .ir raw capture and an explicit request to transmit it once"
         ),
         TermuxJob(
             "firmware-analysis", "termux.run-command",
@@ -338,6 +338,38 @@ object TermuxPlanSelection {
         val ip = ipv4Regex.find(text)?.value?.takeIf { isValidIpv4(it) }
         val requestsWirelessAudit = Regex("(?i)\\b(aircrack|wireless|wi-?fi|802\\.11)\\b").containsMatchIn(text)
         val requestsMdnsDiscovery = Regex("(?i)\\b(mdns|bonjour|avahi|discover services|service discovery)\\b").containsMatchIn(text)
+        val requestsInfraredTransmit =
+            Regex("(?i)\\b(transmit|send|emit)\\b").containsMatchIn(text) &&
+                Regex("(?i)\\b(infrared|infra-red|ir)\\b").containsMatchIn(text)
+
+        // An imported Flipper .ir RAW capture can be sent only when the
+        // operator explicitly asks to transmit/send/emit it. Parsed protocol
+        // records remain decode-only until a separately verified encoder exists.
+        if (requestsInfraredTransmit && canOffer("termux-api")) {
+            val imported = FlipperInfraredFileParser.parse(text)
+            if (imported is FlipperInfraredImportResult.Imported) {
+                val capture = imported.summary.rawCapture
+                val frequency = capture?.carrierFrequencyHz
+                if (capture != null && capture.signalKind == RawSignalCapture.SignalKind.INFRARED && frequency != null) {
+                    val raw = capture.durationsMicros().joinToString(",")
+                    val validation = TermuxInfraredTransport.validateRawPattern(frequency, raw)
+                    if (validation is InfraredPatternValidation.Valid) {
+                        out.add(
+                            PlanStep(
+                                "termux.infrared.transmit-raw",
+                                mapOf(
+                                    "frequency_hz" to validation.pattern.frequencyHz.toString(),
+                                    "raw_timings" to validation.pattern.normalizedCsv
+                                ),
+                                why = "Transmit this one imported raw infrared capture through the phone's Consumer IR emitter. The target response will not be assumed.",
+                                auto = false
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
         if (requestsMdnsDiscovery && canOffer("iot-protocols")) {
             val command = "if command -v avahi-browse >/dev/null 2>&1; then avahi-browse -art; else echo 'avahi-browse is not installed in Termux'; exit 127; fi"
             out.add(
@@ -562,6 +594,7 @@ object TermuxPlanSelection {
                 else -> {
                     if (!gate.termuxReady()) return@filter false
                     when (step.capabilityId) {
+                        "termux.infrared.transmit-raw" -> gate.canOffer("termux-api")
                         "termux.firmware.inspect" -> gate.canOffer("firmware-analysis")
                         "termux.iot.discover-services" -> gate.canOffer("iot-protocols")
                         "termux.run-command" -> {

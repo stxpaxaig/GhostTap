@@ -1,6 +1,9 @@
 package com.ghosttap.core.ops
 
 import com.ghosttap.core.OpResult
+import com.ghosttap.core.InfraredPatternValidation
+import com.ghosttap.core.TermuxInfraredTransport
+import com.ghosttap.termux.TermuxCapabilityState
 
 /**
  * Termux as one more tool (additive).
@@ -459,5 +462,111 @@ fun registerAreaTermuxOperations() {
             verified = false
         )
     )
+
+
+    // ----- One-shot raw infrared transmission through Termux:API -----
+    OperationRegistry.register(
+        Operation(
+            id = "termux.infrared.transmit-raw",
+            title = "Transmit one raw infrared signal",
+            description = "Sends one validated raw Flipper .ir timing capture through the phone's Consumer IR emitter using Termux:API. It does not repeat or mass-broadcast the signal, and it does not claim the target device responded.",
+            area = OperationArea.TERMUX,
+            sourceMethods = listOf(
+                "FlipperInfraredFileParser.parse",
+                "TermuxInfraredTransport.validateRawPattern",
+                "TermuxViewModel.runFreeCommandAndWait",
+                "Termux:API InfraredTransmit"
+            ),
+            inputs = listOf("frequency_hz", "raw_timings"),
+            prerequisites = listOf(
+                "Termux and Termux:API are connected",
+                "Android exposes a physical Consumer IR emitter",
+                "The imported raw timing capture is valid and shorter than two seconds"
+            ),
+            preparation = listOf(
+                PreparationStep("Checking the raw signal and infrared emitter") { context ->
+                    val termux = context.termux
+                        ?: return@PreparationStep PreparationOutcome.Failed("Termux is not connected. No infrared signal was sent.")
+                    val install = termux.checkInstalledNow()
+                    if (!install.ok) {
+                        return@PreparationStep PreparationOutcome.Failed("Termux is not ready: " + install.summary)
+                    }
+                    val capability = termux.capabilities.firstOrNull { it.id == "termux-api" }
+                    if (capability?.state != TermuxCapabilityState.YES || !capability.enabled) {
+                        return@PreparationStep PreparationOutcome.Failed("Termux:API was not confirmed by the live probe. No infrared signal was sent.")
+                    }
+                    val frequency = context.pendingArgs["frequency_hz"]?.toLongOrNull()
+                        ?: return@PreparationStep PreparationOutcome.Failed("The imported raw capture has no valid carrier frequency.")
+                    val raw = context.pendingArgs["raw_timings"].orEmpty()
+                    val validated = when (val result = TermuxInfraredTransport.validateRawPattern(frequency, raw)) {
+                        is InfraredPatternValidation.Valid -> result.pattern
+                        is InfraredPatternValidation.Invalid -> return@PreparationStep PreparationOutcome.Failed(result.reason)
+                    }
+                    val bridge = termux.bridgeHealthCheck()
+                    if (!bridge.ok) {
+                        return@PreparationStep PreparationOutcome.Failed("Ghost Tap's Termux bridge is not responding: " + bridge.summary)
+                    }
+                    val probe = termux.runFreeCommandAndWait("termux-infrared-frequencies", timeoutMs = 15000)
+                    if (!probe.ok) {
+                        return@PreparationStep PreparationOutcome.Failed("The phone's infrared hardware check did not complete: " + probe.summary)
+                    }
+                    val ranges = TermuxInfraredTransport.parseFrequencyRanges(probe.data)
+                    if (ranges.isEmpty()) {
+                        val apiError = TermuxInfraredTransport.apiError(probe.data)
+                        val detail = apiError ?: "Android did not report a Consumer IR emitter or supported frequency range."
+                        return@PreparationStep PreparationOutcome.Failed(detail + " No infrared signal was sent.")
+                    }
+                    if (TermuxInfraredTransport.chooseSupportedFrequency(validated.frequencyHz, ranges) == null) {
+                        val supported = ranges.joinToString(", ") { it.minHz.toString() + "-" + it.maxHz + " Hz" }
+                        return@PreparationStep PreparationOutcome.Failed(
+                            "The requested carrier frequency is not supported by this phone. Supported ranges: " + supported + ". No signal was sent."
+                        )
+                    }
+                    context.pendingArgs = context.pendingArgs + mapOf(
+                        "frequency_hz" to validated.frequencyHz.toString(),
+                        "raw_timings" to validated.normalizedCsv
+                    )
+                    PreparationOutcome.Ready
+                }
+            ),
+            execute = { context ->
+                val termux = context.termux
+                    ?: return@Operation OpResult(false, "Termux is not connected. No infrared signal was sent.")
+                val frequency = context.pendingArgs["frequency_hz"]?.toLongOrNull()
+                    ?: return@Operation OpResult(false, "A valid carrier frequency is required.")
+                val raw = context.pendingArgs["raw_timings"].orEmpty()
+                val pattern = when (val result = TermuxInfraredTransport.validateRawPattern(frequency, raw)) {
+                    is InfraredPatternValidation.Valid -> result.pattern
+                    is InfraredPatternValidation.Invalid -> return@Operation OpResult(false, result.reason)
+                }
+                val command = TermuxInfraredTransport.buildTransmitCommand(pattern)
+                val sent = termux.runFreeCommandAndWait(command, timeoutMs = 15000)
+                if (!sent.ok) {
+                    OpResult(false, "Termux:API did not complete the infrared transmission: " + sent.summary, sent.data)
+                } else {
+                    val apiError = TermuxInfraredTransport.apiError(sent.data)
+                    if (apiError != null) {
+                        OpResult(false, "Termux:API rejected the infrared transmission: " + apiError, sent.data)
+                    } else {
+                        OpResult(
+                            true,
+                            "Termux:API accepted one raw infrared transmission at " + frequency + " Hz. The target device's response has not been verified.",
+                            sent.data.ifBlank { sent.summary }
+                        )
+                    }
+                }
+            },
+            verify = { _, result ->
+                if (result.ok && TermuxInfraredTransport.apiError(result.data) == null) {
+                    VerificationOutcome.Verified("Termux:API completed one Consumer IR transmit request. The target device's response remains unverified.")
+                } else {
+                    VerificationOutcome.NotVerified(result.summary.ifBlank { "The infrared transmission was not confirmed by Termux:API." })
+                }
+            },
+            riskLevel = "CONTROL",
+            verified = false
+        )
+    )
+
 
 }

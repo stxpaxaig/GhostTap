@@ -44,6 +44,17 @@ class OperationRegistryTest {
         OperationRegistry.clear()
     }
 
+
+    @Test
+    fun termuxRawInfraredTransmitIsRegisteredAsAnExplicitControlOperation() {
+        registerAreaTermuxOperations()
+        val operation = OperationRegistry.get("termux.infrared.transmit-raw")
+        assertNotNull(operation)
+        assertEquals("CONTROL", operation?.riskLevel)
+        assertEquals(listOf("frequency_hz", "raw_timings"), operation?.inputs)
+        assertFalse(operation?.verified ?: true)
+    }
+
     @Test
     fun nativeAndroidDiagnosticsAreRegisteredAsReadOnlyOperations() {
         registerSeedOperations()
