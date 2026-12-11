@@ -470,3 +470,9 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - Build #1047 / run `48821602141` validated that exact source SHA. JVM report: 645 tests, 0 failures, 1 ignored. APK artifact `ghosttap-debug`, ID `16544022061`; extracted APK size 62,590,494 bytes; SHA-256 `5af7d2cb567a81631c51cfaae7d74e84f941d1da84e27b6800620df783880b72`. Workflow verified embedded C6 classes and native linkage. CI success does not prove the reported five-second crash is resolved on the owner's phone.
 - Follow-on source change: GhostTap now runs Termux's install/permission/bridge/tool probe automatically at app startup through `TermuxViewModel.autoDiscoverOnce()`, then reads the resulting live capability state through the existing shared Termux gate. It also asks Shizuku for authorization automatically when its binder is already running, and binds the existing UserService when permission is granted. Missing Termux/Shizuku or denied permissions remain explicit unavailable states; no backend is fabricated as ready.
 - Shizuku status wording now accurately reflects the existing typed write-operation surface rather than calling the service read-only.
+ 
+## 43. Unified source ledger — 2026-12-11
+
+- Added `docs/GHOSTTAP-UNIFIED-SOURCE-LEDGER.md` as the durable cross-source index for GhostTap, AndroidForge, VirtualESP32, ESP32sim, Espressif emulation/QEMU, Flipper Unleashed, FlipperZeroEmu, TermuxFlipper, Termux-IRBlaster, Flipper-IRDB, Termux, Shizuku/OmniShizuku, iNTERCEPT and Levoit.
+- The ledger explicitly separates integrated code from research-only references, historical archives, hardware/host-dependent items and unported upstream features. It is not a claim of complete porting.
+- The iNTERCEPT directive ZIP is already in the Library and has been inspected; do not request another upload.
