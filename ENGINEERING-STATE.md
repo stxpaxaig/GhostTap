@@ -487,7 +487,7 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 
 ## 45. 2026-12-11 — unified engine checkpoint and build #1057
 
-**Canonical main:** `aeeb373be8e0492da1f487ec74da6ccc0d9d3532`  
+**Build #1057 application-source checkpoint:** `aeeb373be8e0492da1f487ec74da6ccc0d9d3532` (documentation-only commit `545fbac666cab809cc8084f3b7b52b1970c24a42` follows; no application source changed)  
 **CI run:** #1057 / `48857695951`  
 **Result:** Android APK packaging succeeded; embedded Classic ESP32/QEMU and ESP32-C6 libraries/firmware checks succeeded; VirtualESP32 protocol and firmware-image conformance checks succeeded; JVM suite: 661 tests, 0 failures, 1 ignored.  
 **Installable APK SHA-256:** `69ed9f48d4d832b6a88cc675bf502a276314f28d59ed52ba896f5b6b54d92911`.

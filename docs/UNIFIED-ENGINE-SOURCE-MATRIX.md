@@ -3,7 +3,7 @@
 **Audit date:** 2026-12-11  
 **Canonical repository:** https://github.com/stxpaxaig/GhostTap  
 **Canonical branch:** `main`  
-**Current source checkpoint:** `aeeb373be8e0492da1f487ec74da6ccc0d9d3532`  
+**Build #1057 application-source checkpoint:** `aeeb373be8e0492da1f487ec74da6ccc0d9d3532` (followed by documentation-only commit `545fbac666cab809cc8084f3b7b52b1970c24a42`; no application source changed)  
 **Current CI build:** #1057 — 661 tests, 0 failures, 1 ignored; Android APK and native/firmware packaging passed.
 
 ## Governing product flow

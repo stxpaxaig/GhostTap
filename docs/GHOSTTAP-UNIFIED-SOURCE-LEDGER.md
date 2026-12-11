@@ -75,7 +75,7 @@
 
 ## 10. Current unified-runtime checkpoint — 2026-12-11
 
-The current canonical state is build #1057 on GhostTap `main` at `aeeb373be8e0492da1f487ec74da6ccc0d9d3532`. CI passed 661 JVM tests (0 failures, 1 ignored), Android packaging, both embedded ESP32 native runtimes, firmware assets, and VirtualESP32 protocol/image conformance.
+The current canonical state is build #1057 on GhostTap application-source checkpoint `aeeb373be8e0492da1f487ec74da6ccc0d9d3532` (followed by documentation-only commit `545fbac666cab809cc8084f3b7b52b1970c24a42`). CI passed 661 JVM tests (0 failures, 1 ignored), Android packaging, both embedded ESP32 native runtimes, firmware assets, and VirtualESP32 protocol/image conformance.
 
 The architecture remains one GhostTap command center and one operation/intelligence core. Classic ESP32 QEMU and ESP32-C6 are both embedded in the GhostTap APK, isolated in separate processes and started on demand. The standalone VirtualESP32 APK is not required. Shizuku shell execution and the corrected Wi-Fi UNKNOWN-security flow are now part of mainline. Termux remains an external execution host with its Android RUN_COMMAND authorization.
 
