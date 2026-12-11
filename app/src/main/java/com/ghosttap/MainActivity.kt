@@ -127,11 +127,9 @@ class MainActivity : ComponentActivity() {
         // Register the embedded Classic ESP32 bridge as the app opens; VNIC
         // and the operation registry receive the same live client immediately.
         vesp32Client.connect()
-        // Attach the shared adapter first, then bring the embedded C6 engine
-        // online automatically in its dedicated :c6 process. Classic QEMU uses
-        // its own :classic process and starts only when a board task needs it.
+        // The C6 engine is embedded but remains idle until a C6 task needs it.
+        // Its service starts automatically on demand in the isolated :c6 process.
         intelVm.attachVesp32(vesp32Client)
-        vesp32Client.startC6Simulation()
 
         setContent {
             GhostTapApp(

@@ -34,21 +34,29 @@ public final class C6SimulationService extends Service {
     // Preserve the real startup failure across heartbeat/status queries. A query
     // must never replace an actionable native/asset error with a generic STOPPED.
     private volatile String lastStartupFailure = "";
+    private boolean foreground;
 
     @Override public void onCreate() { super.onCreate(); createChannel(); }
     @Override public IBinder onBind(Intent intent) { return null; }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        String action = intent == null ? ACTION_START : intent.getAction();
+        String action = intent == null ? null : intent.getAction();
+        if (action == null) {
+            stopSelfResult(startId);
+            return START_NOT_STICKY;
+        }
         if (ACTION_STOP.equals(action)) {
             stopping = true;
             idleEnabled = false;
             if (idleWorker != null) idleWorker.interrupt();
             synchronized (lock) { if (runtime != null) { runtime.close(); runtime = null; } }
             publish("STOPPED", "Simulation stopped");
-            stopForeground(true); stopSelf(); return START_NOT_STICKY;
+            clearForeground();
+            stopSelfResult(startId);
+            return START_NOT_STICKY;
         }
-        startForeground(18, notification("ESP32-C6 engine initializing / ready"));
+        boolean queryOnly = ACTION_QUERY.equals(action);
+        if (!queryOnly) promoteToForeground();
         if (ACTION_START.equals(action)) startDemo();
         else if (ACTION_RUN.equals(action)) {
             double seconds = intent.getDoubleExtra("seconds", 10.0);
@@ -69,26 +77,40 @@ public final class C6SimulationService extends Service {
         else if (ACTION_QUERY.equals(action)) {
             boolean hasRuntime;
             synchronized (lock) { hasRuntime = runtime != null; }
-            if (hasRuntime && worker != null && worker.isAlive()) {
+            boolean workerActive = worker != null && worker.isAlive();
+            if (hasRuntime && workerActive) {
+                promoteToForeground();
                 publish(worker.getName().equals("ghosttap-c6-run") ? "RUNNING" : "CONFIGURING", "ESP32-C6 operation in progress");
-            } else if (hasRuntime) publishStats("READY");
-            else if (worker != null && worker.isAlive()) {
-                // A status poll during native boot must not tear down the
-                // foreground service while ROM and firmware are loading.
+            } else if (hasRuntime) {
+                promoteToForeground();
+                publishStats("READY");
+            } else if (workerActive) {
+                promoteToForeground();
                 publish("INITIALIZING", "Embedded ESP32-C6 runtime is starting");
             } else {
                 String failure = lastStartupFailure;
-                if (!failure.isEmpty()) {
-                    publish("ERROR", failure);
-                } else {
-                    publish("STOPPED", "No ESP32-C6 simulation session is active; startup has not completed");
-                }
-                // Keep the foreground service alive so the user can reinitialize
-                // and so a later query cannot erase the original failure.
+                if (!failure.isEmpty()) publish("ERROR", failure);
+                else publish("STOPPED", "No ESP32-C6 simulation session is active; startup has not completed");
+                clearForeground();
+                stopSelfResult(startId);
+                return START_NOT_STICKY;
             }
         }
-        return START_STICKY;
+        return foreground ? START_STICKY : START_NOT_STICKY;
     }
+
+    private void promoteToForeground() {
+        if (foreground) return;
+        startForeground(18, notification("ESP32-C6 engine initializing / ready"));
+        foreground = true;
+    }
+
+    private void clearForeground() {
+        if (!foreground) return;
+        stopForeground(true);
+        foreground = false;
+    }
+
 
 
     /** Create a clean, general-purpose multi-node C6 network (before adding firmware). */

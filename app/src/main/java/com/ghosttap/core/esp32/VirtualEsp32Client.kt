@@ -324,12 +324,13 @@ class VirtualEsp32Client(private val context: Context) {
         // Register and query only. Do not boot the native QEMU guest just
         // because Ghost Tap opened; actual UART/GPIO/start requests boot it on demand.
         queryStatus()
+        queryC6Simulation()
         if (heartbeatJob?.isActive != true) {
             heartbeatJob = scope.launch {
                 while (receiverRegistered) {
                     delay(5_000)
                     if (receiverRegistered) {
-                        queryC6Simulation()
+                        if (_c6Status.value?.state !in setOf("STOPPED", "ERROR")) queryC6Simulation()
                         if (isInstalled()) queryStatus()
                     }
                 }
@@ -358,7 +359,7 @@ class VirtualEsp32Client(private val context: Context) {
                 // C6 is an embedded Ghost Tap service in its own app process;
                 // no companion package, manual app launch, or user configuration is required.
                 intent.setClassName(context, "dev.virtualesp32.C6SimulationService")
-                if (action == ACTION_C6_STOP) context.startService(intent)
+                if (action == ACTION_C6_STOP || action == ACTION_C6_QUERY) context.startService(intent)
                 else ContextCompat.startForegroundService(context, intent)
                 return
             }
