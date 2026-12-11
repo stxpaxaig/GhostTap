@@ -33,30 +33,22 @@ fun registerAreaTermuxOperations() {
         Operation(
             id = "screen.termux",
             title = "Use Termux tools",
-            description = "Uses the installed Termux companion app as Ghost Tap's command-execution backend when a probed Termux capability is selected. Ghost Tap dispatches commands and receives results through the existing bridge; Termux remains a separate Android app.",
+            description = "Uses Termux's native RUN_COMMAND service as Ghost Tap's command-execution backend. Commands and results flow directly between the apps; the optional localhost bridge is not required for ordinary execution.",
             area = OperationArea.TERMUX,
-            sourceMethods = listOf("TermuxViewModel.checkInstalledNow", "TermuxViewModel.bridgeHealthCheck", "TermuxViewModel.discoverTermux"),
+            sourceMethods = listOf("TermuxViewModel.executionHealthCheck", "TermuxViewModel.discoverTermux"),
             execute = { context ->
                 val termux = context.termux
                 if (termux != null) {
-                    val check = termux.checkInstalledNow()
+                    val check = termux.executionHealthCheck()
                     if (!check.ok) {
                         check
                     } else {
-                        val link = termux.bridgeHealthCheck()
-                        if (!link.ok) {
-                            link
-                        } else {
-                            // The bridge has now answered a real ping. Start
-                            // the capability probe so the planner can use only
-                            // tools Termux actually reports as installed.
-                            termux.discoverTermux()
-                            OpResult(
-                                true,
-                                "Termux is installed and Ghost Tap's command bridge answered. Capability discovery has started; only tools confirmed by Termux will be offered.",
-                                "termux"
-                            )
-                        }
+                        termux.discoverTermux()
+                        OpResult(
+                            true,
+                            "Termux is installed and its native command permission is available. Direct capability discovery has started; only tools confirmed by Termux will be offered.",
+                            "termux"
+                        )
                     }
                 } else {
                     OpResult(false, "Termux tools aren't available right now.")
@@ -72,7 +64,7 @@ fun registerAreaTermuxOperations() {
         Operation(
             id = "termux.check-installed",
             title = "Check Termux is on this phone",
-            description = "Checks whether the Termux companion is installed, its command bridge is permitted, and its helper app is available.",
+            description = "Checks whether Termux is installed and Android has granted Ghost Tap permission to execute commands directly in its environment.",
             area = OperationArea.TERMUX,
             sourceMethods = listOf("TermuxViewModel.checkInstalledNow"),
             execute = { context ->
@@ -117,7 +109,7 @@ fun registerAreaTermuxOperations() {
         Operation(
             id = "termux.run-approved-script",
             title = "Run a Termux script",
-            description = "Runs one of the helper scripts in Termux and brings the answer back — one that came with Ghost Tap, or one you added in Termux yourself.",
+            description = "Runs a Termux script and returns its real output. User-added scripts run directly through RUN_COMMAND; legacy built-in helpers may use the optional response bridge.",
             area = OperationArea.TERMUX,
             sourceMethods = listOf("TermuxViewModel.userScripts", "TermuxViewModel.runScriptAndWait"),
             preparation = listOf(
@@ -210,7 +202,7 @@ fun registerAreaTermuxOperations() {
         Operation(
             id = "termux.refresh-library",
             title = "Check what scripts are in Termux",
-            description = "Asks Termux what scripts you put there yourself and shows them under Your scripts.",
+            description = "Lists the scripts in Termux's tasker folder directly through RUN_COMMAND and shows user-added scripts under Your scripts. No helper script or bridge is required.",
             area = OperationArea.TERMUX,
             sourceMethods = listOf("TermuxViewModel.checkInstalledNow", "TermuxViewModel.refreshLibrary"),
             preparation = listOf(
@@ -231,7 +223,7 @@ fun registerAreaTermuxOperations() {
                 } else {
                     OpResult(
                         true,
-                        "Termux completed the script-library check. Its script list is updated when the bridge's library reply arrives.",
+                        "Termux completed the direct script-library check. The discovered list is now updated.",
                         check.data.ifBlank { check.summary }
                     )
                 }

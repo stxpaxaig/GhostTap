@@ -87,7 +87,7 @@ fun TermuxScreen(
 
         PanelBox("RUN A TERMUX COMMAND") {
             Text(
-                "Type a command for Termux. It runs through the installed Termux helper and returns its output here.",
+                "Runs the command directly through Termux's native RUN_COMMAND service and returns stdout, stderr, and the exit code here. No Ghost Tap helper script is needed.",
                 color = Dim, fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -138,7 +138,7 @@ fun TermuxScreen(
             }
         }
 
-        PanelBox("BUILT-IN HELPERS") {
+        PanelBox("TERMUX SCRIPTS") {
             viewModel.userScripts().forEach { script ->
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(script.title, color = Accent, fontFamily = FontFamily.Monospace)

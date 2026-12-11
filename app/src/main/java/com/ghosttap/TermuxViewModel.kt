@@ -36,6 +36,8 @@ import com.ghosttap.termux.TermuxRun
 import com.ghosttap.termux.TermuxRunState
 import com.ghosttap.termux.ScriptOrigin
 import com.ghosttap.termux.parseLibraryJson
+import com.ghosttap.termux.parseProbeToolsJson
+import com.ghosttap.termux.buildTermuxProbeCommand
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
