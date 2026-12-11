@@ -180,10 +180,11 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
     private var autoDiscovered = false
 
     /**
-     * Runs the discovery chain once per session when the Termux screen
-     * opens (install check -> link -> probe), so the screen connects
-     * and fills itself in with no tap. Later opens in the same session
-     * do nothing — "Check again" re-runs it by hand any time. A
+     * Runs the discovery chain once per session from app startup
+     * (install check -> link -> probe), so the shared engine knows which
+     * Termux capabilities are actually available without opening a separate
+     * workspace. Later calls in the same session do nothing — "Check again"
+     * re-runs it any time. A
      * missing Termux or a missing permission stops the chain honestly
      * with the reason in the status line.
      */
@@ -696,7 +697,7 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
         val couldNot = capabilities.count { it.state == TermuxCapabilityState.COULD_NOT_CHECK }
         return when {
             capabilities.all { it.state == TermuxCapabilityState.UNKNOWN } ->
-                "Not checked yet — it checks by itself when this screen opens. Tap \"Check again\" to check now."
+                "Ghost Tap checks Termux automatically when it starts. Tap \"Check again\" to refresh the probe."
             known.isEmpty() && couldNot > 0 ->
                 "Couldn't check what Termux can do — open Termux and try again."
             known.isEmpty() ->

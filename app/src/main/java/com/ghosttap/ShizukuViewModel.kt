@@ -45,7 +45,7 @@ class ShizukuViewModel(application: Application) : AndroidViewModel(application)
     private val permissionResult = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
         if (requestCode == ShizukuClient.REQUEST_PERMISSION_CODE) {
             permissionGranted = grantResult == PackageManager.PERMISSION_GRANTED
-            status = if (permissionGranted) "Permission granted. Connecting Ghost Tap's read-only service…" else "Permission was not granted."
+            status = if (permissionGranted) "Permission granted. Connecting Ghost Tap's execution service…" else "Permission was not granted."
             if (permissionGranted) connect()
         }
     }
@@ -109,7 +109,7 @@ class ShizukuViewModel(application: Application) : AndroidViewModel(application)
 
     private fun refreshServiceState() {
         serviceConnected = client.isServiceConnected()
-        if (serviceConnected) status = "Connected. Read-only diagnostics are available."
+        if (serviceConnected) status = "Connected. Inspections and typed system actions are available."
     }
 
     suspend fun runReadOnlyDiagnostic(commandId: String): com.ghosttap.core.OpResult {

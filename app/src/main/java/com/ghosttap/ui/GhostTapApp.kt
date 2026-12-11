@@ -258,6 +258,12 @@ fun GhostTapApp(
         }
         OperationRegistry.publishToCapabilityRegistry(operationContext)
         operationCatalogReady.value = OperationRegistry.all().isNotEmpty()
+
+        // Bring every available execution backend into the shared engine at
+        // startup. Discovery is non-fatal: missing apps or ungranted Android
+        // permissions are reported as unavailable, never treated as success.
+        termuxViewModel.autoDiscoverOnce()
+        shizukuViewModel.requestAccessIfNeeded()
     }
     // EXECUTE FIX (2026-11-17) — the tile opens its page FIRST, always.
     // Navigation used to wait on the screen op finishing (refresh, checks);
@@ -727,11 +733,9 @@ fun GhostTapApp(
                     // so the Network word is a real answer, not
                     // "not checked yet".
                     LaunchedEffect(Unit) {
-                        // External execution backends are lazy, not app-start
-                        // dependencies. Do not probe or connect to Termux just
-                        // because Home opened; the native Android engine is
-                        // the default and optional backends are selected only
-                        // when a requested capability actually requires them.
+                        // Termux and Shizuku discovery already starts once
+                        // at app startup. This home effect only starts the first
+                        // native Wi-Fi scan; it does not repeat backend setup.
                         if (!homeChecksRanState.value) {
                             homeChecksRanState.value = true
                             netViewModel.scanWifiNetworks()

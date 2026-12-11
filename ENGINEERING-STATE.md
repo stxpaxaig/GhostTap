@@ -463,3 +463,10 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - APK artifact: `ghosttap-debug`, artifact ID `16448940547`; extracted `app-debug.apk` size **62,590,462 bytes**; SHA-256 `0d160b71f7f78f423ab84814c85cf1c281726eaf8bb50fa70a3d4d91af9b7ba7`.
 - Android workflow steps verified ESP32-C6 runtime staging, debug APK build, embedded C6 classes/native linkage, and APK artifact upload.
 - This validates the baseline/correlation source at the exact head and packages an installable debug APK. It does not prove live TSCM coverage, physical radio behavior, or runtime operation on the user's phone.
+ 
+## 42. Automatic backend discovery and C6 process isolation — 2026-12-11
+
+- Mainline commit `35d05c6ce11d19d00fa1ebd1754bc59237777b19` restores automatic embedded ESP32-C6 startup and places `C6SimulationService` in the dedicated Android process `:c6`. The external classic ESP32 VirtualESP32 IPC path remains intact; the client supports both the external `dev.virtualesp32.VirtualEsp32BridgeService` and the embedded C6 service.
+- Build #1047 / run `48821602141` validated that exact source SHA. JVM report: 645 tests, 0 failures, 1 ignored. APK artifact `ghosttap-debug`, ID `16544022061`; extracted APK size 62,590,494 bytes; SHA-256 `5af7d2cb567a81631c51cfaae7d74e84f941d1da84e27b6800620df783880b72`. Workflow verified embedded C6 classes and native linkage. CI success does not prove the reported five-second crash is resolved on the owner's phone.
+- Follow-on source change: GhostTap now runs Termux's install/permission/bridge/tool probe automatically at app startup through `TermuxViewModel.autoDiscoverOnce()`, then reads the resulting live capability state through the existing shared Termux gate. It also asks Shizuku for authorization automatically when its binder is already running, and binds the existing UserService when permission is granted. Missing Termux/Shizuku or denied permissions remain explicit unavailable states; no backend is fabricated as ready.
+- Shizuku status wording now accurately reflects the existing typed write-operation surface rather than calling the service read-only.
