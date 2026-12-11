@@ -71,3 +71,12 @@
 - Build #1047 / Actions run `48821602141`: success; 645 JVM tests, 0 failures, 1 ignored; APK package and embedded C6 native-link checks passed.
 - APK SHA-256: `5af7d2cb567a81631c51cfaae7d74e84f941d1da84e27b6800620df783880b72`.
 - Startup auto-discovery commit: `c42a78f06bdfff65857236d7dd46468761109c3a`; build #1048 / run `48823137588` passed: 645 JVM tests, 0 failures, 1 ignored; APK package and embedded C6 native-link checks passed. APK size 62,590,494 bytes; SHA-256 `e573d91d6bfedbf3f993deba289d8818d94e2f1acaa1d121caaf4039e91c9c68`; artifact ID `16543283343`.
+
+
+## 10. Current unified-runtime checkpoint — 2026-12-11
+
+The current canonical state is build #1057 on GhostTap `main` at `aeeb373be8e0492da1f487ec74da6ccc0d9d3532`. CI passed 661 JVM tests (0 failures, 1 ignored), Android packaging, both embedded ESP32 native runtimes, firmware assets, and VirtualESP32 protocol/image conformance.
+
+The architecture remains one GhostTap command center and one operation/intelligence core. Classic ESP32 QEMU and ESP32-C6 are both embedded in the GhostTap APK, isolated in separate processes and started on demand. The standalone VirtualESP32 APK is not required. Shizuku shell execution and the corrected Wi-Fi UNKNOWN-security flow are now part of mainline. Termux remains an external execution host with its Android RUN_COMMAND authorization.
+
+The complete source disposition—including iNTERCEPT, ESP32sim, VirtualESP32, Termux-IRBlaster, FlipperZeroEmu, TermuxFlipper, Unleashed firmware, Levoit and the UART PCB archives—is maintained in [UNIFIED-ENGINE-SOURCE-MATRIX.md](UNIFIED-ENGINE-SOURCE-MATRIX.md). This ledger does not claim every external source is fully ported; partial and pending items are called out there.

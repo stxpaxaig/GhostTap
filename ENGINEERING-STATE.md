@@ -483,3 +483,37 @@ Ghost Tap software can be designed and implemented here, but physical hardware c
 - JVM suite: 645 tests, 0 failures, 1 ignored. Android APK package and embedded ESP32-C6 class/native-link verification passed.
 - APK artifact ID `16543283343`; extracted APK `/mnt/data/ghosttap1048-app-debug.apk`; size 62,590,494 bytes; SHA-256 `e573d91d6bfedbf3f993deba289d8818d94e2f1acaa1d121caaf4039e91c9c68`.
 - This build contains automatic Termux discovery and automatic Shizuku authorization request when the Shizuku binder is already active. It does not prove the five-second crash is resolved on the owner's device; phone runtime validation remains outstanding.
+
+
+## 45. 2026-12-11 — unified engine checkpoint and build #1057
+
+**Canonical main:** `aeeb373be8e0492da1f487ec74da6ccc0d9d3532`  
+**CI run:** #1057 / `48857695951`  
+**Result:** Android APK packaging succeeded; embedded Classic ESP32/QEMU and ESP32-C6 libraries/firmware checks succeeded; VirtualESP32 protocol and firmware-image conformance checks succeeded; JVM suite: 661 tests, 0 failures, 1 ignored.  
+**Installable APK SHA-256:** `69ed9f48d4d832b6a88cc675bf502a276314f28d59ed52ba896f5b6b54d92911`.
+
+### Mainline changes included
+
+- Raw Flipper `.ir` file parsing and validated one-shot Termux:API infrared transmission; explicit transmit operation, hardware emitter check, carrier/timing validation and no repeat loop.
+- Cross-encounter evidence correlation and anonymous environmental TSCM baseline capture/compare; existing WorldEncounter/VNIC memory is reused and simulated/reference evidence is not treated as physical.
+- Classic ESP32 QEMU runtime is embedded in GhostTap, isolated in process `:classic`, and started on demand. Status queries do not boot the guest or promote an idle query service to a foreground service.
+- ESP32-C6 `esp32sim` runtime is embedded, isolated in process `:c6`, and started on demand. MainActivity no longer starts the C6 demo at app launch; idle status queries do not keep a foreground service alive.
+- GhostTap is the single installer for both embedded ESP32 engines. The standalone VirtualESP32 APK remains an optional legacy/reference artifact only.
+- Shizuku/Sui now has an explicit user-supplied shell-command path, exit-status parsing and automatic permission prompting when the Shizuku binder is already active. Shell UID is not misrepresented as root.
+- Wi-Fi security `UNKNOWN` is no longer presented as a confirmed password requirement. GhostTap tries a password-free connection first and offers a password retry after Android rejects the attempt.
+- The November complete-source ZIP, binaries ZIP, VirtualESP32 archive, AndroidForge history, iNTERCEPT directive, IR, Flipper, Unleashed, Levoit and UART hardware archives are being reconciled in `docs/UNIFIED-ENGINE-SOURCE-MATRIX.md`.
+
+### Runtime verification boundary
+
+Build #1057 is CI-verified, not yet proven on the user's Android device. In particular, the prior report that build #1044 exited to Android Home after several seconds is not declared fixed solely by a CI build. Build #1057 removes automatic Classic QEMU and C6 runtime startup from app launch; device launch and hardware behavior still need on-device validation.
+
+### Current next engineering work
+
+1. Complete the FlipperZeroEmu headless Termux/proot integration and validate it against the pinned upstream source.
+2. Port Termux-IRBlaster protocol encoders and Flipper-IRDB lookup into the existing one-shot IR transport.
+3. Finish the iNTERCEPT source-level route/utility/dataset/config/test disposition matrix.
+4. Reconcile the UART KiCad project and manufacturing Gerbers; do not manufacture from the mismatched archives.
+5. Validate Levoit protocol compatibility against the actual 201S hardware.
+6. Replace remaining Termux helper-script dependency with a direct RUN_COMMAND adapter and automatic setup where Android/Termux permits it.
+
+See `docs/UNIFIED-ENGINE-SOURCE-MATRIX.md` for source pins, current dispositions and remaining work.
