@@ -67,6 +67,54 @@ public class BridgeCommandReceiver extends BroadcastReceiver {
         sendEvent(context, i);
     }
 
+    /** Ensure a real Classic ESP32 guest is ready for the requested operation.
+     * The bundled, validated MicroPython image is the first-run default; a
+     * user-imported image always takes precedence. */
+    private boolean ensureFirmwareAvailable(Context context) throws Exception {
+        VirtualHal hal = VirtualHal.get(context);
+        String path = hal.get("firmwareImagePath", "");
+        if (!path.isEmpty()) {
+            File existing = new File(path);
+            FirmwareImageManager.Inspection check = existing.isFile()
+                    ? FirmwareImageManager.inspect(existing) : null;
+            if (check != null && check.valid) return true;
+        }
+        FirmwareImageManager.Inspection imported =
+                FirmwareImageManager.importBuiltinAndInspect(context);
+        if (!imported.valid || imported.image == null) {
+            sendError(context, "Bundled Classic ESP32 firmware could not be prepared: " + imported.summary);
+            return false;
+        }
+        hal.put("firmwareImagePath", imported.image.getAbsolutePath());
+        hal.put("firmwareImageSummary", imported.summary);
+        hal.log("EMU", imported.summary + "; default firmware prepared automatically");
+        Intent loaded = new Intent("dev.virtualesp32.event.FIRMWARE_LOADED");
+        loaded.putExtra("fileName", "virtualesp32-test-micropython-4mb.bin");
+        loaded.putExtra("filePath", imported.image.getAbsolutePath());
+        loaded.putExtra("fileSize", imported.image.length());
+        loaded.putExtra("imageType", "Bundled Classic ESP32 MicroPython merged flash image");
+        loaded.putExtra("validationSummary", imported.summary);
+        loaded.putExtra("isBuiltin", true);
+        sendEvent(context, loaded);
+        return true;
+    }
+
+    private boolean ensureGuestRunning(Context context) throws Exception {
+        if (FirmwareEmulatorRuntime.running()) return true;
+        if (!ensureFirmwareAvailable(context)) return false;
+        ensureBusListener(context.getApplicationContext());
+        VirtualHal hal = VirtualHal.get(context);
+        String path = hal.get("firmwareImagePath", "");
+        String result = FirmwareEmulatorRuntime.start(context, new File(path));
+        if (!"running".equals(result) || !FirmwareEmulatorRuntime.running()) {
+            sendError(context, "Classic ESP32/QEMU did not reach running state (" +
+                    FirmwareEmulatorRuntime.status() + "; " + result + ")");
+            return false;
+        }
+        sendEvent(context, new Intent("dev.virtualesp32.event.GUEST_STARTED"));
+        return true;
+    }
+
     @Override public void onReceive(Context context, Intent intent) {
         log(context, "RECEIVER FIRED");
         if (intent == null || intent.getAction() == null) {
@@ -176,22 +224,11 @@ public class BridgeCommandReceiver extends BroadcastReceiver {
                     break;
                 }
                 case "dev.virtualesp32.action.START_GUEST": {
-                    VirtualHal hal = VirtualHal.get(context);
-                    String path = hal.get("firmwareImagePath", "");
-                    if (path.isEmpty()) {
-                        sendError(context, "START failed: no firmware imported in VirtualESP32 app");
-                        log(context, "START FAILED: no firmware path");
-                        break;
+                    if (ensureGuestRunning(context)) {
+                        log(context, "START OK: embedded QEMU runtime confirmed running");
+                    } else {
+                        log(context, "START FAILED: embedded QEMU runtime did not start");
                     }
-                    ensureBusListener(context.getApplicationContext());
-                    String result = FirmwareEmulatorRuntime.start(context, new File(path));
-                    if (!"running".equals(result) || !FirmwareEmulatorRuntime.running()) {
-                        sendError(context, "START failed: runtime did not reach running state (" + result + ")");
-                        log(context, "START FAILED: runtime state=" + FirmwareEmulatorRuntime.status() + " result=" + result);
-                        break;
-                    }
-                    sendEvent(context, new Intent("dev.virtualesp32.event.GUEST_STARTED"));
-                    log(context, "START OK: runtime confirmed running");
                     break;
                 }
                 case "dev.virtualesp32.action.STOP_GUEST": {
@@ -208,31 +245,25 @@ public class BridgeCommandReceiver extends BroadcastReceiver {
                 // proceed never tears down a running guest. GUEST_RESET is sent only when
                 // the restart actually reaches running.
                 case "dev.virtualesp32.action.RESET_GUEST": {
-                    VirtualHal hal = VirtualHal.get(context);
-                    String path = hal.get("firmwareImagePath", "");
-                    if (path.isEmpty()) {
-                        sendError(context, "RESET failed: no firmware imported in VirtualESP32 app");
-                        log(context, "RESET FAILED: no firmware path");
-                        break;
+                    try {
+                        if (!ensureFirmwareAvailable(context)) break;
+                        FirmwareEmulatorRuntime.stop();
+                        if (ensureGuestRunning(context)) {
+                            sendEvent(context, new Intent("dev.virtualesp32.event.GUEST_RESET"));
+                            log(context, "RESET OK: embedded runtime confirmed running");
+                        }
+                    } catch (Exception e) {
+                        sendError(context, "RESET failed: " + e.getMessage());
+                        log(context, "RESET FAILED: " + e);
                     }
-                    FirmwareEmulatorRuntime.stop();
-                    ensureBusListener(context.getApplicationContext());
-                    String result = FirmwareEmulatorRuntime.start(context, new File(path));
-                    if (!"running".equals(result) || !FirmwareEmulatorRuntime.running()) {
-                        sendError(context, "RESET failed: runtime did not return to running state (" + result + ")");
-                        log(context, "RESET FAILED: runtime state=" + FirmwareEmulatorRuntime.status() + " result=" + result);
-                        break;
-                    }
-                    sendEvent(context, new Intent("dev.virtualesp32.event.GUEST_RESET"));
-                    log(context, "RESET OK: runtime confirmed running");
                     break;
                 }
                 case "dev.virtualesp32.action.SEND_UART": {
                     String data = intent.getStringExtra("data");
                     if (data == null) data = "";
-                    if (!FirmwareEmulatorRuntime.running() || !FirmwareEmulatorRuntime.writeUart(data + "\n")) {
-                        sendError(context, "SEND_UART failed: guest UART is not connected");
-                        log(context, "SEND_UART FAILED: guest not connected");
+                    if (!ensureGuestRunning(context) || !FirmwareEmulatorRuntime.writeUart(data + "\n")) {
+                        sendError(context, "SEND_UART failed: embedded guest UART is not connected");
+                        log(context, "SEND_UART FAILED: embedded guest not connected");
                     } else {
                         log(context, "SEND_UART OK: " + data);
                     }
@@ -241,8 +272,8 @@ public class BridgeCommandReceiver extends BroadcastReceiver {
                 case "dev.virtualesp32.action.WRITE_GPIO": {
                     int pin = intent.getIntExtra("pin", -1);
                     boolean high = intent.getBooleanExtra("high", false);
-                    if (!FirmwareEmulatorRuntime.running()) {
-                        sendError(context, "WRITE_GPIO failed: guest is not running");
+                    if (!ensureGuestRunning(context)) {
+                        log(context, "WRITE_GPIO FAILED: embedded guest could not start");
                     } else if (pin == 4) {
                         try {
                             ClassicEsp32QemuBackend.nativeSetGpio4(high ? 1 : 0);
@@ -279,8 +310,8 @@ public class BridgeCommandReceiver extends BroadcastReceiver {
                 }
                 case "dev.virtualesp32.action.READ_GPIO": {
                     int pin = intent.getIntExtra("pin", -1);
-                    if (!FirmwareEmulatorRuntime.running()) {
-                        sendError(context, "READ_GPIO failed: guest is not running");
+                    if (!ensureGuestRunning(context)) {
+                        log(context, "READ_GPIO FAILED: embedded guest could not start");
                     } else if (pin == 2) {
                         int value;
                         try { value = ClassicEsp32QemuBackend.nativeGetGpio2(); }

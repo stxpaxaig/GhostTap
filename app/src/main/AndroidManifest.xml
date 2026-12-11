@@ -28,6 +28,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -115,6 +116,34 @@
             android:name=".KiwiSdrPlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Classic Xtensa ESP32/QEMU runtime is embedded in this APK. The command
+             receiver is private to this app; no separate VirtualESP32 installation or
+             cross-app IPC setup is required. -->
+        <receiver
+            android:name="dev.virtualesp32.BridgeCommandReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="dev.virtualesp32.action.LOAD_FIRMWARE" />
+                <action android:name="dev.virtualesp32.action.EJECT_FIRMWARE" />
+                <action android:name="dev.virtualesp32.action.USE_BUILTIN_FIRMWARE" />
+                <action android:name="dev.virtualesp32.action.START_GUEST" />
+                <action android:name="dev.virtualesp32.action.STOP_GUEST" />
+                <action android:name="dev.virtualesp32.action.RESET_GUEST" />
+                <action android:name="dev.virtualesp32.action.SEND_UART" />
+                <action android:name="dev.virtualesp32.action.WRITE_GPIO" />
+                <action android:name="dev.virtualesp32.action.QUERY_STATUS" />
+                <action android:name="dev.virtualesp32.action.READ_GPIO" />
+            </intent-filter>
+        </receiver>
+        <service
+            android:name="dev.virtualesp32.VirtualDeviceService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+        <service
+            android:name="dev.virtualesp32.VirtualEsp32BridgeService"
+            android:exported="false" />
 
         <!-- ESP32sim C6 engine is embedded in Ghost Tap; no companion app required. -->
         <service

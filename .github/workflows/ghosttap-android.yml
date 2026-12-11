@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "app/**"
+      - "virtual-esp32/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - "gradle/**"
@@ -14,6 +15,7 @@ on:
   pull_request:
     paths:
       - "app/**"
+      - "virtual-esp32/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - "gradle/**"
@@ -98,6 +100,17 @@ jobs:
           cp esp32sim-src/web/wasm/fw/public/c6-contiki-ptable.bin virtual-esp32/app/src/main/assets/c6-sim/
           cp esp32sim-src/web/wasm/fw/public/c6-contiki.bin virtual-esp32/app/src/main/assets/c6-sim/
 
+      - name: Prepare verified Classic ESP32/QEMU runtime for embedding
+        working-directory: virtual-esp32
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :app:prepareVirtualEsp32RuntimeAssets
+          mkdir -p ../app/src/main/jniLibs/arm64-v8a
+          cp app/build/generated/qemuJniLibs/arm64-v8a/libesp32_qemu_android.so ../app/src/main/jniLibs/arm64-v8a/
+          cp app/src/main/assets/esp32-v3-rom.bin ../app/src/main/assets/
+          cp app/src/main/assets/esp32-v3-rom-app.bin ../app/src/main/assets/
+          test -s ../app/src/main/assets/virtualesp32-test-micropython-4mb.bin
+
       - name: Build Ghost Tap debug APK
         run: |
           chmod +x ./gradlew
@@ -113,6 +126,10 @@ jobs:
           "$DEXDUMP" -f /tmp/ghosttap-dex/classes*.dex > /tmp/ghosttap-dexdump.txt
           grep -Fq "Ldev/virtualesp32/C6SimulationService;" /tmp/ghosttap-dexdump.txt
           grep -Fq "Ldev/virtualesp32/C6SimulationRuntime;" /tmp/ghosttap-dexdump.txt
+          # Classic Xtensa ESP32/QEMU is part of the same Ghost Tap APK.
+          grep -Fq "Ldev/virtualesp32/BridgeCommandReceiver;" /tmp/ghosttap-dexdump.txt
+          grep -Fq "Ldev/virtualesp32/FirmwareEmulatorRuntime;" /tmp/ghosttap-dexdump.txt
+          grep -Fq "Ldev/virtualesp32/ClassicEsp32QemuBackend;" /tmp/ghosttap-dexdump.txt
           NDK="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
           LLVM_READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           for ABI in arm64-v8a armeabi-v7a; do
@@ -125,7 +142,13 @@ jobs:
               exit 1
             fi
           done
-          echo "C6 Java classes and both ABI native dependency chains are packaged correctly"
+          # The arm64 APK also carries the real Xtensa/QEMU backend and its ROM assets.
+          unzip -p "$APK" "lib/arm64-v8a/libesp32_qemu_android.so" > /tmp/ghosttap-libs/libesp32_qemu_android.so
+          "$LLVM_READELF" -h /tmp/ghosttap-libs/libesp32_qemu_android.so >/dev/null
+          unzip -l "$APK" | grep -Fq "assets/esp32-v3-rom.bin"
+          unzip -l "$APK" | grep -Fq "assets/esp32-v3-rom-app.bin"
+          unzip -l "$APK" | grep -Fq "assets/virtualesp32-test-micropython-4mb.bin"
+          echo "GhostTap APK contains C6 and Classic Xtensa/QEMU engines, both native runtimes, bridge classes and firmware assets"
 
       - name: Upload Ghost Tap debug APK
         uses: actions/upload-artifact@v4
