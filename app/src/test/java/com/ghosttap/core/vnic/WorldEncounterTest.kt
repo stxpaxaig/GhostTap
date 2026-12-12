@@ -117,6 +117,34 @@ class WorldEncounterTest {
         }
     }
 
+    @Test fun repeatedSensorSamplesRefreshOneEvidenceRecordInsteadOfGrowingHistory() {
+        WorldEncounterRegistry.clear()
+        try {
+            val first = ScanTarget(
+                id = "sensor:1",
+                name = "Motion sensor",
+                type = TargetType.SENSOR,
+                identity = mapOf("vendor" to "Example", "version" to "1", "power_mA" to "0.2"),
+                watchValues = mapOf("values" to "[0.1, 0.2, 0.3]"),
+                lastSeenMs = 1_700_000_000_000L
+            )
+            val second = first.copy(
+                watchValues = mapOf("values" to "[0.4, 0.5, 0.6]"),
+                lastSeenMs = first.lastSeenMs + 1_000L
+            )
+
+            val firstEncounter = WorldEncounterRegistry.observeScanTarget(first)
+            val refreshed = WorldEncounterRegistry.observeScanTarget(second)
+
+            assertEquals(1, firstEncounter.evidence.size)
+            assertEquals(1, refreshed.evidence.size)
+            assertEquals(second.lastSeenMs, refreshed.evidence.single().observedAt)
+            assertEquals("UNKNOWN", refreshed.identity)
+        } finally {
+            WorldEncounterRegistry.clear()
+        }
+    }
+
     @Test fun encounterMemoryRetainsEpisodesAndVerifiedFactsWithoutDuplicates() = runBlocking {
         val memory = InMemoryVnicMemory()
         val evidence = WorldEvidence(
