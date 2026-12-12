@@ -7,6 +7,8 @@ import com.ghosttap.core.vnic.WorldDomain
 import com.ghosttap.core.vnic.WorldEvidence
 import com.ghosttap.core.vnic.WorldEvidenceGrade
 import com.ghosttap.core.vnic.WorldEvidenceIngestion
+import com.ghosttap.core.vnic.ProviderRuntimeRegistry
+import com.ghosttap.core.vnic.ProviderRuntimeState
 import java.util.concurrent.ConcurrentHashMap
 
 /** Live connection inventory. A session is live only while its transport owns a usable native handle. */
@@ -176,6 +178,32 @@ class ConnectionEngine(
         onChanged(snapshot)
         runCatching {
             val transport = snapshot.transport.uppercase()
+            val providerId = when {
+                transport.contains("BLE") -> "android.bluetooth.ble"
+                transport.contains("BLUETOOTH") || transport.contains("RFCOMM") -> "android.bluetooth.classic"
+                transport.contains("USB") || transport.contains("SERIAL") -> "android.usb.serial"
+                transport.contains("TCP") || transport.contains("NETWORK") -> "android.wifi.scan"
+                transport.contains("KIWISDR") -> "reference.kiwisdr"
+                else -> null
+            }
+            if (providerId != null && ProviderRuntimeRegistry.get(providerId) != null) {
+                val live = snapshot.state == ConnectionState.CONNECTED && hasHandle(snapshot.id)
+                val nextState = when {
+                    live -> ProviderRuntimeState.CONNECTED
+                    snapshot.state in setOf(ConnectionState.CONNECTING, ConnectionState.RECONNECTING) ->
+                        ProviderRuntimeState.DISCOVERING
+                    snapshot.state in setOf(ConnectionState.DISCONNECTED, ConnectionState.CLOSED) ->
+                        ProviderRuntimeState.INITIALIZED
+                    snapshot.state == ConnectionState.DEGRADED -> ProviderRuntimeState.DEGRADED
+                    else -> ProviderRuntimeState.INITIALIZED
+                }
+                ProviderRuntimeRegistry.transition(
+                    providerId,
+                    nextState,
+                    if (live) "A native transport handle is live for session ${snapshot.id}."
+                    else "${snapshot.transport} session ${snapshot.state.name}: ${snapshot.detail}"
+                )
+            }
             val (domain, channel) = when {
                 transport.contains("BLE") -> WorldDomain.RADIO to WorldChannel.BLE
                 transport.contains("BLUETOOTH") || transport.contains("RFCOMM") ->
