@@ -67,24 +67,30 @@ class MainActivity : ComponentActivity() {
             setOf(Manifest.permission.ACCESS_FINE_LOCATION)
         }
         val discoveryDenied = discoveryPermissions.filter { grants[it] == false }
-        vm.onPermissionsResult(discoveryDenied)
-
-        val wifiPermissionsGranted =
-            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (wifiPermissionsGranted) {
-            netVm.scanWifiNetworks()
-        }
         val pending = pendingBluetoothAction
         if (pending != null) {
             pendingBluetoothAction = null
-            val bluetoothDenied = discoveryDenied.isNotEmpty()
             val scanGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
                     ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
             } else {
                 ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             }
-            if (!bluetoothDenied && scanGranted) pending()
+            if (discoveryDenied.isEmpty() && scanGranted) {
+                // Let the queued DISCOVER action set its full-discovery mode
+                // before startScan begins; don't race it with a generic scan.
+                pending()
+            } else {
+                vm.onPermissionsResult(discoveryDenied)
+            }
+        } else {
+            vm.onPermissionsResult(discoveryDenied)
+        }
+
+        val wifiPermissionsGranted =
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (wifiPermissionsGranted) {
+            netVm.scanWifiNetworks()
         }
     }
 
