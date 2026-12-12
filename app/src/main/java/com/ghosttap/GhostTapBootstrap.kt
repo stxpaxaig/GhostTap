@@ -306,7 +306,7 @@ object GhostTapBootstrap {
             ProviderRuntimeState.REGISTERED, setOf(WorldChannel.SIMULATOR), "vesp32.")
         register("ghosttap.esp32.c6.simulator", "Embedded ESP32-C6 simulator",
             "C6 runtime is packaged and starts for simulator tasks; it is not a physical radio adapter.",
-            ProviderRuntimeState.REGISTERED, setOf(WorldChannel.SIMULATOR), "esp32.")
+            ProviderRuntimeState.REGISTERED, setOf(WorldChannel.SIMULATOR), "esp32c6.")
 
         // Existing reference providers are registered into the same source
         // lifecycle. They are invoked by relevant investigations, not spammed
