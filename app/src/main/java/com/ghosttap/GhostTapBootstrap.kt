@@ -314,12 +314,12 @@ object GhostTapBootstrap {
         // lifecycle. They are invoked by relevant investigations, not spammed
         // with unrelated network requests at every app launch.
         val referenceProviders = listOf(
-            Triple("reference.adsb", "ADS-B public aircraft feed", "intercept.adsb."),
-            Triple("reference.kiwisdr", "Public KiwiSDR receiver directory", "intercept.kiwi."),
-            Triple("reference.satnogs", "SatNOGS public satellite observations", "intercept.satnogs."),
-            Triple("reference.sigidwiki", "SigIDWiki signal references", "intercept.sigidwiki."),
-            Triple("reference.space-weather", "NOAA space-weather feed", "intercept.space-weather."),
-            Triple("reference.tle", "Satellite TLE catalog", "intercept.tle.")
+            Triple("reference.adsb", "ADS-B public aircraft feed", "intel.intercept.find-public-aircraft"),
+            Triple("reference.kiwisdr", "Public KiwiSDR receiver directory", "intel.intercept.find-remote-kiwisdr"),
+            Triple("reference.satnogs", "SatNOGS public satellite observations", "intel.intercept.lookup-satellite-transmitters"),
+            Triple("reference.sigidwiki", "SigIDWiki signal references", "intel.intercept.identify-signal"),
+            Triple("reference.space-weather", "NOAA space-weather feed", "intel.intercept.space-weather-briefing"),
+            Triple("reference.tle", "Satellite TLE catalog", "intel.intercept.predict-satellite-passes")
         )
         referenceProviders.forEach { (id, label, prefix) ->
             register(id, label,
@@ -328,7 +328,7 @@ object GhostTapBootstrap {
         }
         register("reference.remote-id", "Remote ID receiver / parser",
             "Remote ID messages are ingested only when received from an actual supported adapter or supplied capture.",
-            ProviderRuntimeState.REGISTERED, setOf(WorldChannel.OTHER), "intercept.remote-id.")
+            ProviderRuntimeState.REGISTERED, setOf(WorldChannel.OTHER), "intel.intercept.remote-id")
         register("reference.signal-parsers", "Offline signal identification and protocol parsers",
             "Offline parsers are available to relevant signal investigations; parser output remains a candidate/reference until verified.",
             ProviderRuntimeState.REGISTERED, setOf(WorldChannel.SUB_GHZ, WorldChannel.IEEE_802154), "intercept.signal.")
@@ -344,9 +344,7 @@ object GhostTapBootstrap {
         register("reference.tscm-baseline", "Anonymous environment baseline",
             "Compares aggregate channel/protocol/frequency signatures using existing VNIC episodic memory.",
             ProviderRuntimeState.REGISTERED, setOf(WorldChannel.OTHER), "intel.intercept.tscm.")
-        register("reference.remote-id", "Remote ID receiver / parser",
-            "Remote ID messages are ingested only when received from an actual supported adapter or supplied capture.",
-            ProviderRuntimeState.REGISTERED, setOf(WorldChannel.OTHER), "intel.intercept.remote-id")
+
         register("reference.signal-capture", "Flipper RAW Sub-GHz / IR analysis",
             "Imported files remain HYPOTHESIS evidence; live adapter captures retain their actual OBSERVED provenance.",
             ProviderRuntimeState.REGISTERED, setOf(WorldChannel.SUB_GHZ, WorldChannel.INFRARED), "intel.intercept.analyze-signal-capture")
