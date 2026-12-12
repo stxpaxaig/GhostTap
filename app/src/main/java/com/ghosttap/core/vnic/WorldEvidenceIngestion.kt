@@ -106,7 +106,8 @@ object WorldEvidenceIngestion {
             sourceFamily = provenance.sourceFamily,
             grade = normalized.grade,
             summary = normalized.summary,
-            sourceId = normalized.sourceId
+            sourceId = normalized.sourceId,
+            metadata = normalized.metadata
         )
         return encounter
     }
