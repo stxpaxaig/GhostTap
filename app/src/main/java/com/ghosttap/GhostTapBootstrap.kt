@@ -214,9 +214,7 @@ object GhostTapBootstrap {
             btState, setOf(WorldChannel.BLUETOOTH_CLASSIC), "spp.", "bluetooth.")
 
         val wifi = appContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        val wifiPermission = granted(Manifest.permission.ACCESS_FINE_LOCATION) &&
-            (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                granted(Manifest.permission.NEARBY_WIFI_DEVICES))
+        val wifiPermission = granted(Manifest.permission.ACCESS_FINE_LOCATION)
         val wifiState = when {
             wifi == null -> ProviderRuntimeState.HARDWARE_REQUIRED
             !wifiPermission -> ProviderRuntimeState.PERMISSION_REQUIRED
@@ -232,7 +230,7 @@ object GhostTapBootstrap {
             }, wifiState, setOf(WorldChannel.WIFI), "net.", "wifi.")
         register("android.mdns.nsd", "mDNS / DNS-SD discovery",
             "Android NSD discovery is started with the shared device-discovery session and its resolved services enter the same encounter registry.",
-            if (btPermissions) ProviderRuntimeState.INITIALIZED else ProviderRuntimeState.PERMISSION_REQUIRED,
+            ProviderRuntimeState.INITIALIZED,
             setOf(WorldChannel.MDNS_NSD), "net.", "nsd.")
 
         val usbManager = appContext.getSystemService(Context.USB_SERVICE) as? UsbManager
@@ -351,7 +349,7 @@ object GhostTapBootstrap {
         register("termux.flipperzeroemu", "FlipperZeroEmu / Unleashed virtual firmware",
             "Runs in Termux/PRoot/QEMU. Its GPIO, UART, IR, Sub-GHz, NFC and BLE results are simulated and never physical radio evidence.",
             if (termux.termuxInstalled && termux.hasRunPermission) ProviderRuntimeState.INITIALIZED
-            else ProviderRuntimeState.PERMISSION_REQUIRED,
+            else ProviderRuntimeState.DEGRADED,
             setOf(WorldChannel.SIMULATOR), "termux.flipperemu.")
         register("ghosttap.dynamic-capability", "Dynamic capability runtime",
             "Validated extensions execute through the existing capability and operation registries; registration remains approval-gated.",
