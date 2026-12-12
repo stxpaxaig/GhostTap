@@ -179,11 +179,11 @@ class ConnectionEngine(
         runCatching {
             val transport = snapshot.transport.uppercase()
             val providerId = when {
+                transport.contains("KIWISDR") -> "reference.kiwisdr"
                 transport.contains("BLE") -> "android.bluetooth.ble"
                 transport.contains("BLUETOOTH") || transport.contains("RFCOMM") -> "android.bluetooth.classic"
                 transport.contains("USB") || transport.contains("SERIAL") -> "android.usb.serial"
                 transport.contains("TCP") || transport.contains("NETWORK") -> "android.wifi.scan"
-                transport.contains("KIWISDR") -> "reference.kiwisdr"
                 else -> null
             }
             if (providerId != null && ProviderRuntimeRegistry.get(providerId) != null) {
@@ -204,7 +204,9 @@ class ConnectionEngine(
                     else "${snapshot.transport} session ${snapshot.state.name}: ${snapshot.detail}"
                 )
             }
+            val remoteReference = transport.startsWith("REMOTE_")
             val (domain, channel) = when {
+                transport.contains("KIWISDR") -> WorldDomain.RADIO to WorldChannel.HTTP_API
                 transport.contains("BLE") -> WorldDomain.RADIO to WorldChannel.BLE
                 transport.contains("BLUETOOTH") || transport.contains("RFCOMM") ->
                     WorldDomain.RADIO to WorldChannel.BLUETOOTH_CLASSIC
@@ -217,10 +219,10 @@ class ConnectionEngine(
                 else -> WorldDomain.OTHER to WorldChannel.OTHER
             }
             val liveHandle = hasHandle(snapshot.id)
-            val grade = if (snapshot.state == ConnectionState.CONNECTED && liveHandle) {
-                WorldEvidenceGrade.CONNECTED
-            } else {
-                WorldEvidenceGrade.OBSERVED
+            val grade = when {
+                remoteReference -> WorldEvidenceGrade.REFERENCE
+                snapshot.state == ConnectionState.CONNECTED && liveHandle -> WorldEvidenceGrade.CONNECTED
+                else -> WorldEvidenceGrade.OBSERVED
             }
             WorldEvidenceIngestion.publish(
                 targetId = snapshot.id,
