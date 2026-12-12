@@ -41,6 +41,8 @@ import com.ghosttap.core.vnic.WorldEvidence
 import com.ghosttap.core.vnic.WorldEvidenceGrade
 import com.ghosttap.core.vnic.EvidenceProvenance
 import com.ghosttap.core.vnic.WorldEvidenceIngestion
+import com.ghosttap.core.vnic.ProviderRuntimeRegistry
+import com.ghosttap.core.vnic.ProviderRuntimeState
 import com.ghosttap.core.QrCode
 import com.ghosttap.core.QrCodeEncoder
 import com.ghosttap.core.describeRssi
@@ -376,8 +378,10 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
             .getSystemService(Context.WIFI_SERVICE) as? WifiManager
         if (wifi == null) {
             wifiDiscoverNote = "This phone can't list Wi-Fi networks."
+            runCatching { ProviderRuntimeRegistry.transition("android.wifi.scan", ProviderRuntimeState.HARDWARE_REQUIRED, wifiDiscoverNote) }
             return
         }
+        runCatching { ProviderRuntimeRegistry.transition("android.wifi.scan", ProviderRuntimeState.DISCOVERING, "Android Wi-Fi scan requested; results will be ingested as OBSERVED evidence.") }
         registerWifiScanReceiver()
         val started = runCatching { wifi.startScan() }.getOrDefault(false)
         if (!started) {
@@ -480,6 +484,7 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
         if (results.isEmpty()) {
             wifiNetworks = emptyList()
             wifiDiscoverNote = "No Wi-Fi networks found — if location is off, the phone can't list networks."
+            runCatching { ProviderRuntimeRegistry.transition("android.wifi.scan", ProviderRuntimeState.DEGRADED, wifiDiscoverNote) }
             // PIECE 2 — Wi-Fi Analyzer: an empty scan is still an
             // answer for the check that asked for it — say so and
             // clear the pending flag so a later scan can't fire it.
@@ -505,6 +510,7 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
             )
         }
         wifiNetworks = infos
+        runCatching { ProviderRuntimeRegistry.transition("android.wifi.scan", ProviderRuntimeState.READY, "Wi-Fi scan completed with ${infos.size} observed network(s); each was published to the shared world model.") }
         infos.forEach { info ->
             val id = "wifi:${info.bssid.ifBlank { info.ssid }}"
             WorldEvidenceIngestion.publish(
