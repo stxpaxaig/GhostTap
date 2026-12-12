@@ -546,3 +546,18 @@ See `docs/UNIFIED-ENGINE-SOURCE-MATRIX.md` for source pins, current dispositions
 - Build run `48948207211` (#1065) was cancelled by the subsequent source push while still building the embedded C6 runtime; it did not complete APK or JVM validation and must not be counted as a failure or success.
 - Latest source-validation run is `48948383169` (#1066), triggered for code SHA `2786460040c7b3a436042b5d97655d4d5d191ef5`. It is the active validation run for the current code; docs-only state commits after that SHA do not change the app source.
 - Current mainline state-document commit: `783b6586d2ceb975d03280c0b7d07a801abc8f39`.
+
+
+## 19. Startup bootstrap integration — 2026-12-12
+
+The previous startup audit identified that operation-area registration and execution-peer wiring were owned by a Compose `LaunchedEffect`. The following source changes move that responsibility into Activity startup on canonical `main`:
+
+- `a751fde036202f0c63030451b556be2bff88c15d` — added `GhostTapBootstrap`, the idempotent startup owner for the existing seed/area operation catalog, Termux/Shizuku peer engines, Termux command runner, and live Termux plan gate.
+- `2a725b87933a9f3c91292574c753f4beb3c7e8e3` — invoke bootstrap from `MainActivity.onCreate` before UI composition and before VNIC attachment.
+- `286886dd4d61144f43159d1c897e699d52bd7f2b` and `9b38260f549dc5d8335788e000976c82b15b2dbc` — remove operation-area registration and peer-engine setup from the Compose effect; the effect now binds the already-registered operations to the existing canonical `CapabilityRegistry`.
+- `8de394957434e1ea15c0e360f1f62022b1be4521` and `460ffdbc5efc5c13e47c6c51761ccea420524d3a` — move Termux auto-discovery and Shizuku access discovery from Compose into Activity startup after `setContent`.
+- Audit refresh: `e48af973e048de12e5ad8844fdc7ca4c4440dbfa`.
+
+This is an architecture change, not a UI-only repair. It preserves all existing operation areas and providers. The remaining gap is that publishing the operations into `CapabilityRegistry` still occurs after the UI constructs the live `OperationContext`; the next step is to decouple that publication from navigation/UI ownership without duplicating the canonical registry. A complete provider lifecycle/status registry is also still required.
+
+CI runs `48948482987`, `48948493391`, and `48948517588` were cancelled by subsequent pushes while the workflow concurrency group was active. They are not build successes or code failures. The validation run for the latest app-source commit `460ffdbc5efc5c13e47c6c51761ccea420524d3a` is `48948524706` (#1072); refresh its final job results and artifacts before offering an APK.
