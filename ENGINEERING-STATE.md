@@ -527,3 +527,14 @@ See `docs/UNIFIED-ENGINE-SOURCE-MATRIX.md` for source pins, current dispositions
 - Commit `8c8da8246f819fd8953f5a8b653d93021f6f1a8d` adds a regression test that sends repeated samples for the same Android sensor target and asserts one evidence record remains, freshness advances, and identity remains UNKNOWN.
 - No provider, protocol, capability, adapter, operation, source, or execution path was removed or disabled. No protected baseline file was edited.
 - CI run `48917832172` targets the exact test commit above. Status at this checkpoint: queued; APK build and JVM tests are not yet claimed as passed. Passing CI will not replace a fresh on-device crash check.
+
+
+## 18. Mainline architecture/startup audit — 2026-12-12
+
+- Canonical mainline has advanced beyond the older checkpoint above. The detailed current source audit is now `docs/MAINLINE-ARCHITECTURE-BOOTSTRAP-AUDIT.md`; read it together with `ENGINEERING-PROTOCOL.md` and `GHOST-TAP-UNIFIED-INTELLIGENCE.md`.
+- Audit commit: `6babb1dac4e46bc45768ef3c5afd749daa3f7079` — “Add mainline architecture and startup audit”.
+- Current code fix immediately preceding the audit: `81adf781dcf54ca149241bb8838f11031879cead` — `VirtualEsp32Screen` now handles the new truthful `Listening` IPC state exhaustively. The prior `e5d96a5` build had failed both compile jobs on this missing sealed-state branch.
+- Follow-up CI run `48948207211` is for exact source SHA `81adf781dcf54ca149241bb8838f11031879cead`; its final build/test/artifact result must be refreshed before an APK is offered.
+- Startup audit finding: `MainActivity` constructs the ESP32 client and forces the VNIC attachment; `IntelEngine` registers its provider capabilities; however the complete OperationRegistry seed/area catalog, peer-engine registration, Termux runner/gate, and Termux/Shizuku discovery are still initialized inside `GhostTapApp`'s Compose `LaunchedEffect`. This is a real architectural split and the next cross-cutting implementation task is one idempotent startup/bootstrap owner, not another scanner screen.
+- Source lifecycle distinctions and current provider coverage are recorded in the audit. Do not call every provider “running” at startup: BLE and NSD discovery are task/permission gated; NFC needs a physical tag; USB needs attached hardware and permission; Termux/Shizuku need installed/authorized peers; embedded simulators are not physical radios; remote research should be initialized and invoked when relevant, not indiscriminately queried at boot.
+- No subsystem or protocol was removed or downgraded in these commits. No physical device communication is claimed from this work.
