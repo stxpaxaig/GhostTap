@@ -124,17 +124,26 @@ class MainActivity : ComponentActivity() {
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         vm.handleNfcIntent(intent)
 
-        // Register the complete operation catalog and execution peers before
-        // composing the UI. Compose will only bind the live OperationContext
-        // and publish these already-registered operations to CapabilityRegistry.
-        GhostTapBootstrap.initialize(termuxVm, shizukuVm, netVm)
         val vesp32Client = VirtualEsp32Client(applicationContext)
-        // Register the embedded Classic ESP32 bridge as the app opens; VNIC
-        // and the operation registry receive the same live client immediately.
+        // Attach the existing embedded runtime before publishing operations so
+        // the canonical operation context sees the same client as VNIC/Intel.
         vesp32Client.connect()
-        // The C6 engine is embedded but remains idle until a C6 task needs it.
-        // Its service starts automatically on demand in the isolated :c6 process.
         intelVm.attachVesp32(vesp32Client)
+
+        // Complete catalog + capability publication now, before Compose.
+        // The bootstrap owns the one canonical OperationContext and rebinds it
+        // to these retained ViewModels on Activity recreation.
+        GhostTapBootstrap.initialize(
+            appContext = applicationContext,
+            ble = vm,
+            usb = usbVm,
+            network = netVm,
+            visual = visualIntelVm,
+            intel = intelVm,
+            vesp32 = vesp32Client,
+            termux = termuxVm,
+            shizuku = shizukuVm
+        )
 
         setContent {
             GhostTapApp(
