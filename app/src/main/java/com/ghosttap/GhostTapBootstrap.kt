@@ -32,6 +32,7 @@ import com.ghosttap.core.ops.registerPiece2Operations
 import com.ghosttap.core.ops.registerSeedOperations
 import com.ghosttap.core.ops.registerAreaTermuxOperations
 import com.ghosttap.termux.TermuxCapabilityState
+import com.ghosttap.accessibility.GhostTapAccessibilityService
 
 /**
  * UI actions are late-bound delegates. The canonical OperationContext can
@@ -259,6 +260,35 @@ object GhostTapBootstrap {
                 ProviderRuntimeState.DEGRADED -> "NFC hardware is present but NFC is switched off."
                 else -> "Reader mode is enabled with Activity resume; a physical tag is required for observations."
             }, nfcState, setOf(WorldChannel.NFC), "nfc.")
+
+        register("android.nfc.card-emulation", "NFC host card emulation",
+            when (nfcState) {
+                ProviderRuntimeState.HARDWARE_REQUIRED -> "This phone has no NFC controller for host card emulation."
+                ProviderRuntimeState.DEGRADED -> "NFC is switched off; host card emulation cannot receive reader APDUs."
+                else -> "Android HostApduService is registered. Reader interactions are recorded only when actual APDUs arrive."
+            }, nfcState, setOf(WorldChannel.NFC), "nfc.emulation")
+
+        val accessibilityEnabled = GhostTapAccessibilityService.isEnabled(appContext)
+        val accessibilityState = when {
+            !accessibilityEnabled -> ProviderRuntimeState.PERMISSION_REQUIRED
+            GhostTapAccessibilityService.instance != null -> ProviderRuntimeState.CONNECTED
+            else -> ProviderRuntimeState.INITIALIZED
+        }
+        register("android.accessibility.screen-control", "Android accessibility screen control",
+            when (accessibilityState) {
+                ProviderRuntimeState.PERMISSION_REQUIRED -> "Enable Ghost Tap Accessibility Service in Android Settings to use screen inspection and see-and-tap actions."
+                ProviderRuntimeState.CONNECTED -> "Ghost Tap Accessibility Service is connected and can execute authorized screen actions."
+                else -> "Accessibility service is enabled in Settings and will bind with the Android accessibility lifecycle."
+            }, accessibilityState, setOf(WorldChannel.ANDROID_API), "visual.see_and_tap")
+
+        val infraredState = if (termux.termuxInstalled && termux.hasRunPermission)
+            ProviderRuntimeState.INITIALIZED else ProviderRuntimeState.DEGRADED
+        register("android.infrared.consumer-ir", "Termux:API Consumer IR transmitter",
+            if (infraredState == ProviderRuntimeState.DEGRADED)
+                "Requires installed Termux with RUN_COMMAND permission; physical IR emitter and supported carrier range are checked before each one-shot transmission."
+            else
+                "One-shot raw IR operation is registered. Physical Consumer IR emitter, supported frequency and Termux:API are checked before transmission; target response is not inferred.",
+            infraredState, setOf(WorldChannel.INFRARED), "termux.infrared.")
 
         val sensors = appContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val sensorState = if (sensors?.getSensorList(Sensor.TYPE_ALL).isNullOrEmpty())
