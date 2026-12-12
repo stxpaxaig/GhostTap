@@ -60,6 +60,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.ghosttap.GhostTapViewModel
+import com.ghosttap.GhostTapRuntimeBindings
 import com.ghosttap.data.BaselineSnapshot
 import com.ghosttap.data.BaselineStore
 import com.ghosttap.data.LogEntry
@@ -148,36 +149,21 @@ fun GhostTapApp(
     // existing changes. Seeds register once; the runner is the single
     // execution path the entry screen uses.
     val opScope = rememberCoroutineScope()
-    // UNIFIED BUILD fix (#183) — LocalContext.current is a composable
-    // call, so it must run here, outside the remember calculation
-    // below; the remembered context just receives the plain value.
-    val bundledAppContext = LocalContext.current.applicationContext
-    val operationContext = remember(viewModel, usbViewModel, netViewModel, visualIntelVm, intelVm, termuxViewModel, shizukuViewModel) {
-        OperationContext(
-            ble = viewModel,
-            usb = usbViewModel,
-            net = netViewModel,
-            visual = visualIntelVm,
-            intel = intelVm,
-            engine = intelVm.engine,
-            vesp32 = vesp32Client,
-            termux = termuxViewModel,
-            shizuku = shizukuViewModel,
-            navigate = { route -> opScope.launch { nav.navigate(route) { launchSingleTop = true } } },
-            requestPermissions = onNeedPermissions,
-            selectFirmware = onSelectFirmware,
-            pickImage = onPickImage,
-            // UNIFIED BUILD (2026-11-18) — the app context, so an
-            // operation can read a bundled file (the Virtual ESP32
-            // software that ships inside Ghost Tap).
-            appContext = bundledAppContext
-        )
-    }
+    // The Activity bootstrap has already registered and published every
+    // operation against this canonical process-level context before Compose.
+    val operationContext = com.ghosttap.GhostTapBootstrap.requireOperationContext()
+    GhostTapRuntimeBindings.bindUi(
+        navigate = { route -> opScope.launch { nav.navigate(route) { launchSingleTop = true } } },
+        requestPermissions = onNeedPermissions,
+        selectFirmware = onSelectFirmware,
+        pickImage = onPickImage
+    )
     val operationRunner = remember(operationContext) { OperationRunner(operationContext) }
-    // The UI can appear before the one-time operation catalog is populated.
-    // Commands wait for the real catalog instead of racing startup and
-    // incorrectly reporting that Ghost Tap has no matching capability.
-    val operationCatalogReady = remember(operationContext) { mutableStateOf(false) }
+    // The catalog and capability projection are published synchronously by
+    // MainActivity bootstrap before setContent; this is not Compose-owned state.
+    val operationCatalogReady = remember(operationContext) {
+        mutableStateOf(OperationRegistry.all().isNotEmpty())
+    }
     // v3.2 — home command box state (DO-IT): the box runs the command
     // itself and reports what actually happened, line by line, right
     // under the box. No plan is ever shown, no step ever waits for a
@@ -194,15 +180,6 @@ fun GhostTapApp(
     // Wi-Fi scan runs once per session, so the status line is a real
     // answer instead of a stale default.
     val homeChecksRanState = remember { mutableStateOf(false) }
-    LaunchedEffect(operationContext) {
-        // GhostTapBootstrap has already registered the full operation catalog
-        // and execution peers in MainActivity before this UI was composed.
-        // This stage only binds the live screen-owned context to the canonical
-        // capability registry; it does not own provider/catalog startup.
-        OperationRegistry.publishToCapabilityRegistry(operationContext)
-        operationCatalogReady.value = OperationRegistry.all().isNotEmpty()
-
-    }
     // EXECUTE FIX (2026-11-17) — the tile opens its page FIRST, always.
     // Navigation used to wait on the screen op finishing (refresh, checks);
     // if that work failed silently the page never opened and the tap did
