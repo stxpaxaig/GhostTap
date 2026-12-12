@@ -429,7 +429,8 @@ fun VirtualEsp32Screen(
             Text(
                 "State: ${when (connState) {
                     is VirtualEsp32Client.ConnectionState.Disconnected -> "Not connected"
-                    is VirtualEsp32Client.ConnectionState.Connected -> "Connected"
+                    is VirtualEsp32Client.ConnectionState.Listening -> "Listening — waiting for a real status reply"
+                    is VirtualEsp32Client.ConnectionState.Connected -> "Connected — status reply received"
                 }}",
                 color = Dim, fontFamily = FontFamily.Monospace
             )
