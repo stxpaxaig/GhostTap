@@ -164,7 +164,7 @@ class ConnectionEngine(
     fun restoreRequired(id: String, transport: String, startedAtMs: Long, detail: String): ConnectionSnapshot {
         val t = now()
         return ConnectionSnapshot(id, transport, ConnectionState.RESTORE_REQUIRED, startedAtMs, t, detail = detail)
-            .also { sessions[id] = it; nativeHandles.remove(id); onChanged(it) }
+            .also { sessions[id] = it; nativeHandles.remove(id); emit(it) }
     }
 
     /**
