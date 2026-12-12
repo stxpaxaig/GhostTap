@@ -20,11 +20,13 @@ import org.json.JSONObject
 import com.ghosttap.core.IntelEvent
 import com.ghosttap.core.IntelEventBus
 
-/** Client for the Virtual ESP32 IPC bridge (Intent + broadcast based).
+/** Client for Ghost Tap's embedded Classic Xtensa/QEMU ESP32 runtime.
  *
- * Sends commands via explicit Intents to Virtual ESP32's bridge service,
- * receives live events via broadcasts. All UART/GPIO operations reach the
- * actual executing Xtensa firmware; nothing is simulated here. */
+ * Commands travel through the app-private Intent/broadcast bridge and are
+ * executed by the embedded QEMU firmware runtime. UART/GPIO behavior here
+ * belongs to the emulated ESP32 guest: it is useful for firmware and protocol
+ * testing, but it is not a physical ESP32 board, a real GPIO pin, or external
+ * radio hardware. Physical adapters have separate transport/session owners. */
 class VirtualEsp32Client(private val context: Context) {
 
     companion object {
