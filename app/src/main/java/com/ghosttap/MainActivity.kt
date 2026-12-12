@@ -123,6 +123,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         vm.handleNfcIntent(intent)
+
+        // Register the complete operation catalog and execution peers before
+        // composing the UI. Compose will only bind the live OperationContext
+        // and publish these already-registered operations to CapabilityRegistry.
+        GhostTapBootstrap.initialize(termuxVm, shizukuVm, netVm)
         val vesp32Client = VirtualEsp32Client(applicationContext)
         // Register the embedded Classic ESP32 bridge as the app opens; VNIC
         // and the operation registry receive the same live client immediately.
