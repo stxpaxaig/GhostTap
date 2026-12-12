@@ -322,7 +322,7 @@ object GhostTapBootstrap {
         referenceProviders.forEach { (id, label, prefix) ->
             register(id, label,
                 "Registered reference provider. Invoked by relevant world investigations; returned material remains REFERENCE evidence.",
-                ProviderRuntimeState.REGISTERED, setOf(WorldChannel.REPOSITORY), prefix)
+                ProviderRuntimeState.INITIALIZED, setOf(WorldChannel.REPOSITORY), prefix)
         }
         // KiwiSDR uses one reference directory plus a maintained remote
         // WebSocket session manager; all of its operations belong to this
@@ -342,26 +342,26 @@ object GhostTapBootstrap {
         )
         register("reference.remote-id", "Remote ID receiver / parser",
             "Remote ID messages are ingested only when received from an actual supported adapter or supplied capture.",
-            ProviderRuntimeState.REGISTERED, setOf(WorldChannel.OTHER), "intel.intercept.remote-id")
+            ProviderRuntimeState.INITIALIZED, setOf(WorldChannel.OTHER), "intel.intercept.remote-id")
         register("reference.signal-parsers", "Offline signal identification and protocol parsers",
             "Offline parsers are available to relevant signal investigations; parser output remains a candidate/reference until verified.",
-            ProviderRuntimeState.REGISTERED, setOf(WorldChannel.SUB_GHZ, WorldChannel.IEEE_802154), "intercept.signal.")
+            ProviderRuntimeState.INITIALIZED, setOf(WorldChannel.SUB_GHZ, WorldChannel.IEEE_802154), "intercept.signal.")
         register("reference.signal-guess", "Signal classification heuristics",
             "Frequency/modulation heuristics produce HYPOTHESIS candidates and never confirm a transmitter identity.",
-            ProviderRuntimeState.REGISTERED, setOf(WorldChannel.USER_SUPPLIED), "intel.intercept.identify-signal")
+            ProviderRuntimeState.INITIALIZED, setOf(WorldChannel.USER_SUPPLIED), "intel.intercept.identify-signal")
         register("reference.evidence-correlation", "Cross-source evidence correlation",
             "Correlates existing encounter evidence into unconfirmed links; does not merge identities or upgrade evidence.",
-            ProviderRuntimeState.REGISTERED, setOf(WorldChannel.OTHER), "intel.intercept.correlate-world-evidence")
+            ProviderRuntimeState.INITIALIZED, setOf(WorldChannel.OTHER), "intel.intercept.correlate-world-evidence")
         register("reference.orbit-prediction", "Satellite orbit and pass prediction",
             "Uses reference TLE data and orbital propagation to calculate predicted passes; predictions are not observations.",
-            ProviderRuntimeState.REGISTERED, setOf(WorldChannel.REPOSITORY), "intel.intercept.predict-satellite-passes")
+            ProviderRuntimeState.INITIALIZED, setOf(WorldChannel.REPOSITORY), "intel.intercept.predict-satellite-passes")
         register("reference.tscm-baseline", "Anonymous environment baseline",
             "Compares aggregate channel/protocol/frequency signatures using existing VNIC episodic memory.",
-            ProviderRuntimeState.REGISTERED, setOf(WorldChannel.OTHER), "intel.intercept.tscm.")
+            ProviderRuntimeState.INITIALIZED, setOf(WorldChannel.OTHER), "intel.intercept.tscm.")
 
         register("reference.signal-capture", "Flipper RAW Sub-GHz / IR analysis",
             "Imported files remain HYPOTHESIS evidence; live adapter captures retain their actual OBSERVED provenance.",
-            ProviderRuntimeState.REGISTERED, setOf(WorldChannel.SUB_GHZ, WorldChannel.INFRARED), "intel.intercept.analyze-signal-capture")
+            ProviderRuntimeState.INITIALIZED, setOf(WorldChannel.SUB_GHZ, WorldChannel.INFRARED), "intel.intercept.analyze-signal-capture")
         register("termux.flipperzeroemu", "FlipperZeroEmu / Unleashed virtual firmware",
             "Runs in Termux/PRoot/QEMU. Its GPIO, UART, IR, Sub-GHz, NFC and BLE results are simulated and never physical radio evidence.",
             if (termux.termuxInstalled && termux.hasRunPermission) ProviderRuntimeState.INITIALIZED
