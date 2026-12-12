@@ -544,6 +544,7 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             val msg = "Bluetooth scan failed (code $errorCode). Try again."
             setStatus(msg)
             log("BLE", null, msg)
+            runCatching { ProviderRuntimeRegistry.transition("android.bluetooth.ble", ProviderRuntimeState.DEGRADED, msg) }
             pubErr("Bluetooth scan", msg)
         }
     }
@@ -631,10 +632,12 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                     }
                 }
                 BluetoothAdapter.ACTION_DISCOVERY_STARTED -> {
+                    runCatching { ProviderRuntimeRegistry.transition("android.bluetooth.classic", ProviderRuntimeState.DISCOVERING, "Bluetooth Classic inquiry is active.") }
                     setStatus("Looking for older Bluetooth devices…")
                     log("BT", null, "Classic discovery started")
                 }
                 BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> {
+                    runCatching { ProviderRuntimeRegistry.transition("android.bluetooth.classic", ProviderRuntimeState.READY, "Bluetooth Classic inquiry completed; observed devices remain in the shared encounter model.") }
                     setStatus("Finished looking for older Bluetooth devices.")
                     log("BT", null, "Classic discovery finished")
                 }
@@ -1123,10 +1126,18 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         val serviceTypes = listOf("_http._tcp.", "_https._tcp.", "_mqtt._tcp.")
         serviceTypes.forEach { type ->
             val listener = object : NsdManager.DiscoveryListener {
-                override fun onDiscoveryStarted(regType: String) = Unit
-                override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
-                override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
-                override fun onDiscoveryStopped(serviceType: String) = Unit
+                override fun onDiscoveryStarted(regType: String) {
+                    runCatching { ProviderRuntimeRegistry.transition("android.mdns.nsd", ProviderRuntimeState.DISCOVERING, "NSD discovery active for $regType.") }
+                }
+                override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                    runCatching { ProviderRuntimeRegistry.transition("android.mdns.nsd", ProviderRuntimeState.DEGRADED, "NSD discovery failed for $serviceType (code $errorCode).") }
+                }
+                override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
+                    runCatching { ProviderRuntimeRegistry.transition("android.mdns.nsd", ProviderRuntimeState.DEGRADED, "NSD stop failed for $serviceType (code $errorCode).") }
+                }
+                override fun onDiscoveryStopped(serviceType: String) {
+                    runCatching { ProviderRuntimeRegistry.transition("android.mdns.nsd", ProviderRuntimeState.STOPPED, "NSD discovery stopped for $serviceType.") }
+                }
                 override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
 
                 override fun onServiceFound(serviceInfo: NsdServiceInfo) {
