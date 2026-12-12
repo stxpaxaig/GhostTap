@@ -731,12 +731,26 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
                     capabilities = TermuxRegistry.applyProbeResult(capabilities, raw)
                         .map { it.copy(enabled = enabled[it.id] ?: true) }
                     statusLine = capabilitySummary()
+                    runCatching {
+                        ProviderRuntimeRegistry.transition(
+                            "android.peer.termux",
+                            ProviderRuntimeState.READY,
+                            "Live Termux probe completed: ${capabilities.count { it.state == TermuxCapabilityState.YES && it.enabled }} enabled capabilities."
+                        )
+                    }
                     viewModelScope.launch(Dispatchers.IO) {
                         runCatching { historyStore.saveProbe(raw) }
                     }
                 } else {
                     capabilities = capabilities.map { it.copy(state = TermuxCapabilityState.COULD_NOT_CHECK) }
                     statusLine = run.summary.ifBlank { "Termux capability probe did not return verifiable JSON." }
+                    runCatching {
+                        ProviderRuntimeRegistry.transition(
+                            "android.peer.termux",
+                            ProviderRuntimeState.DEGRADED,
+                            statusLine
+                        )
+                    }
                 }
             }
         }
