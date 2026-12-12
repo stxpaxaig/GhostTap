@@ -78,6 +78,32 @@ object GhostTapBootstrap {
             "Ghost Tap bootstrap has not created its canonical operation context."
         }
 
+    /** Start every permission-independent peer provider after Activity UI exists. */
+    fun startProviders(termux: TermuxViewModel, shizuku: ShizukuViewModel) {
+        termux.autoDiscoverOnce()
+        shizuku.requestAccessIfNeeded()
+    }
+
+    /**
+     * Route Android permission outcomes through one provider-start boundary.
+     * A queued explicit Bluetooth discovery takes precedence over the generic
+     * startup scan, while Wi-Fi retains its independent location permission.
+     */
+    fun onRuntimePermissionsResult(
+        ble: GhostTapViewModel,
+        network: NetworkToolsViewModel,
+        bluetoothDenied: List<String>,
+        wifiPermissionGranted: Boolean,
+        queuedBluetoothDiscovery: (() -> Unit)? = null
+    ) {
+        if (queuedBluetoothDiscovery != null && bluetoothDenied.isEmpty()) {
+            queuedBluetoothDiscovery()
+        } else {
+            ble.onPermissionsResult(bluetoothDenied)
+        }
+        if (wifiPermissionGranted) network.scanWifiNetworks()
+    }
+
     fun initialize(
         appContext: Context,
         ble: GhostTapViewModel,
