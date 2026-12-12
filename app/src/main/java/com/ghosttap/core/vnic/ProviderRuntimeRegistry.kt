@@ -95,12 +95,18 @@ object ProviderRuntimeRegistry {
         sourceFamily: String,
         grade: WorldEvidenceGrade,
         summary: String,
-        sourceId: String? = null
+        sourceId: String? = null,
+        metadata: Map<String, String> = emptyMap()
     ) {
         val source = sourceFamily.lowercase()
         val evidenceSource = sourceId.orEmpty().lowercase()
         val providerId = when {
             evidenceSource.contains("termux.flipperemu.") -> "termux.flipperzeroemu"
+            evidenceSource.contains("termux.infrared.transmit-raw") -> "android.infrared.consumer-ir"
+            evidenceSource.contains("nfc.emulation") -> "android.nfc.card-emulation"
+            evidenceSource.contains("visual.see_and_tap") -> "android.accessibility.screen-control"
+            evidenceSource.contains("vesp32.") -> "ghosttap.esp32.classic.qemu"
+            evidenceSource.contains("esp32c6.") -> "ghosttap.esp32.c6.simulator"
             evidenceSource.contains("correlate-world-evidence") -> "reference.evidence-correlation"
             evidenceSource.contains("predict-satellite-passes") -> "reference.orbit-prediction"
             evidenceSource.contains("identify-signal") -> "reference.signal-guess"
@@ -117,6 +123,8 @@ object ProviderRuntimeRegistry {
             source.contains("signal-guess") -> "reference.signal-guess"
             source.contains("signal-analysis") -> "reference.signal-capture"
             source.contains("tscm.baseline") -> "reference.tscm-baseline"
+            source.startsWith("android.nfc.card-emulation") -> "android.nfc.card-emulation"
+            source.startsWith("android.accessibility") -> "android.accessibility.screen-control"
             source.startsWith("ghosttap.investigation.visual") -> "android.camera.visual"
             source.startsWith("ghosttap.investigation.ble") -> "android.bluetooth.ble"
             source.startsWith("ghosttap.investigation.usb") -> "android.usb.serial"
@@ -140,11 +148,20 @@ object ProviderRuntimeRegistry {
             else -> null
         } ?: return
         if (get(providerId) == null) return
-        val state = if (grade == WorldEvidenceGrade.CONNECTED) {
-            ProviderRuntimeState.CONNECTED
-        } else {
-            ProviderRuntimeState.READY
+        val executionResult = metadata["execution.result"]
+        val state = when {
+            executionResult == "failed" -> ProviderRuntimeState.DEGRADED
+            executionResult == "needs-user-action" || executionResult == "needs-user-choice" ->
+                ProviderRuntimeState.INITIALIZED
+            executionResult == "done" || executionResult == "returned" -> ProviderRuntimeState.READY
+            grade == WorldEvidenceGrade.CONNECTED -> ProviderRuntimeState.CONNECTED
+            else -> ProviderRuntimeState.READY
         }
+        val existing = get(providerId) ?: return
+        // Avoid turning high-rate sensor/packet evidence into a high-rate
+        // provider-status stream. Only meaningful lifecycle transitions emit.
+        if (existing.state == ProviderRuntimeState.CONNECTED && state != ProviderRuntimeState.CONNECTED) return
+        if (existing.state == state) return
         runCatching {
             transition(providerId, state, "Latest evidence [${grade.name}] from $sourceFamily: ${summary.take(700)}")
         }
