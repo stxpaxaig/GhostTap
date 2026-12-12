@@ -350,6 +350,16 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
                         else -> "Termux installation and RUN_COMMAND permission are confirmed; capability probe follows."
                     }
                 )
+                ProviderRuntimeRegistry.transition(
+                    "termux.flipperzeroemu",
+                    providerState,
+                    "FlipperZeroEmu provider prerequisite state follows Termux installation and RUN_COMMAND authorization."
+                )
+                ProviderRuntimeRegistry.transition(
+                    "android.infrared.consumer-ir",
+                    providerState,
+                    "Consumer IR operation requires Termux RUN_COMMAND; Termux:API and a physical emitter are checked per request."
+                )
             }
         }
         return when {
@@ -736,6 +746,15 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
                             "android.peer.termux",
                             ProviderRuntimeState.READY,
                             "Live Termux probe completed: ${capabilities.count { it.state == TermuxCapabilityState.YES && it.enabled }} enabled capabilities."
+                        )
+                        val irReady = capabilities.any {
+                            it.id == "termux-api" && it.state == TermuxCapabilityState.YES && it.enabled
+                        }
+                        ProviderRuntimeRegistry.transition(
+                            "android.infrared.consumer-ir",
+                            if (irReady) ProviderRuntimeState.INITIALIZED else ProviderRuntimeState.DEGRADED,
+                            if (irReady) "Termux:API is confirmed; physical Consumer IR emitter and frequency range are checked before each transmit."
+                            else "Termux:API was not confirmed by the live probe; no physical IR transmission is available."
                         )
                     }
                     viewModelScope.launch(Dispatchers.IO) {
