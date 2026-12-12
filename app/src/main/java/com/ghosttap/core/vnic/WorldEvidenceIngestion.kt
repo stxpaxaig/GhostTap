@@ -105,7 +105,8 @@ object WorldEvidenceIngestion {
         ProviderRuntimeRegistry.noteEvidence(
             sourceFamily = provenance.sourceFamily,
             grade = normalized.grade,
-            summary = normalized.summary
+            summary = normalized.summary,
+            sourceId = normalized.sourceId
         )
         return encounter
     }
