@@ -7,6 +7,8 @@ import com.ghosttap.VisualIntelViewModel
 import com.ghosttap.data.IntelDatabase
 import com.ghosttap.data.Observation
 import com.ghosttap.core.vnic.VnicAdvertisedService
+import com.ghosttap.core.vnic.ProviderRuntimeRegistry
+import com.ghosttap.core.vnic.WorldEncounterRegistry
 import com.ghosttap.core.vnic.VnicNetworkProtocol
 import kotlinx.coroutines.delay
 import java.util.UUID
@@ -961,6 +963,70 @@ class IntelEngine(
     // ---------- SYSTEM ----------
 
     private fun registerSystem() {
+        reg(
+            id = "system.providers.status",
+            title = "Inspect every registered provider and its live state",
+            detail = "Reads the unified provider lifecycle ledger: registration, initialization, permissions, hardware prerequisites, discovery, live sessions and failures.",
+            category = "SYSTEM",
+            riskLevel = "READ",
+            verified = false,
+            sourceMethod = "ProviderRuntimeRegistry.all",
+            outputs = listOf("provider state", "prerequisites", "registered capability IDs", "world evidence channels"),
+            run = { _ ->
+                val providers = ProviderRuntimeRegistry.all()
+                if (providers.isEmpty()) {
+                    OpResult(false, "Provider lifecycle has not been initialized yet.")
+                } else {
+                    OpResult(
+                        true,
+                        "${providers.size} provider(s) are registered in the shared runtime ledger.",
+                        providers.joinToString("\\n") { provider ->
+                            "${provider.id} [${provider.state}] — ${provider.label}: ${provider.detail} " +
+                                "capabilities=${provider.capabilityIds.sorted().joinToString(",").ifBlank { "none mapped" }} " +
+                                "channels=${provider.worldChannels.sortedBy { it.name }.joinToString(",").ifBlank { "none" }}"
+                        }.take(12000)
+                    )
+                }
+            }
+        )
+        reg(
+            id = "system.world.encounters",
+            title = "Inspect shared world encounters and evidence",
+            detail = "Reads the same UNKNOWN-first encounter records used by native discovery, transport sessions, reference research, operation results and VNIC memory.",
+            category = "SYSTEM",
+            riskLevel = "READ",
+            verified = false,
+            sourceMethod = "WorldEncounterRegistry.all",
+            inputs = listOf("targetId"),
+            outputs = listOf("encounter identity state", "evidence provenance", "candidate links"),
+            run = { args ->
+                val targetId = args["targetId"].orEmpty()
+                val encounters = if (targetId.isNotBlank()) {
+                    listOfNotNull(WorldEncounterRegistry.get(targetId))
+                } else WorldEncounterRegistry.all().take(30)
+                if (encounters.isEmpty()) {
+                    OpResult(false, if (targetId.isBlank()) "No world encounters have been recorded yet."
+                        else "No encounter exists for target '$targetId'.")
+                } else {
+                    OpResult(
+                        true,
+                        "${encounters.size} encounter(s) read from the shared world model.",
+                        encounters.joinToString("\\n\\n") { encounter ->
+                            buildString {
+                                append("${encounter.id} [${encounter.domain}] identity=${encounter.identity}")
+                                append(" evidence=${encounter.evidence.size} candidates=${encounter.candidates.size}")
+                                encounter.evidence.takeLast(12).forEach { evidence ->
+                                    append("\\n- ${evidence.channel}/${evidence.grade} ${evidence.sourceId}: ${evidence.summary.take(260)}")
+                                }
+                                encounter.candidates.forEach { candidate ->
+                                    append("\\n- Candidate only: ${candidate.label} confidence=${candidate.confidence}; ${candidate.rationale.take(160)}")
+                                }
+                            }
+                        }.take(12000)
+                    )
+                }
+            }
+        )
         reg(
             id = "intel.scan_candidates", title = "Check the code for things not switched on yet",
             riskLevel = "READ", verified = true,
