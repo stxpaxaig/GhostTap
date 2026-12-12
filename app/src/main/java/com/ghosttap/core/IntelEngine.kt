@@ -6,6 +6,14 @@ import com.ghosttap.UsbUartViewModel
 import com.ghosttap.VisualIntelViewModel
 import com.ghosttap.data.IntelDatabase
 import com.ghosttap.data.Observation
+import com.ghosttap.core.ops.OperationRegistry
+import com.ghosttap.core.vnic.EvidenceProvenance
+import com.ghosttap.core.vnic.WorldChannel
+import com.ghosttap.core.vnic.WorldDomain
+import com.ghosttap.core.vnic.WorldEvidence
+import com.ghosttap.core.vnic.WorldEvidenceGrade
+import com.ghosttap.core.vnic.WorldEvidenceIngestion
+import com.ghosttap.core.vnic.WorldEncounterRegistry
 import com.ghosttap.core.vnic.VnicAdvertisedService
 import com.ghosttap.core.vnic.ProviderRuntimeRegistry
 import com.ghosttap.core.vnic.WorldEncounterRegistry
@@ -65,12 +73,68 @@ class IntelEngine(
     suspend fun run(id: String, args: Map<String, String>): OpResult {
         val cap = CapabilityRegistry.get(id)
             ?: return OpResult(false, "Unknown capability '$id' — not in the registry.")
-        return try {
+        val result = try {
             cap.run(args)
         } catch (cancel: kotlinx.coroutines.CancellationException) {
-     throw cancel
- } catch (e: Exception) {
+            throw cancel
+        } catch (e: Exception) {
             OpResult(false, "Capability '$id' crashed: ${e.message ?: "unknown problem"}")
+        }
+        // Typed OperationRegistry capabilities already publish from
+        // OperationRunner. Native IntelEngine capabilities use this same
+        // world-evidence boundary so direct plans and home commands are not
+        // invisible to VNIC/investigations.
+        if (OperationRegistry.get(id) == null) {
+            recordCapabilityOutcome(cap, args, result)
+        }
+        return result
+    }
+
+    private fun recordCapabilityOutcome(
+        capability: IntelCapability,
+        args: Map<String, String>,
+        result: OpResult
+    ) {
+        runCatching {
+            val selectedTarget = sequenceOf("targetId", "target_id", "deviceId", "device_id")
+                .mapNotNull { args[it] }
+                .firstOrNull { WorldEncounterRegistry.get(it) != null }
+            val targetId = selectedTarget ?: "capability-run:${capability.id}"
+            val category = capability.category.uppercase()
+            val (domain, channel) = when (category) {
+                "BLE" -> WorldDomain.RADIO to WorldChannel.BLE
+                "USB" -> WorldDomain.EMBEDDED to WorldChannel.USB
+                "NETWORK" -> WorldDomain.NETWORK to WorldChannel.TCP_UDP
+                "NFC" -> WorldDomain.RADIO to WorldChannel.NFC
+                "VISUAL" -> WorldDomain.OTHER to WorldChannel.CAMERA
+                "TERMUX" -> WorldDomain.COMPUTER to WorldChannel.OTHER
+                else -> WorldDomain.SOFTWARE to WorldChannel.ANDROID_API
+            }
+            val summary = "Native capability '${capability.id}' ${if (result.ok) "returned" else "failed"}: " +
+                result.summary.take(700) +
+                if (result.data.isNotBlank()) " Output: ${result.data.take(500)}" else ""
+            WorldEvidenceIngestion.publish(
+                targetId = targetId,
+                domain = domain,
+                evidence = WorldEvidence(
+                    channel = channel,
+                    grade = WorldEvidenceGrade.REFERENCE,
+                    sourceId = "capability.${capability.id}",
+                    summary = summary,
+                    fingerprint = "${capability.id}|${result.ok}|${result.summary}".take(1200),
+                    confidence = if (result.ok) 0.9 else 0.7,
+                    metadata = mapOf(
+                        "execution.capability_id" to capability.id,
+                        "execution.risk_level" to capability.riskLevel,
+                        "execution.result" to if (result.ok) "returned" else "failed",
+                        "execution.target_associated" to (selectedTarget != null).toString()
+                    )
+                ),
+                provenance = EvidenceProvenance(
+                    sourceFamily = "capability.engine",
+                    acquisition = "native-capability-result"
+                )
+            )
         }
     }
 
