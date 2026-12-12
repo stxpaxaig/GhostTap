@@ -232,7 +232,12 @@ class OperationRunner(private val context: OperationContext) {
                 WorldEncounterRegistry.get(it) != null
             }
             val targetId = selectedTarget ?: "operation-run:${operation.id}"
-            val (domain, channel) = when (operation.area) {
+            val simulatedRuntime = operation.id.startsWith("vesp32.") ||
+                operation.id.startsWith("esp32c6.") ||
+                operation.id.startsWith("termux.flipperemu.")
+            val (domain, channel) = if (simulatedRuntime) {
+                WorldDomain.SOFTWARE to WorldChannel.SIMULATOR
+            } else when (operation.area) {
                 OperationArea.BLE -> WorldDomain.RADIO to WorldChannel.BLE
                 OperationArea.USB -> WorldDomain.EMBEDDED to WorldChannel.USB
                 OperationArea.NETWORK -> WorldDomain.NETWORK to WorldChannel.TCP_UDP
@@ -242,6 +247,8 @@ class OperationRunner(private val context: OperationContext) {
                 OperationArea.SYSTEM -> WorldDomain.SOFTWARE to WorldChannel.ANDROID_API
                 OperationArea.TERMUX -> WorldDomain.COMPUTER to WorldChannel.OTHER
             }
+            val evidenceGrade = if (simulatedRuntime) WorldEvidenceGrade.SIMULATED
+                else WorldEvidenceGrade.REFERENCE
             val resultKind = when (outcome) {
                 is OperationResult.Done -> "done"
                 is OperationResult.Failed -> "failed"
@@ -256,7 +263,7 @@ class OperationRunner(private val context: OperationContext) {
                 domain = domain,
                 evidence = WorldEvidence(
                     channel = channel,
-                    grade = WorldEvidenceGrade.REFERENCE,
+                    grade = evidenceGrade,
                     sourceId = "operation.${operation.id}",
                     summary = summary,
                     fingerprint = "${operation.id}|$resultKind|${outcome.reason}".take(1200),
