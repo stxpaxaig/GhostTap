@@ -4,6 +4,12 @@ import android.nfc.NdefMessage
 import android.nfc.NdefRecord
 import android.nfc.cardemulation.HostApduService
 import android.os.Bundle
+import com.ghosttap.core.vnic.EvidenceProvenance
+import com.ghosttap.core.vnic.WorldChannel
+import com.ghosttap.core.vnic.WorldDomain
+import com.ghosttap.core.vnic.WorldEvidence
+import com.ghosttap.core.vnic.WorldEvidenceGrade
+import com.ghosttap.core.vnic.WorldEvidenceIngestion
 
 /**
  * NFC card emulation — the phone pretends to be an NFC tag.
@@ -78,6 +84,38 @@ class NfcEmulationService : HostApduService() {
         return out
     }
 
+    /**
+     * Record only the protocol event and its outcome, never raw APDU payloads
+     * or NDEF contents. The local phone endpoint is not an identity claim
+     * about the external reader.
+     */
+    private fun publishReaderEvidence(event: String, grade: WorldEvidenceGrade, detail: String) {
+        runCatching {
+            WorldEvidenceIngestion.publish(
+                targetId = "local:nfc-card-emulation",
+                domain = WorldDomain.SERVICE,
+                evidence = WorldEvidence(
+                    channel = WorldChannel.NFC,
+                    grade = grade,
+                    sourceId = "android.nfc.card-emulation",
+                    summary = detail,
+                    fingerprint = "hce:$event",
+                    confidence = if (grade == WorldEvidenceGrade.CONNECTED) 0.95 else 0.85,
+                    metadata = mapOf(
+                        "nfc.hce.event" to event,
+                        "nfc.hce.reader_tap_count" to readerTapCount.toString(),
+                        "nfc.hce.selected_file" to selectedFile.toString(),
+                        "nfc.hce.ndef_override_present" to (ndefFileOverride != null).toString()
+                    )
+                ),
+                provenance = EvidenceProvenance(
+                    sourceFamily = "android.nfc.card-emulation",
+                    acquisition = "android-host-apdu-service"
+                )
+            )
+        }
+    }
+
     override fun processCommandApdu(commandApdu: ByteArray, extras: Bundle?): ByteArray {
         if (commandApdu.size < 4) return sw(0x6F00)
         val cla = commandApdu[0].toInt() and 0xFF
@@ -96,6 +134,11 @@ class NfcEmulationService : HostApduService() {
                         selectedFile = 0
                         // A reader just tapped this phone to read it.
                         readerTapCount++
+                        publishReaderEvidence(
+                            "aid-selected",
+                            WorldEvidenceGrade.CONNECTED,
+                            "A physical NFC reader selected Ghost Tap's NDEF application on this phone."
+                        )
                         return sw(0x9000)
                     }
                 }
@@ -123,6 +166,12 @@ class NfcEmulationService : HostApduService() {
             }
             if (offset > file.size) return sw(0x6B00)
             val count = minOf(if (le == 0) 256 else le, file.size - offset)
+            publishReaderEvidence(
+                if (selectedFile == 0xE104) "ndef-read" else "capability-container-read",
+                WorldEvidenceGrade.OBSERVED,
+                if (selectedFile == 0xE104) "A physical NFC reader read the emulated NDEF file."
+                else "A physical NFC reader read the emulated Type 4 Tag capability container."
+            )
             return file.sliceArray(offset until offset + count) + sw(0x9000)
         }
 
@@ -139,6 +188,11 @@ class NfcEmulationService : HostApduService() {
             commandApdu.copyInto(updated, offset, 5, 5 + lc)
             ndefFileOverride = updated
             emulatedSummary = "Changed by a reader (${updated.size} bytes written to it)"
+            publishReaderEvidence(
+                "ndef-updated",
+                WorldEvidenceGrade.OBSERVED,
+                "A physical NFC reader updated the emulated NDEF file; payload bytes were not retained in world evidence."
+            )
             return sw(0x9000)
         }
 
@@ -146,6 +200,11 @@ class NfcEmulationService : HostApduService() {
     }
 
     override fun onDeactivated(reason: Int) {
+        publishReaderEvidence(
+            "reader-deactivated-$reason",
+            WorldEvidenceGrade.OBSERVED,
+            "The NFC reader deactivated the Ghost Tap host-card-emulation session (reason $reason)."
+        )
         selectedFile = 0
     }
 
