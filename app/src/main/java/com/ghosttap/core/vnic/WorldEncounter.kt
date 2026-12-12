@@ -292,6 +292,21 @@ object WorldEncounterRegistry {
     @Volatile private var persistentMemory: VnicMemoryStore? = null
     @Volatile private var persistentMemoryDurable: Boolean = false
 
+    // Polling providers (especially Android sensors) refresh observation times
+    // on every callback. Those timestamps describe freshness, not a new fact;
+    // they must not turn one stable target into an unbounded evidence list.
+    private val volatileObservationMetadataKeys = setOf(
+        "provenance.retrieved_at_ms",
+        "provenance.source_observed_at_ms"
+    )
+
+    private fun sameStableMetadata(
+        first: Map<String, String>,
+        second: Map<String, String>
+    ): Boolean =
+        first.filterKeys { it !in volatileObservationMetadataKeys } ==
+            second.filterKeys { it !in volatileObservationMetadataKeys }
+
     /**
      * Attach the existing VNIC memory store. Encounters discovered before
      * VNIC initialization are replayed into memory as soon as it attaches.
@@ -352,12 +367,25 @@ object WorldEncounterRegistry {
                     it.grade == evidence.grade &&
                     it.sourceId == evidence.sourceId &&
                     it.summary == evidence.summary &&
-                    it.metadata == evidence.metadata &&
+                    sameStableMetadata(it.metadata, evidence.metadata) &&
                     it.identityProof == evidence.identityProof
             }
         }
         val activeEvidence = previous ?: evidence
-        var updated = if (previous == null) current.addEvidence(evidence) else current
+        // Refresh the existing evidence record in place when only polling
+        // timestamps changed. This keeps freshness current without appending
+        // another copy or scheduling a durable-memory write for every sample.
+        var updated = if (previous == null) {
+            current.addEvidence(evidence)
+        } else {
+            current.copy(
+                evidence = current.evidence.map { existing ->
+                    if (existing.id == previous.id) {
+                        existing.copy(observedAt = evidence.observedAt, metadata = evidence.metadata)
+                    } else existing
+                }
+            )
+        }
         var changed = previous == null
 
         // A target can expose several channels at once (BLE + Wi-Fi + USB).
