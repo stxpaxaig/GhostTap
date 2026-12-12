@@ -91,9 +91,22 @@ object ProviderRuntimeRegistry {
      * ingestion boundary. This avoids per-provider status wrappers and ensures
      * every existing adapter/reference source reports its real last activity.
      */
-    fun noteEvidence(sourceFamily: String, grade: WorldEvidenceGrade, summary: String) {
+    fun noteEvidence(
+        sourceFamily: String,
+        grade: WorldEvidenceGrade,
+        summary: String,
+        sourceId: String? = null
+    ) {
         val source = sourceFamily.lowercase()
+        val evidenceSource = sourceId.orEmpty().lowercase()
         val providerId = when {
+            evidenceSource.contains("termux.flipperemu.") -> "termux.flipperzeroemu"
+            evidenceSource.contains("correlate-world-evidence") -> "reference.evidence-correlation"
+            evidenceSource.contains("predict-satellite-passes") -> "reference.orbit-prediction"
+            evidenceSource.contains("identify-signal") -> "reference.signal-guess"
+            evidenceSource.contains("propose_capability") -> "ghosttap.dynamic-capability"
+            evidenceSource.contains("propose_script") -> "ghosttap.script-runtime"
+            source.contains("sgp4-prediction") -> "reference.orbit-prediction"
             source.startsWith("adsb.lol") -> "reference.adsb"
             source.contains("remote-kiwisdr") || source.contains("kiwisdr") -> "reference.kiwisdr"
             source.startsWith("satnogs.") -> "reference.satnogs"
