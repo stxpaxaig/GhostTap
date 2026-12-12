@@ -21,6 +21,8 @@ import com.ghosttap.core.esp32.VirtualEsp32Client
 import com.ghosttap.termux.TermuxClient
 import com.ghosttap.data.IntelDb
 import com.ghosttap.ui.GhostTapApp
+import com.ghosttap.core.vnic.ProviderRuntimeRegistry
+import com.ghosttap.core.vnic.ProviderRuntimeState
 
 class MainActivity : ComponentActivity() {
     // Framework-managed ViewModel: survives rotation, onCleared() actually runs.
@@ -195,20 +197,37 @@ class MainActivity : ComponentActivity() {
      */
     override fun onResume() {
         super.onResume()
-        nfcAdapter?.enableReaderMode(
-            this,
-            { tag: Tag -> runOnUiThread { vm.handleNfcTag(tag) } },
-            NfcAdapter.FLAG_READER_NFC_A or
-                NfcAdapter.FLAG_READER_NFC_B or
-                NfcAdapter.FLAG_READER_NFC_F or
-                NfcAdapter.FLAG_READER_NFC_V or
-                NfcAdapter.FLAG_READER_NFC_BARCODE,
-            null
-        )
+        val adapter = nfcAdapter
+        if (adapter != null && adapter.isEnabled) {
+            adapter.enableReaderMode(
+                this,
+                { tag: Tag -> runOnUiThread { vm.handleNfcTag(tag) } },
+                NfcAdapter.FLAG_READER_NFC_A or
+                    NfcAdapter.FLAG_READER_NFC_B or
+                    NfcAdapter.FLAG_READER_NFC_F or
+                    NfcAdapter.FLAG_READER_NFC_V or
+                    NfcAdapter.FLAG_READER_NFC_BARCODE,
+                null
+            )
+            runCatching {
+                ProviderRuntimeRegistry.transition(
+                    "android.nfc.reader",
+                    ProviderRuntimeState.INITIALIZED,
+                    "NFC reader mode is active; waiting for a physical tag."
+                )
+            }
+        }
     }
 
     override fun onPause() {
         nfcAdapter?.disableReaderMode(this)
+        runCatching {
+            ProviderRuntimeRegistry.transition(
+                "android.nfc.reader",
+                ProviderRuntimeState.STOPPED,
+                "NFC reader mode paused with the Activity lifecycle."
+            )
+        }
         super.onPause()
     }
 
