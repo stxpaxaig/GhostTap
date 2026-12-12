@@ -86,6 +86,51 @@ object ProviderRuntimeRegistry {
         return next
     }
 
+    /**
+     * Evidence providers update their lifecycle automatically at the shared
+     * ingestion boundary. This avoids per-provider status wrappers and ensures
+     * every existing adapter/reference source reports its real last activity.
+     */
+    fun noteEvidence(sourceFamily: String, grade: WorldEvidenceGrade, summary: String) {
+        val source = sourceFamily.lowercase()
+        val providerId = when {
+            source.startsWith("adsb.lol") -> "reference.adsb"
+            source.contains("remote-kiwisdr") || source.contains("kiwisdr") -> "reference.kiwisdr"
+            source.startsWith("satnogs.") -> "reference.satnogs"
+            source.startsWith("sigidwiki.") -> "reference.sigidwiki"
+            source.contains("space-weather") -> "reference.space-weather"
+            source.contains("celestrak.tle") || source.contains("tle.sg") -> "reference.tle"
+            source.contains("remote-id") -> "reference.remote-id"
+            source.contains("signal-guess") -> "reference.signal-guess"
+            source.contains("signal-analysis") -> "reference.signal-capture"
+            source.contains("tscm.baseline") -> "reference.tscm-baseline"
+            source.startsWith("android-native.wifi") -> "android.wifi.scan"
+            source.startsWith("android.discovery.ble") || source.startsWith("android.connection.ble") ->
+                "android.bluetooth.ble"
+            source.startsWith("android.discovery.bluetooth_classic") ||
+                source.startsWith("android.connection.bluetooth_classic") ->
+                "android.bluetooth.classic"
+            source.startsWith("android.discovery.mdns_nsd") ||
+                source.startsWith("android.connection.mdns_nsd") -> "android.mdns.nsd"
+            source.startsWith("android.discovery.usb") || source.startsWith("android.connection.usb") ->
+                "android.usb.serial"
+            source.startsWith("android.discovery.nfc") || source.startsWith("android.connection.nfc") ->
+                "android.nfc.reader"
+            source.startsWith("android.discovery.android_api") -> "android.sensors"
+            source.startsWith("embedded.esp32c6") -> "ghosttap.esp32.c6.simulator"
+            else -> null
+        } ?: return
+        if (get(providerId) == null) return
+        val state = if (grade == WorldEvidenceGrade.CONNECTED) {
+            ProviderRuntimeState.CONNECTED
+        } else {
+            ProviderRuntimeState.READY
+        }
+        runCatching {
+            transition(providerId, state, "Latest evidence [${grade.name}] from $sourceFamily: ${summary.take(700)}")
+        }
+    }
+
     fun get(id: String): ProviderRuntimeRecord? = records[id]
 
     fun all(): List<ProviderRuntimeRecord> =
