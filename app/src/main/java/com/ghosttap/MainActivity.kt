@@ -77,9 +77,7 @@ class MainActivity : ComponentActivity() {
         val pending = pendingBluetoothAction
         if (pending != null) {
             pendingBluetoothAction = null
-            val bluetoothDenied = denied.any {
-                it == Manifest.permission.BLUETOOTH_SCAN || it == Manifest.permission.BLUETOOTH_CONNECT
-            }
+            val bluetoothDenied = discoveryDenied.isNotEmpty()
             val scanGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
                     ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
