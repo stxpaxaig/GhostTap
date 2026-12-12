@@ -202,11 +202,6 @@ fun GhostTapApp(
         OperationRegistry.publishToCapabilityRegistry(operationContext)
         operationCatalogReady.value = OperationRegistry.all().isNotEmpty()
 
-        // Bring every available execution backend into the shared engine at
-        // startup. Discovery is non-fatal: missing apps or ungranted Android
-        // permissions are reported as unavailable, never treated as success.
-        termuxViewModel.autoDiscoverOnce()
-        shizukuViewModel.requestAccessIfNeeded()
     }
     // EXECUTE FIX (2026-11-17) — the tile opens its page FIRST, always.
     // Navigation used to wait on the screen op finishing (refresh, checks);
