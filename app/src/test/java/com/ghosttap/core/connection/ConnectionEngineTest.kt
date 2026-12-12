@@ -1,5 +1,7 @@
 package com.ghosttap.core.connection
 
+import com.ghosttap.core.vnic.WorldEncounterRegistry
+import com.ghosttap.core.vnic.WorldEvidenceGrade
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -182,6 +184,27 @@ class ConnectionEngineTest {
         assertTrue(engine.isLive(id))
         assertSame(replacementSocket, engine.handle(id))
         assertEquals(1, engine.get(id)!!.reconnectAttempts)
+    }
+
+    @Test fun nativeSessionLifecycleIsPublishedIntoSharedWorldEvidence() {
+        WorldEncounterRegistry.clear()
+        try {
+            val engine = ConnectionEngine()
+            val id = "ble:world-evidence"
+            engine.begin(id, "BLE_GATT", "Opening GATT")
+            val handle = Any()
+            engine.attachHandle(id, handle)
+            engine.connected(id, "GATT connection callback confirmed")
+            val encounter = WorldEncounterRegistry.get(id)
+            assertNotNull(encounter)
+            assertTrue(encounter!!.evidence.any {
+                it.grade == WorldEvidenceGrade.CONNECTED &&
+                    it.metadata["connection.native_handle"] == "true"
+            })
+            assertFalse(encounter.isIdentityConfirmed)
+        } finally {
+            WorldEncounterRegistry.clear()
+        }
     }
 
     @Test fun restoredMetadataIsNeverReportedAsLive() {
