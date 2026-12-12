@@ -769,6 +769,11 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
                             ProviderRuntimeState.DEGRADED,
                             statusLine
                         )
+                        ProviderRuntimeRegistry.transition(
+                            "android.infrared.consumer-ir",
+                            ProviderRuntimeState.DEGRADED,
+                            "Termux:API capability probe did not complete; Consumer IR availability is not established."
+                        )
                     }
                 }
             }
