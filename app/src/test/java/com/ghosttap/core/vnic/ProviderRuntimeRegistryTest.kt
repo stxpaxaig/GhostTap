@@ -14,10 +14,20 @@ class ProviderRuntimeRegistryTest {
                 label = "ADS-B",
                 detail = "Registered"
             )
-            ProviderRuntimeRegistry.noteEvidence(
-                sourceFamily = "adsb.lol.public-aircraft-feed",
-                grade = WorldEvidenceGrade.REFERENCE,
-                summary = "Public feed returned one aircraft record."
+            WorldEncounterRegistry.clear()
+            WorldEvidenceIngestion.publish(
+                targetId = "public:aircraft:test",
+                domain = WorldDomain.VEHICLE,
+                evidence = WorldEvidence(
+                    channel = WorldChannel.HTTP_API,
+                    grade = WorldEvidenceGrade.REFERENCE,
+                    sourceId = "adsb.lol.public-aircraft-feed",
+                    summary = "Public feed returned one aircraft record."
+                ),
+                provenance = EvidenceProvenance(
+                    sourceFamily = "adsb.lol.public-aircraft-feed",
+                    acquisition = "public-api"
+                )
             )
             val provider = ProviderRuntimeRegistry.get("reference.adsb")!!
             assertEquals(ProviderRuntimeState.READY, provider.state)
