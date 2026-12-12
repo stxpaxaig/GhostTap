@@ -231,7 +231,7 @@ class OperationRunner(private val context: OperationContext) {
             val selectedTarget = context.pendingChoice?.takeIf {
                 WorldEncounterRegistry.get(it) != null
             }
-            val targetId = selectedTarget ?: "operation-run:\${operation.id}"
+            val targetId = selectedTarget ?: "operation-run:${operation.id}"
             val (domain, channel) = when (operation.area) {
                 OperationArea.BLE -> WorldDomain.RADIO to WorldChannel.BLE
                 OperationArea.USB -> WorldDomain.EMBEDDED to WorldChannel.USB
@@ -248,18 +248,18 @@ class OperationRunner(private val context: OperationContext) {
                 is OperationResult.NeedsUserAction -> "needs-user-action"
                 is OperationResult.NeedsUserChoice -> "needs-user-choice"
             }
-            val summary = "Typed operation '\${operation.id}' $resultKind: " +
+            val summary = "Typed operation '${operation.id}' $resultKind: " +
                 outcome.reason.take(700) +
-                if (outcome.evidence.isNotBlank()) " Evidence: \${outcome.evidence.take(500)}" else ""
+                if (outcome.evidence.isNotBlank()) " Evidence: ${outcome.evidence.take(500)}" else ""
             WorldEvidenceIngestion.publish(
                 targetId = targetId,
                 domain = domain,
                 evidence = WorldEvidence(
                     channel = channel,
                     grade = WorldEvidenceGrade.REFERENCE,
-                    sourceId = "operation.\${operation.id}",
+                    sourceId = "operation.${operation.id}",
                     summary = summary,
-                    fingerprint = "\${operation.id}|$resultKind|\${outcome.reason}".take(1200),
+                    fingerprint = "${operation.id}|$resultKind|${outcome.reason}".take(1200),
                     confidence = if (outcome is OperationResult.Done) 0.95 else 0.75,
                     metadata = mapOf(
                         "execution.operation_id" to operation.id,
