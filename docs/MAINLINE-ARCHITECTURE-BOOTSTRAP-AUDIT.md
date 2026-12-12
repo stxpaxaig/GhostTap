@@ -32,11 +32,11 @@ The user-facing workflow is not satisfied by scan count. It must carry one targe
 
 ## Actual app startup path observed in source
 
-1. `MainActivity.onCreate` creates `VirtualEsp32Client`, calls `connect()`, then accesses `intelVm` via `attachVesp32()`.
-2. Accessing `intelVm` creates `IntelEngine`; its constructor registers visual, BLE, network, USB, NFC, system and Shizuku capabilities.
+1. `MainActivity.onCreate` calls `GhostTapBootstrap.initialize(termuxVm, shizukuVm, netVm)` before composing the UI. This registers the complete seed/area operation catalog once, wires the existing Termux/Shizuku peer engines, attaches the Termux command runner, and installs the live Termux plan gate.
+2. `MainActivity` creates `VirtualEsp32Client`, calls `connect()`, then accesses `intelVm` via `attachVesp32()`. Accessing `intelVm` creates `IntelEngine`; its constructor registers visual, BLE, network, USB, NFC, system and Shizuku capabilities.
 3. `IntelViewModel.attachVesp32()` forces the lazy `VnicEngine` to instantiate and attach the ESP32 bridge. The VNIC attaches the shared encounter registry to its existing memory store and starts its memory-restore task.
-4. `GhostTapApp` currently registers the operation seed and area catalogs inside a Compose `LaunchedEffect`. It then publishes those operations into `CapabilityRegistry`, marks the catalog ready, registers Termux/Shizuku peer engines, connects the Termux command runner, and starts Termux auto-discovery plus Shizuku access discovery.
-5. The result is a real startup sequence, but it is split across Activity construction and a UI composition effect. There is no single explicit bootstrap owner/status report for the complete source lifecycle yet. This is an architectural gap to close without moving or duplicating the canonical registries.
+4. After `setContent`, `MainActivity` starts Termux auto-discovery and Shizuku access discovery. The `GhostTapApp` Compose effect now only publishes the already-registered operations into the canonical `CapabilityRegistry` using the live screen-owned `OperationContext`, then marks the catalog ready.
+5. This closes the previous UI-owned operation registration and peer-wiring gap. One remaining boundary is that the final `OperationRegistry.publishToCapabilityRegistry(operationContext)` call still waits for the UI-owned context. The next architecture pass should make the capability publication context-independent or provide an application-scoped context, without duplicating the registry or losing navigation/permission callbacks. A complete provider lifecycle/status registry is also still absent.
 
 ## Source lifecycle inventory — observed from current source
 
@@ -69,7 +69,7 @@ This inventory deliberately distinguishes registered capability, initialized pro
 
 ## Required architecture work before declaring Ghost Tap baked
 
-1. **Single bootstrap owner:** move operation/catalog registration and source initialization out of a UI-only lifecycle effect into one idempotent startup coordinator. Keep `OperationContext` creation/navigation UI-owned where required, but do not make the canonical operation catalog depend on a screen being composed.
+1. **Complete bootstrap boundary (partially implemented):** `GhostTapBootstrap` now owns idempotent operation catalog registration and Termux/Shizuku peer wiring before UI composition; Termux/Shizuku discovery starts from Activity startup. Finish by removing the remaining UI dependency for publishing the catalog into `CapabilityRegistry`, while preserving live navigation/permission callbacks.
 2. **Provider lifecycle registry:** each provider reports registered, initialized, permission-needed, hardware-missing, discovering, live, degraded, stopped, and failed states with timestamps and reasons. Startup initializes eligible providers; permission- or hardware-gated providers remain visible with exact prerequisites.
 3. **Shared evidence boundary:** audit every discovery, reference, research, sensor, adapter, connection, and operation-result path. Each applicable observation must enter `WorldEvidenceIngestion` with source family, acquisition method, grade, freshness, and raw-evidence reference/hash where available.
 4. **Unknown-first investigation:** discovery creates an UNKNOWN encounter. Fingerprints and research produce candidates, never automatic identity/control claims. Cross-source correlation must retain evidence and confidence.
