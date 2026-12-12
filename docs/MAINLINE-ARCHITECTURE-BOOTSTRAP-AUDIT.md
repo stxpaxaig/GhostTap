@@ -135,3 +135,8 @@ The canonical IntelEngine now exposes `system.providers.status` and `system.worl
 - Audit the remaining low-level provider call sites against the provider list to ensure every failure/permission transition is surfaced and every output uses the shared evidence intake. In particular, review camera/visual result provenance, Termux backend readiness after permission changes, and the exact runtime state of both embedded simulators.
 - Add device-level verification records for actual BLE GATT, Bluetooth Classic/RFCOMM, NSD/network, USB serial, NFC and any attached external adapters. Build/test success and simulator conformance do not establish physical-device control.
 - The universal workflow remains: discover → unknown encounter → correlate/research → choose supported native transport → establish and enumerate a real session → select protocol-aware operation → execute through the existing runner/engine → verify response → retain evidence.
+
+
+### Additional provider families now represented
+
+The lifecycle inventory was extended to include NFC host-card emulation (reader APDU events are recorded without retaining raw payloads), Android accessibility screen control, Consumer IR via the existing one-shot Termux:API operation, and a separate visual-analysis provider so gallery analysis is not misreported as camera permission. Termux readiness now updates both FlipperZeroEmu and Consumer IR prerequisite states. Provider lifecycle transitions are driven by operation result metadata, and high-rate evidence no longer emits redundant status updates.
