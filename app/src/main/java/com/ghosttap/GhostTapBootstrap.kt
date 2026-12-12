@@ -1,12 +1,26 @@
 package com.ghosttap
 
 import android.content.Context
+import android.Manifest
+import android.bluetooth.BluetoothManager
+import android.hardware.Sensor
+import android.hardware.SensorManager
+import android.hardware.usb.UsbManager
+import android.net.wifi.WifiManager
+import android.nfc.NfcAdapter
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
+import com.ghosttap.core.CapabilityRegistry
 import com.ghosttap.core.TermuxPlanSelection
 import com.ghosttap.core.engines.EngineRegistry
 import com.ghosttap.core.engines.ShizukuEngine
 import com.ghosttap.core.engines.TermuxEngine
 import com.ghosttap.core.ops.OperationContext
 import com.ghosttap.core.ops.OperationRegistry
+import com.ghosttap.core.vnic.ProviderRuntimeRegistry
+import com.ghosttap.core.vnic.ProviderRuntimeState
+import com.ghosttap.core.vnic.WorldChannel
 import com.ghosttap.core.ops.registerAreaAOperations
 import com.ghosttap.core.ops.registerAreaBOperations
 import com.ghosttap.core.ops.registerAreaHardwareOperations
@@ -128,6 +142,195 @@ object GhostTapBootstrap {
         // This was previously delayed until Compose LaunchedEffect. Publish
         // the complete catalog now, before first UI composition or command.
         OperationRegistry.publishToCapabilityRegistry(context)
+        registerProviderRuntime(
+            appContext = appContext.applicationContext,
+            ble = ble,
+            usb = usb,
+            network = network,
+            visual = visual,
+            intel = intel,
+            termux = termux,
+            shizuku = shizuku
+        )
         OperationRegistry.all().size
+    }
+
+    private fun registerProviderRuntime(
+        appContext: Context,
+        ble: GhostTapViewModel,
+        usb: UsbUartViewModel,
+        network: NetworkToolsViewModel,
+        visual: VisualIntelViewModel,
+        intel: IntelViewModel,
+        termux: TermuxViewModel,
+        shizuku: ShizukuViewModel
+    ) {
+        val capabilities = CapabilityRegistry.all()
+        fun caps(vararg prefixes: String): Set<String> = capabilities
+            .filter { cap -> prefixes.any { prefix -> cap.id.startsWith(prefix) } }
+            .map { it.id }.toSet()
+        fun register(
+            id: String,
+            label: String,
+            detail: String,
+            state: ProviderRuntimeState,
+            channels: Set<WorldChannel> = emptySet(),
+            vararg prefixes: String
+        ) {
+            ProviderRuntimeRegistry.register(
+                id = id,
+                label = label,
+                detail = detail,
+                capabilityIds = caps(*prefixes),
+                worldChannels = channels
+            )
+            ProviderRuntimeRegistry.transition(id, state, detail, caps(*prefixes))
+        }
+        fun granted(permission: String): Boolean =
+            ContextCompat.checkSelfPermission(appContext, permission) == PackageManager.PERMISSION_GRANTED
+
+        val btManager = appContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        val btAdapter = btManager?.adapter
+        val btPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            granted(Manifest.permission.BLUETOOTH_SCAN) &&
+                granted(Manifest.permission.BLUETOOTH_CONNECT)
+        } else granted(Manifest.permission.ACCESS_FINE_LOCATION)
+        val btState = when {
+            btAdapter == null -> ProviderRuntimeState.HARDWARE_REQUIRED
+            !btPermissions -> ProviderRuntimeState.PERMISSION_REQUIRED
+            !ble.isBluetoothEnabled() -> ProviderRuntimeState.DEGRADED
+            else -> ProviderRuntimeState.INITIALIZED
+        }
+        val btDetail = when (btState) {
+            ProviderRuntimeState.HARDWARE_REQUIRED -> "This Android device exposes no Bluetooth adapter."
+            ProviderRuntimeState.PERMISSION_REQUIRED -> "Bluetooth scan/connect permissions are required before discovery can run."
+            ProviderRuntimeState.DEGRADED -> "Bluetooth adapter is present but Bluetooth is switched off."
+            else -> "Native BLE discovery and GATT connection/read/write paths are registered; startup scan is permission-gated."
+        }
+        register("android.bluetooth.ble", "Bluetooth LE / GATT", btDetail, btState,
+            setOf(WorldChannel.BLE), "ble.", "scan.")
+        register("android.bluetooth.classic", "Bluetooth Classic / RFCOMM",
+            "Native Classic discovery and RFCOMM operations share the Android Bluetooth adapter and permission gate.",
+            btState, setOf(WorldChannel.BLUETOOTH_CLASSIC), "spp.", "bluetooth.")
+
+        val wifi = appContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        val wifiPermission = granted(Manifest.permission.ACCESS_FINE_LOCATION) &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                granted(Manifest.permission.NEARBY_WIFI_DEVICES))
+        val wifiState = when {
+            wifi == null -> ProviderRuntimeState.HARDWARE_REQUIRED
+            !wifiPermission -> ProviderRuntimeState.PERMISSION_REQUIRED
+            !wifi.isWifiEnabled -> ProviderRuntimeState.DEGRADED
+            else -> ProviderRuntimeState.INITIALIZED
+        }
+        register("android.wifi.scan", "Wi-Fi network discovery",
+            when (wifiState) {
+                ProviderRuntimeState.HARDWARE_REQUIRED -> "Android Wi-Fi service is unavailable."
+                ProviderRuntimeState.PERMISSION_REQUIRED -> "Location and nearby Wi-Fi permissions are required for network discovery."
+                ProviderRuntimeState.DEGRADED -> "Wi-Fi is switched off; cached scan results may still be available."
+                else -> "Native Wi-Fi scan results are routed into WorldEvidenceIngestion."
+            }, wifiState, setOf(WorldChannel.WIFI), "net.", "wifi.")
+        register("android.mdns.nsd", "mDNS / DNS-SD discovery",
+            "Android NSD discovery is started with the shared device-discovery session and its resolved services enter the same encounter registry.",
+            if (btPermissions) ProviderRuntimeState.INITIALIZED else ProviderRuntimeState.PERMISSION_REQUIRED,
+            setOf(WorldChannel.MDNS_NSD), "net.", "nsd.")
+
+        val usbManager = appContext.getSystemService(Context.USB_SERVICE) as? UsbManager
+        val usbState = when {
+            usbManager == null -> ProviderRuntimeState.HARDWARE_REQUIRED
+            usb.isConnected -> ProviderRuntimeState.CONNECTED
+            usbManager.deviceList.isEmpty() -> ProviderRuntimeState.HARDWARE_REQUIRED
+            else -> ProviderRuntimeState.INITIALIZED
+        }
+        register("android.usb.serial", "USB host / UART",
+            when (usbState) {
+                ProviderRuntimeState.CONNECTED -> "USB serial transport reports an active session."
+                ProviderRuntimeState.HARDWARE_REQUIRED -> "No USB device is attached; adapter attach and Android USB permission are required."
+                else -> "USB host enumeration and serial drivers are available; opening a device remains explicit."
+            }, usbState, setOf(WorldChannel.USB, WorldChannel.UART), "usb.")
+
+        val nfc = NfcAdapter.getDefaultAdapter(appContext)
+        val nfcState = when {
+            nfc == null -> ProviderRuntimeState.HARDWARE_REQUIRED
+            !nfc.isEnabled -> ProviderRuntimeState.DEGRADED
+            else -> ProviderRuntimeState.INITIALIZED
+        }
+        register("android.nfc.reader", "NFC reader",
+            when (nfcState) {
+                ProviderRuntimeState.HARDWARE_REQUIRED -> "This phone has no NFC reader."
+                ProviderRuntimeState.DEGRADED -> "NFC hardware is present but NFC is switched off."
+                else -> "Reader mode is enabled with Activity resume; a physical tag is required for observations."
+            }, nfcState, setOf(WorldChannel.NFC), "nfc.")
+
+        val sensors = appContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val sensorState = if (sensors?.getSensorList(Sensor.TYPE_ALL).isNullOrEmpty())
+            ProviderRuntimeState.HARDWARE_REQUIRED else ProviderRuntimeState.INITIALIZED
+        register("android.sensors", "Android motion and magnetic sensors",
+            if (sensorState == ProviderRuntimeState.HARDWARE_REQUIRED) "No supported Android sensors were reported."
+            else "Sensor listener is activated by the shared discovery session; samples enter the bounded world-evidence registry.",
+            sensorState, setOf(WorldChannel.ANDROID_API), "sensor.")
+
+        val audioState = if (granted(Manifest.permission.RECORD_AUDIO))
+            ProviderRuntimeState.INITIALIZED else ProviderRuntimeState.PERMISSION_REQUIRED
+        register("android.audio", "Microphone / acoustic observation",
+            if (audioState == ProviderRuntimeState.PERMISSION_REQUIRED) "Microphone permission is required; no audio is captured without it."
+            else "Audio monitor is activated by the shared discovery session and permission gate.",
+            audioState, setOf(WorldChannel.AUDIO), "audio.")
+
+        val cameraState = if (granted(Manifest.permission.CAMERA))
+            ProviderRuntimeState.INITIALIZED else ProviderRuntimeState.PERMISSION_REQUIRED
+        register("android.camera.visual", "Camera / visual intelligence",
+            if (cameraState == ProviderRuntimeState.PERMISSION_REQUIRED) "Camera permission is required; capture remains user/task initiated."
+            else "Camera analysis capability is registered; capture remains user/task initiated.",
+            cameraState, setOf(WorldChannel.CAMERA), "visual.")
+
+        val termuxState = when {
+            !termux.termuxInstalled -> ProviderRuntimeState.HARDWARE_REQUIRED
+            !termux.hasRunPermission -> ProviderRuntimeState.PERMISSION_REQUIRED
+            else -> ProviderRuntimeState.INITIALIZED
+        }
+        register("android.peer.termux", "Termux execution backend",
+            termux.statusLine, termuxState, setOf(WorldChannel.OTHER), "termux.")
+        val shizukuState = when {
+            !shizuku.binderConnected -> ProviderRuntimeState.DEGRADED
+            !shizuku.permissionGranted -> ProviderRuntimeState.PERMISSION_REQUIRED
+            !shizuku.serviceConnected -> ProviderRuntimeState.INITIALIZED
+            else -> ProviderRuntimeState.CONNECTED
+        }
+        register("android.peer.shizuku", "Shizuku / Sui authorized backend",
+            shizuku.status, shizukuState, setOf(WorldChannel.ANDROID_API), "system.shizuku.")
+
+        register("ghosttap.vnic.core", "VNIC cognition and world model",
+            "VNIC uses the shared encounter registry, canonical capability projection, and existing persistent memory store.",
+            ProviderRuntimeState.INITIALIZED, setOf(WorldChannel.OTHER), "vnic.")
+        register("ghosttap.esp32.classic.qemu", "Embedded Classic ESP32 / QEMU",
+            "Embedded firmware runtime is a simulator for protocol testing; it is not physical ESP32 hardware or external RF.",
+            ProviderRuntimeState.REGISTERED, setOf(WorldChannel.SIMULATOR), "vesp32.")
+        register("ghosttap.esp32.c6.simulator", "Embedded ESP32-C6 simulator",
+            "C6 runtime is packaged and starts for simulator tasks; it is not a physical radio adapter.",
+            ProviderRuntimeState.REGISTERED, setOf(WorldChannel.SIMULATOR), "esp32.")
+
+        // Existing reference providers are registered into the same source
+        // lifecycle. They are invoked by relevant investigations, not spammed
+        // with unrelated network requests at every app launch.
+        val referenceProviders = listOf(
+            Triple("reference.adsb", "ADS-B public aircraft feed", "intercept.adsb."),
+            Triple("reference.kiwisdr", "Public KiwiSDR receiver directory", "intercept.kiwi."),
+            Triple("reference.satnogs", "SatNOGS public satellite observations", "intercept.satnogs."),
+            Triple("reference.sigidwiki", "SigIDWiki signal references", "intercept.sigidwiki."),
+            Triple("reference.space-weather", "NOAA space-weather feed", "intercept.space-weather."),
+            Triple("reference.tle", "Satellite TLE catalog", "intercept.tle.")
+        )
+        referenceProviders.forEach { (id, label, prefix) ->
+            register(id, label,
+                "Registered reference provider. Invoked by relevant world investigations; returned material remains REFERENCE evidence.",
+                ProviderRuntimeState.REGISTERED, setOf(WorldChannel.REPOSITORY), prefix)
+        }
+        register("reference.remote-id", "Remote ID receiver / parser",
+            "Remote ID messages are ingested only when received from an actual supported adapter or supplied capture.",
+            ProviderRuntimeState.REGISTERED, setOf(WorldChannel.OTHER), "intercept.remote-id.")
+        register("reference.signal-parsers", "Offline signal identification and protocol parsers",
+            "Offline parsers are available to relevant signal investigations; parser output remains a candidate/reference until verified.",
+            ProviderRuntimeState.REGISTERED, setOf(WorldChannel.SUB_GHZ, WorldChannel.IEEE_802154), "intercept.signal.")
     }
 }
