@@ -517,3 +517,13 @@ Build #1057 is CI-verified, not yet proven on the user's Android device. In part
 6. Replace remaining Termux helper-script dependency with a direct RUN_COMMAND adapter and automatic setup where Android/Termux permits it.
 
 See `docs/UNIFIED-ENGINE-SOURCE-MATRIX.md` for source pins, current dispositions and remaining work.
+
+
+
+## 46. Sensor evidence retention stability fix — 2026-12-11
+
+- Exact root-cause path identified from the supplied crash log and current source: Android `SensorEventListener.onSensorChanged()` publishes repeated samples through `upsertTarget()` into `WorldEncounterRegistry.observeScanTarget()`. `WorldEvidenceIngestion` adds changing retrieval/source-observed timestamps to evidence metadata; the registry previously compared all metadata literally, so each sample became a new evidence object appended to the same encounter. This explains unbounded encounter evidence growth on the sensor callback path.
+- Commit `069c076e1b46d6e5ba896025bb85ad34df7b0336` changes duplicate matching to ignore only the two volatile provenance timestamp fields, while refreshing those timestamps on the existing evidence record. The same evidence ID and candidate links remain intact; a timestamp-only refresh does not schedule another persistent-memory write.
+- Commit `8c8da8246f819fd8953f5a8b653d93021f6f1a8d` adds a regression test that sends repeated samples for the same Android sensor target and asserts one evidence record remains, freshness advances, and identity remains UNKNOWN.
+- No provider, protocol, capability, adapter, operation, source, or execution path was removed or disabled. No protected baseline file was edited.
+- CI run `48917832172` targets the exact test commit above. Status at this checkpoint: queued; APK build and JVM tests are not yet claimed as passed. Passing CI will not replace a fresh on-device crash check.
