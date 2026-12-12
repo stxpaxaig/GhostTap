@@ -68,30 +68,24 @@ class MainActivity : ComponentActivity() {
         }
         val discoveryDenied = discoveryPermissions.filter { grants[it] == false }
         val pending = pendingBluetoothAction
-        if (pending != null) {
-            pendingBluetoothAction = null
-            val scanGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
-                    ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
-            } else {
-                ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            }
-            if (discoveryDenied.isEmpty() && scanGranted) {
-                // Let the queued DISCOVER action set its full-discovery mode
-                // before startScan begins; don't race it with a generic scan.
-                pending()
-            } else {
-                vm.onPermissionsResult(discoveryDenied)
-            }
+        if (pending != null) pendingBluetoothAction = null
+        val scanGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
         } else {
-            vm.onPermissionsResult(discoveryDenied)
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         }
+        val queuedDiscovery = pending?.takeIf { discoveryDenied.isEmpty() && scanGranted }
 
         val wifiPermissionsGranted =
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (wifiPermissionsGranted) {
-            netVm.scanWifiNetworks()
-        }
+        GhostTapBootstrap.onRuntimePermissionsResult(
+            ble = vm,
+            network = netVm,
+            bluetoothDenied = discoveryDenied,
+            wifiPermissionGranted = wifiPermissionsGranted,
+            queuedBluetoothDiscovery = queuedDiscovery
+        )
     }
 
     // Firmware file picker for USB UART / ESP32 flashing.
@@ -184,8 +178,7 @@ class MainActivity : ComponentActivity() {
         // Start the optional local execution providers from Activity startup,
         // not from a composable effect. Their own permission/availability
         // checks remain authoritative and report unavailable states honestly.
-        termuxVm.autoDiscoverOnce()
-        shizukuVm.requestAccessIfNeeded()
+        GhostTapBootstrap.startProviders(termuxVm, shizukuVm)
         requestRuntimePermissions()
     }
 
@@ -280,8 +273,12 @@ class MainActivity : ComponentActivity() {
         if (missing.isNotEmpty()) {
             permissionLauncher.launch(missing.toTypedArray())
         } else {
-            vm.onPermissionsResult(emptyList())
-            netVm.scanWifiNetworks()
+            GhostTapBootstrap.onRuntimePermissionsResult(
+                ble = vm,
+                network = netVm,
+                bluetoothDenied = emptyList(),
+                wifiPermissionGranted = true
+            )
         }
     }
 }
