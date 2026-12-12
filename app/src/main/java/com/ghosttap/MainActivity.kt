@@ -57,10 +57,23 @@ class MainActivity : ComponentActivity() {
         // "no" to it must never block the Bluetooth scan: the Termux
         // screen owns that permission's state and says what's missing
         // itself. Only the core permissions gate the scan.
-        val denied = grants.filterValues { !it }.keys
-            .filter { it != TermuxClient.PERMISSION_RUN_COMMAND && it != Manifest.permission.POST_NOTIFICATIONS }
-            .toList()
-        vm.onPermissionsResult(denied)
+        // Optional camera/microphone/Termux/notification denials must not
+        // suppress the independent native radio discovery lifecycle.
+        val discoveryPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            setOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            setOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+        val discoveryDenied = discoveryPermissions.filter { grants[it] == false }
+        vm.onPermissionsResult(discoveryDenied)
+
+        val wifiPermissionsGranted =
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED)
+        if (wifiPermissionsGranted) {
+            netVm.scanWifiNetworks()
+        }
         val pending = pendingBluetoothAction
         if (pending != null) {
             pendingBluetoothAction = null
@@ -247,6 +260,7 @@ class MainActivity : ComponentActivity() {
             permissionLauncher.launch(missing.toTypedArray())
         } else {
             vm.onPermissionsResult(emptyList())
+            netVm.scanWifiNetworks()
         }
     }
 }
