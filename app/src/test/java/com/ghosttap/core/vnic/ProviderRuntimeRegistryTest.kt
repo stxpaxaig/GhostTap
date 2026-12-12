@@ -6,6 +6,28 @@ import org.junit.Test
 
 class ProviderRuntimeRegistryTest {
     @Test
+    fun evidencePublicationAdvancesTheMatchingProviderLifecycle() {
+        ProviderRuntimeRegistry.clearForTests()
+        try {
+            ProviderRuntimeRegistry.register(
+                id = "reference.adsb",
+                label = "ADS-B",
+                detail = "Registered"
+            )
+            ProviderRuntimeRegistry.noteEvidence(
+                sourceFamily = "adsb.lol.public-aircraft-feed",
+                grade = WorldEvidenceGrade.REFERENCE,
+                summary = "Public feed returned one aircraft record."
+            )
+            val provider = ProviderRuntimeRegistry.get("reference.adsb")!!
+            assertEquals(ProviderRuntimeState.READY, provider.state)
+            assertTrue(provider.detail.contains("public-aircraft-feed"))
+        } finally {
+            ProviderRuntimeRegistry.clearForTests()
+        }
+    }
+
+    @Test
     fun providerStateTransitionsRetainOneRecordAndCapabilityUnion() {
         ProviderRuntimeRegistry.clearForTests()
         try {
