@@ -845,10 +845,20 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
     fun startScan() {
         if (scanning) return
         scanning = true
-        val bluetoothReady = isBluetoothEnabled()
+        val bluetoothPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            hasPermission(Manifest.permission.BLUETOOTH_SCAN)
+        val bluetoothReady = isBluetoothEnabled() && bluetoothPermission
         runCatching {
-            val radioState = if (bluetoothReady) ProviderRuntimeState.DISCOVERING else ProviderRuntimeState.DEGRADED
-            val radioDetail = if (bluetoothReady) "Native BLE and Bluetooth Classic discovery is active." else "Bluetooth adapter is present but switched off."
+            val radioState = when {
+                !bluetoothPermission -> ProviderRuntimeState.PERMISSION_REQUIRED
+                !isBluetoothEnabled() -> ProviderRuntimeState.DEGRADED
+                else -> ProviderRuntimeState.DISCOVERING
+            }
+            val radioDetail = when (radioState) {
+                ProviderRuntimeState.PERMISSION_REQUIRED -> "Android Bluetooth scan permission is missing; non-Bluetooth discovery continues."
+                ProviderRuntimeState.DEGRADED -> "Bluetooth adapter is present but switched off."
+                else -> "Native BLE and Bluetooth Classic discovery is active."
+            }
             ProviderRuntimeRegistry.transition("android.bluetooth.ble", radioState, radioDetail)
             ProviderRuntimeRegistry.transition("android.bluetooth.classic", radioState, radioDetail)
             ProviderRuntimeRegistry.transition("android.mdns.nsd", ProviderRuntimeState.DISCOVERING, "Android NSD service discovery is active.")
@@ -891,12 +901,14 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
     fun isBluetoothEnabled(): Boolean = bluetoothAdapter?.isEnabled == true
 
     fun onPermissionsResult(denied: List<String>) {
-        if (denied.isEmpty()) {
-            startScan()
-        } else {
+        // Start every independent provider. BLE/Classic perform their own
+        // permission checks; NSD, USB enumeration and available sensors must
+        // not be suppressed because one radio permission was denied.
+        startScan()
+        if (denied.isNotEmpty()) {
             val names = denied.joinToString(", ") { it.substringAfterLast('.') }
-            setStatus("Permission denied: $names. Allow it in Settings, then try again.")
-            log("SYSTEM", null, "Permissions denied: $denied")
+            setStatus("Bluetooth discovery permission denied: $names. Other available sources are still active.")
+            log("SYSTEM", null, "Bluetooth discovery permissions denied: $denied")
         }
     }
 
