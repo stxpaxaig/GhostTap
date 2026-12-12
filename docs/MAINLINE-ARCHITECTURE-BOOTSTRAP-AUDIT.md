@@ -83,3 +83,55 @@ This inventory deliberately distinguishes registered capability, initialized pro
 ## Completion rule
 
 The system is not “baked” because a catalog lists a feature, a screen exists, a scan returns targets, a service starts, or CI passes. A source is complete only at the highest evidence level actually tested. Preserve every existing subsystem and protocol while integrating it into the shared architecture.
+
+
+## 2026-12-12 follow-up — bootstrap completed and provider lifecycle integrated
+
+The first audit identified two remaining bootstrap gaps: capability publication still depended on a Compose-owned `OperationContext`, and provider lifecycle was not represented as one inspectable runtime projection. The following source changes address those gaps on `main`.
+
+### Canonical bootstrap now owns the full context and publication
+
+- `GhostTapBootstrap.initialize(...)` now receives the current BLE, USB, network, visual, Intel, VirtualESP32, Termux and Shizuku ViewModels/clients plus the application context.
+- It creates and retains the canonical `OperationContext`, registers dynamic delegates for the four UI-only actions (navigation, permission request, firmware picker, image picker), and calls `OperationRegistry.publishToCapabilityRegistry(context)` before `setContent`.
+- `GhostTapApp` now retrieves `GhostTapBootstrap.requireOperationContext()`; it no longer creates a second operation context or owns catalog publication. Compose only binds the current UI callbacks to the delegates.
+- The bootstrap rebinds to the current Activity-retained ViewModels on Activity recreation while preserving the one process-wide catalog and existing capability registry.
+- MainActivity permission handling no longer lets camera, microphone, Termux or notification denial suppress independent Bluetooth/NSD/USB/sensor startup. Bluetooth and Wi-Fi discovery retain their own permission gates. A queued explicit Bluetooth discovery is allowed to set its full-discovery mode before a generic startup scan begins.
+
+### Provider lifecycle projection
+
+Added `ProviderRuntimeRegistry` / `ProviderRuntimeState`. This is a status projection, not an executable registry. It records provider ID, current state, detail, associated capability IDs and world channels.
+
+Registered source families include:
+- Native BLE/GATT and Bluetooth Classic/RFCOMM.
+- Wi-Fi scan and mDNS/NSD.
+- USB host/UART, NFC reader, Android sensors, microphone and camera/visual analysis.
+- Termux, Shizuku/Sui, VNIC core, embedded Classic ESP32/QEMU and ESP32-C6 simulator.
+- ADS-B, KiwiSDR, SatNOGS, SigIDWiki, NOAA space weather, TLE/orbit prediction, Remote ID, signal classification/capture, cross-source correlation and anonymous TSCM baselines.
+- FlipperZeroEmu/Unleashed virtual firmware, dynamic capability runtime and constrained script runtime.
+
+The canonical IntelEngine now exposes `system.providers.status` and `system.world.encounters`, so VNIC/planner/investigation workflows can inspect the live provider projection and the shared encounter evidence without creating another registry.
+
+### Shared world-evidence and execution integration
+
+- `WorldEvidenceIngestion.publish` now updates provider lifecycle from the actual source-family/source ID after the evidence is accepted into `WorldEncounterRegistry`.
+- Existing native discovery and research publishers therefore update both the world encounter model and provider lifecycle without duplicating per-provider storage.
+- BLE/Classic/NSD discovery callbacks, Wi-Fi scan completion, Termux live probe completion, Shizuku authorization/service refresh, NFC Activity reader lifecycle and native connection sessions update provider states from actual outcomes.
+- `ConnectionEngine` now publishes native session state into the shared world model. CONNECTED evidence requires a connected session plus a retained native handle. Remote KiwiSDR WebSocket sessions remain REFERENCE evidence, not physical device connections.
+- `OperationRunner` publishes typed operation outcomes into the shared world model and associates them with a selected target when an actual encounter ID is supplied.
+- `IntelEngine.run` publishes direct native capability outcomes into the same world model, skipping typed operations already recorded by `OperationRunner`.
+- Virtual ESP32/QEMU, ESP32-C6 and FlipperZeroEmu operation results are explicitly SIMULATED evidence. They are not physical radio/device observations and cannot confirm physical identity.
+
+### Regression coverage added
+
+- Provider lifecycle transition and capability-union tests.
+- Evidence-intake-to-provider-lifecycle test.
+- Typed operation result → shared world evidence test.
+- Native connection handle → CONNECTED evidence test.
+- Remote KiwiSDR live session → REFERENCE-only evidence test.
+
+### Remaining validation and follow-up
+
+- The source-level changes are committed to `main`; their Android build and JVM test run must pass before offering a new installer.
+- Audit the remaining low-level provider call sites against the provider list to ensure every failure/permission transition is surfaced and every output uses the shared evidence intake. In particular, review camera/visual result provenance, Termux backend readiness after permission changes, and the exact runtime state of both embedded simulators.
+- Add device-level verification records for actual BLE GATT, Bluetooth Classic/RFCOMM, NSD/network, USB serial, NFC and any attached external adapters. Build/test success and simulator conformance do not establish physical-device control.
+- The universal workflow remains: discover → unknown encounter → correlate/research → choose supported native transport → establish and enumerate a real session → select protocol-aware operation → execute through the existing runner/engine → verify response → retain evidence.
