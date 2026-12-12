@@ -847,7 +847,6 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         scanning = true
         val bluetoothPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             hasPermission(Manifest.permission.BLUETOOTH_SCAN)
-        val bluetoothReady = isBluetoothEnabled() && bluetoothPermission
         runCatching {
             val radioState = when {
                 !bluetoothPermission -> ProviderRuntimeState.PERMISSION_REQUIRED
@@ -862,8 +861,18 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
             ProviderRuntimeRegistry.transition("android.bluetooth.ble", radioState, radioDetail)
             ProviderRuntimeRegistry.transition("android.bluetooth.classic", radioState, radioDetail)
             ProviderRuntimeRegistry.transition("android.mdns.nsd", ProviderRuntimeState.DISCOVERING, "Android NSD service discovery is active.")
-            ProviderRuntimeRegistry.transition("android.sensors", ProviderRuntimeState.DISCOVERING, "Supported motion and magnetic sensors are being sampled.")
-            ProviderRuntimeRegistry.transition("android.audio", ProviderRuntimeState.DISCOVERING, "Microphone monitor started only when permission is granted.")
+            val sensorsAvailable = sensorManager.getSensorList(Sensor.TYPE_ALL).isNotEmpty()
+            ProviderRuntimeRegistry.transition(
+                "android.sensors",
+                if (sensorsAvailable) ProviderRuntimeState.DISCOVERING else ProviderRuntimeState.HARDWARE_REQUIRED,
+                if (sensorsAvailable) "Supported motion and magnetic sensors are being sampled." else "No supported motion or magnetic sensors are present."
+            )
+            val audioPermission = hasPermission(Manifest.permission.RECORD_AUDIO)
+            ProviderRuntimeRegistry.transition(
+                "android.audio",
+                if (audioPermission) ProviderRuntimeState.DISCOVERING else ProviderRuntimeState.PERMISSION_REQUIRED,
+                if (audioPermission) "Microphone monitor started." else "Microphone permission is missing; other discovery providers continue."
+            )
         }
         registerBtReceiver()
         startClassicDiscovery()
