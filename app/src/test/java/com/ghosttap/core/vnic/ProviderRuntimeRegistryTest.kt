@@ -39,6 +39,41 @@ class ProviderRuntimeRegistryTest {
     }
 
     @Test
+    fun failedProviderOperationDoesNotReportReady() {
+        ProviderRuntimeRegistry.clearForTests()
+        WorldEncounterRegistry.clear()
+        try {
+            ProviderRuntimeRegistry.register(
+                id = "android.infrared.consumer-ir",
+                label = "Consumer IR",
+                detail = "Initialized"
+            )
+            WorldEvidenceIngestion.publish(
+                targetId = "operation-run:termux.infrared.transmit-raw",
+                domain = WorldDomain.DEVICE,
+                evidence = WorldEvidence(
+                    channel = WorldChannel.INFRARED,
+                    grade = WorldEvidenceGrade.REFERENCE,
+                    sourceId = "operation.termux.infrared.transmit-raw",
+                    summary = "The IR hardware check failed; no transmission was sent.",
+                    metadata = mapOf("execution.result" to "failed")
+                ),
+                provenance = EvidenceProvenance(
+                    sourceFamily = "operation.runner",
+                    acquisition = "typed-operation-result"
+                )
+            )
+            assertEquals(
+                ProviderRuntimeState.DEGRADED,
+                ProviderRuntimeRegistry.get("android.infrared.consumer-ir")!!.state
+            )
+        } finally {
+            WorldEncounterRegistry.clear()
+            ProviderRuntimeRegistry.clearForTests()
+        }
+    }
+
+    @Test
     fun providerStateTransitionsRetainOneRecordAndCapabilityUnion() {
         ProviderRuntimeRegistry.clearForTests()
         try {
