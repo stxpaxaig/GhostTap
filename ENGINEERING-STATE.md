@@ -606,3 +606,7 @@ All source changes in this workstream were committed directly to `main`. The exa
 - Later commits `82862adc...`, `8ecd85dd...` and `ab130aab...` update governing documentation/state only; they do not change the app source SHA validated by run #1124.
 - The successful #1072 result applies only to the earlier app-source SHA `460ffdbc5efc5c13e47c6c51761ccea420524d3a`; it is not validation of this newer integration batch.
 - No physical-device-control validation is claimed. Automated build/tests, simulator conformance, provider registration and real physical device response remain distinct evidence levels.
+
+
+- Run `48964641402` (#1124) exposed two Kotlin nullability mismatches in the new Wi-Fi provider lifecycle messages at `NetworkToolsViewModel.kt:381` and `:487`: the Compose-backed `wifiDiscoverNote` is nullable while provider transition details are non-null. Both call sites now provide explicit fallback detail in commit `9c6444ec37f21c73d6ef0dafe00e4023abf4e890`.
+- Follow-up validation run `48964948282` (#1125) is queued for that corrected app-source SHA. Do not count #1124 as a successful build; its JVM compile job failed on those two type mismatches.
