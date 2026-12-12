@@ -1,6 +1,8 @@
 package com.ghosttap.core.ops
 
 import com.ghosttap.core.OpResult
+import com.ghosttap.core.vnic.WorldEncounterRegistry
+import com.ghosttap.core.vnic.WorldEvidenceGrade
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -198,6 +200,24 @@ class OperationRunnerTest {
         val result = runner().run(op(preparation = listOf(check)))
         assertTrue(result is OperationResult.Failed)
         assertTrue((result as OperationResult.Failed).reason.contains("prep broke"))
+    }
+
+    @Test
+    fun everyTypedOperationOutcomeIsPublishedToSharedWorldEvidence() = runBlocking {
+        WorldEncounterRegistry.clear()
+        try {
+            val result = runner().run(op(id = "test.world-evidence"))
+            assertTrue(result is OperationResult.Done)
+            val encounter = WorldEncounterRegistry.get("operation-run:test.world-evidence")
+            assertNotNull(encounter)
+            val evidence = encounter!!.evidence.single()
+            assertEquals(WorldEvidenceGrade.REFERENCE, evidence.grade)
+            assertEquals("operation.test.world-evidence", evidence.sourceId)
+            assertEquals("done", evidence.metadata["execution.result"])
+            assertFalse(encounter.isIdentityConfirmed)
+        } finally {
+            WorldEncounterRegistry.clear()
+        }
     }
 
     @Test
