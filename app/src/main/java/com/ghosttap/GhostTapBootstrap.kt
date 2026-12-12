@@ -324,6 +324,22 @@ object GhostTapBootstrap {
                 "Registered reference provider. Invoked by relevant world investigations; returned material remains REFERENCE evidence.",
                 ProviderRuntimeState.REGISTERED, setOf(WorldChannel.REPOSITORY), prefix)
         }
+        // KiwiSDR uses one reference directory plus a maintained remote
+        // WebSocket session manager; all of its operations belong to this
+        // same provider lifecycle entry.
+        ProviderRuntimeRegistry.register(
+            id = "reference.kiwisdr",
+            label = "Public KiwiSDR receiver and live remote session",
+            detail = "Directory lookup and remote receiver sessions share one provider.",
+            capabilityIds = caps(
+                "intel.intercept.find-remote-kiwisdr",
+                "intel.intercept.connect-remote-kiwisdr",
+                "intel.intercept.tune-remote-kiwisdr",
+                "intel.intercept.disconnect-remote-kiwisdr",
+                "intel.intercept.remote-kiwisdr-status"
+            ),
+            worldChannels = setOf(WorldChannel.REPOSITORY, WorldChannel.HTTP_API)
+        )
         register("reference.remote-id", "Remote ID receiver / parser",
             "Remote ID messages are ingested only when received from an actual supported adapter or supplied capture.",
             ProviderRuntimeState.REGISTERED, setOf(WorldChannel.OTHER), "intel.intercept.remote-id")
