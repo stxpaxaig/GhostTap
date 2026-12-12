@@ -33,6 +33,7 @@ class ProviderRuntimeRegistryTest {
             assertEquals(ProviderRuntimeState.READY, provider.state)
             assertTrue(provider.detail.contains("public-aircraft-feed"))
         } finally {
+            WorldEncounterRegistry.clear()
             ProviderRuntimeRegistry.clearForTests()
         }
     }
