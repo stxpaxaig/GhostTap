@@ -283,7 +283,7 @@ object GhostTapBootstrap {
             cameraState, setOf(WorldChannel.CAMERA), "visual.")
 
         val termuxState = when {
-            !termux.termuxInstalled -> ProviderRuntimeState.HARDWARE_REQUIRED
+            !termux.termuxInstalled -> ProviderRuntimeState.DEGRADED
             !termux.hasRunPermission -> ProviderRuntimeState.PERMISSION_REQUIRED
             else -> ProviderRuntimeState.INITIALIZED
         }
