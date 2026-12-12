@@ -85,6 +85,8 @@ import com.ghosttap.core.DeviceClassifier
 import com.ghosttap.core.DeviceSignals
 import com.ghosttap.core.vnic.WorldEncounter
 import com.ghosttap.core.vnic.WorldEncounterRegistry
+import com.ghosttap.core.vnic.ProviderRuntimeRegistry
+import com.ghosttap.core.vnic.ProviderRuntimeState
 import com.ghosttap.core.Confidence
 import com.ghosttap.core.describeRssi
 import com.ghosttap.core.investigate.InvestigationInput
@@ -843,6 +845,16 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
     fun startScan() {
         if (scanning) return
         scanning = true
+        val bluetoothReady = isBluetoothEnabled()
+        runCatching {
+            val radioState = if (bluetoothReady) ProviderRuntimeState.DISCOVERING else ProviderRuntimeState.DEGRADED
+            val radioDetail = if (bluetoothReady) "Native BLE and Bluetooth Classic discovery is active." else "Bluetooth adapter is present but switched off."
+            ProviderRuntimeRegistry.transition("android.bluetooth.ble", radioState, radioDetail)
+            ProviderRuntimeRegistry.transition("android.bluetooth.classic", radioState, radioDetail)
+            ProviderRuntimeRegistry.transition("android.mdns.nsd", ProviderRuntimeState.DISCOVERING, "Android NSD service discovery is active.")
+            ProviderRuntimeRegistry.transition("android.sensors", ProviderRuntimeState.DISCOVERING, "Supported motion and magnetic sensors are being sampled.")
+            ProviderRuntimeRegistry.transition("android.audio", ProviderRuntimeState.DISCOVERING, "Microphone monitor started only when permission is granted.")
+        }
         registerBtReceiver()
         startClassicDiscovery()
         startBleScan()
@@ -864,6 +876,13 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         stopNsdDiscovery()
         stopSensors()
         stopAudioMonitor()
+        runCatching {
+            ProviderRuntimeRegistry.transition("android.bluetooth.ble", ProviderRuntimeState.STOPPED, "Bluetooth discovery stopped; GATT sessions remain managed separately.")
+            ProviderRuntimeRegistry.transition("android.bluetooth.classic", ProviderRuntimeState.STOPPED, "Bluetooth Classic discovery stopped.")
+            ProviderRuntimeRegistry.transition("android.mdns.nsd", ProviderRuntimeState.STOPPED, "NSD discovery stopped.")
+            ProviderRuntimeRegistry.transition("android.sensors", ProviderRuntimeState.STOPPED, "Sensor sampling stopped.")
+            ProviderRuntimeRegistry.transition("android.audio", ProviderRuntimeState.STOPPED, "Audio monitoring stopped.")
+        }
         log("SYSTEM", null, "Scan stopped")
     }
 
