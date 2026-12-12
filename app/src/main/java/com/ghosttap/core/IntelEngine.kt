@@ -16,7 +16,6 @@ import com.ghosttap.core.vnic.WorldEvidenceIngestion
 import com.ghosttap.core.vnic.WorldEncounterRegistry
 import com.ghosttap.core.vnic.VnicAdvertisedService
 import com.ghosttap.core.vnic.ProviderRuntimeRegistry
-import com.ghosttap.core.vnic.WorldEncounterRegistry
 import com.ghosttap.core.vnic.VnicNetworkProtocol
 import kotlinx.coroutines.delay
 import java.util.UUID
