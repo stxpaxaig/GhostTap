@@ -100,8 +100,13 @@ class IntelEngine(
                 .mapNotNull { args[it] }
                 .firstOrNull { WorldEncounterRegistry.get(it) != null }
             val targetId = selectedTarget ?: "capability-run:${capability.id}"
+            val simulatedRuntime = capability.id.startsWith("vesp32.") ||
+                capability.id.startsWith("esp32c6.") ||
+                capability.id.startsWith("termux.flipperemu.")
             val category = capability.category.uppercase()
-            val (domain, channel) = when (category) {
+            val (domain, channel) = if (simulatedRuntime) {
+                WorldDomain.SOFTWARE to WorldChannel.SIMULATOR
+            } else when (category) {
                 "BLE" -> WorldDomain.RADIO to WorldChannel.BLE
                 "USB" -> WorldDomain.EMBEDDED to WorldChannel.USB
                 "NETWORK" -> WorldDomain.NETWORK to WorldChannel.TCP_UDP
@@ -110,6 +115,8 @@ class IntelEngine(
                 "TERMUX" -> WorldDomain.COMPUTER to WorldChannel.OTHER
                 else -> WorldDomain.SOFTWARE to WorldChannel.ANDROID_API
             }
+            val evidenceGrade = if (simulatedRuntime) WorldEvidenceGrade.SIMULATED
+                else WorldEvidenceGrade.REFERENCE
             val summary = "Native capability '${capability.id}' ${if (result.ok) "returned" else "failed"}: " +
                 result.summary.take(700) +
                 if (result.data.isNotBlank()) " Output: ${result.data.take(500)}" else ""
@@ -118,7 +125,7 @@ class IntelEngine(
                 domain = domain,
                 evidence = WorldEvidence(
                     channel = channel,
-                    grade = WorldEvidenceGrade.REFERENCE,
+                    grade = evidenceGrade,
                     sourceId = "capability.${capability.id}",
                     summary = summary,
                     fingerprint = "${capability.id}|${result.ok}|${result.summary}".take(1200),
