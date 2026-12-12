@@ -378,7 +378,7 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
             .getSystemService(Context.WIFI_SERVICE) as? WifiManager
         if (wifi == null) {
             wifiDiscoverNote = "This phone can't list Wi-Fi networks."
-            runCatching { ProviderRuntimeRegistry.transition("android.wifi.scan", ProviderRuntimeState.HARDWARE_REQUIRED, wifiDiscoverNote) }
+            runCatching { ProviderRuntimeRegistry.transition("android.wifi.scan", ProviderRuntimeState.HARDWARE_REQUIRED, wifiDiscoverNote ?: "Android Wi-Fi service unavailable.") }
             return
         }
         runCatching { ProviderRuntimeRegistry.transition("android.wifi.scan", ProviderRuntimeState.DISCOVERING, "Android Wi-Fi scan requested; results will be ingested as OBSERVED evidence.") }
@@ -484,7 +484,7 @@ class NetworkToolsViewModel(application: Application) : AndroidViewModel(applica
         if (results.isEmpty()) {
             wifiNetworks = emptyList()
             wifiDiscoverNote = "No Wi-Fi networks found — if location is off, the phone can't list networks."
-            runCatching { ProviderRuntimeRegistry.transition("android.wifi.scan", ProviderRuntimeState.DEGRADED, wifiDiscoverNote) }
+            runCatching { ProviderRuntimeRegistry.transition("android.wifi.scan", ProviderRuntimeState.DEGRADED, wifiDiscoverNote ?: "Wi-Fi scan returned no results.") }
             // PIECE 2 — Wi-Fi Analyzer: an empty scan is still an
             // answer for the check that asked for it — say so and
             // clear the pending flag so a later scan can't fire it.
