@@ -207,6 +207,22 @@ class ConnectionEngineTest {
         }
     }
 
+    @Test fun remoteReferenceConnectionNeverCountsAsPhysicalDeviceEvidence() {
+        WorldEncounterRegistry.clear()
+        try {
+            val engine = ConnectionEngine()
+            val id = "remote-kiwisdr:reference-only"
+            engine.begin(id, "REMOTE_KIWISDR_WEBSOCKET", "Opening public receiver")
+            engine.attachHandle(id, Any())
+            engine.connected(id, "WebSocket handshake accepted")
+            val evidence = WorldEncounterRegistry.get(id)!!.evidence
+            assertTrue(evidence.any { it.grade == WorldEvidenceGrade.REFERENCE })
+            assertFalse(evidence.any { it.isPhysicalWorldEvidence })
+        } finally {
+            WorldEncounterRegistry.clear()
+        }
+    }
+
     @Test fun restoredMetadataIsNeverReportedAsLive() {
         val engine = ConnectionEngine()
         val restored = engine.restoreRequired("usb:one", "USB_SERIAL", 5L, "process restarted")
