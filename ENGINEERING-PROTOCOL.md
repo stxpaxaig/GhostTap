@@ -136,3 +136,13 @@ For build/release work, also read `BUILD-AND-INSTALL-PROTOCOL.md`. Do not infer 
 ### Mainline and evidence discipline
 
 Keep canonical implementation on `main`. Commit meaningful code, tests and state-document updates there. Verify the remote branch head after each push. Report exact commits, CI runs, jobs, artifacts and physical validation separately. Do not claim a source is integrated merely because its name appears in a registry, catalog, document or UI.
+
+
+## Startup and source-bootstrap invariant
+
+- The complete operation catalog, provider registrations, adapter bindings and available local execution peers must be initialized by one idempotent application/Activity bootstrap before the UI is composed.
+- Compose/navigation may supply live presentation callbacks and user interaction context, but must not be the authority that defines which Ghost Tap capabilities exist or whether a provider has been registered.
+- A provider's startup state must be explicit: registered, initialized, permission-required, hardware-required, discovering, connected, degraded, stopped or failed. “Registered” is not “discovering”; “discovering” is not “connected”; and none of those imply a verified operation.
+- Startup must initialize every eligible source and initiate its appropriate discovery/availability probe. It must not launch continuous radio scans or remote requests indiscriminately where Android lifecycle, battery, privacy, permissions or provider contracts require task-scoped activation. Such providers must still be registered and visible with exact prerequisites.
+- Bootstrap must be idempotent across Activity recreation, must preserve the existing `CapabilityRegistry`, `OperationRegistry`, `IntelEngine`, `VnicEngine`, `ConnectionEngine.shared` and `OperationRunner`, and must not create parallel registries or executors.
+- Any source that cannot start must retain its registration and publish a truthful reason. A failed optional provider must not block unrelated providers or make the overall app claim that all sources are ready.
