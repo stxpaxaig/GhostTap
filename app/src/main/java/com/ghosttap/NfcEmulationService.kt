@@ -10,6 +10,8 @@ import com.ghosttap.core.vnic.WorldDomain
 import com.ghosttap.core.vnic.WorldEvidence
 import com.ghosttap.core.vnic.WorldEvidenceGrade
 import com.ghosttap.core.vnic.WorldEvidenceIngestion
+import com.ghosttap.core.vnic.ProviderRuntimeRegistry
+import com.ghosttap.core.vnic.ProviderRuntimeState
 
 /**
  * NFC card emulation — the phone pretends to be an NFC tag.
@@ -205,6 +207,13 @@ class NfcEmulationService : HostApduService() {
             WorldEvidenceGrade.OBSERVED,
             "The NFC reader deactivated the Ghost Tap host-card-emulation session (reason $reason)."
         )
+        runCatching {
+            ProviderRuntimeRegistry.transition(
+                "android.nfc.card-emulation",
+                ProviderRuntimeState.READY,
+                "NFC reader session ended; host card emulation remains registered and ready for another tap."
+            )
+        }
         selectedFile = 0
     }
 
