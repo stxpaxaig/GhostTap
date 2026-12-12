@@ -155,6 +155,11 @@ class MainActivity : ComponentActivity() {
             )
         }
 
+        // Start the optional local execution providers from Activity startup,
+        // not from a composable effect. Their own permission/availability
+        // checks remain authoritative and report unavailable states honestly.
+        termuxVm.autoDiscoverOnce()
+        shizukuVm.requestAccessIfNeeded()
         requestRuntimePermissions()
     }
 
