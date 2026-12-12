@@ -568,35 +568,41 @@ CI runs `48948482987`, `48948493391`, and `48948517588` were cancelled by subseq
 
 ## 20. Canonical bootstrap and provider/world/execution integration — 2026-12-12
 
-All source work below was committed directly to `main`; no feature branch or parallel implementation was created.
+All source changes in this workstream were committed directly to `main`. The exact commit SHAs below were checked against the GitHub commit history.
 
-### Bootstrap completion
-- `272b7f5bb3c25b8c768bb718b0e046c962308dbc` — canonical `GhostTapBootstrap` now creates and retains the process-wide `OperationContext`, binds UI-only actions through late-bound delegates, and publishes the complete `OperationRegistry` into the existing `CapabilityRegistry` before Compose.
-- `46a32909684efc4b67d9765da3220939e29d654b` — MainActivity now attaches VirtualESP32/VNIC first, then initializes the complete bootstrap with the current Activity ViewModels and application context.
-- `f9fb7954126a6665b913f04b5608eaebb16d2819` — GhostTapApp consumes the canonical bootstrap context; it no longer constructs a second context or publishes the catalog from a Compose effect.
-- `80ea45845ef566d48766278268f04c6cb3f500bf` — queued Bluetooth discovery no longer races against a generic permission-result scan.
-- Permission result handling starts independent providers even when optional camera/microphone/Termux/notification permissions are denied. Bluetooth and Wi-Fi keep their own platform permission gates.
+### Canonical bootstrap
+- `a751fde036202f0c63030451b556be2bff88c15d` — add idempotent `GhostTapBootstrap` for the complete existing operation catalog and Termux/Shizuku peer wiring.
+- `2a725b87933a9f3c91292574c753f4beb3c7e8e3` — initialize the operation catalog from `MainActivity.onCreate` before UI composition.
+- `286886dd4d61144f43159d1c897e699d52bd7f2b` and `9b38260f549dc5d8335788e000976c82b15b2dbc` — remove operation registration and peer wiring from the Compose lifecycle effect.
+- `8de394957434e1ea15c0e360f1f62022b1be4521` and `460ffdbc5efc5c13e47c6c51761ccea420524d3a` — move Termux auto-discovery and Shizuku access discovery into Activity startup.
+- `272b7f5bb3c25b8c768bb718b0e046c962308dbc` — extend bootstrap to create and retain the canonical `OperationContext`, bind UI-only actions through late-bound delegates, and publish operations into the existing `CapabilityRegistry` before Compose.
+- `f9fb7954126a6665b913f04b5608eaebb16d2819` — make `GhostTapApp` consume the bootstrap-owned context instead of constructing a second one.
+- `80ea45845ef566d48766278268f04c6cb3f500bf` — prevent queued explicit Bluetooth discovery from racing against a generic permission-result scan.
 
-### Provider lifecycle and source initialization
-- `f917d1cb942a456f92ee4365d50c3559c1527166` — added `ProviderRuntimeRegistry` with stable provider IDs, lifecycle states, actual capability ID associations, world channels and a StateFlow snapshot.
-- `488422b93ba988ef385126b8b0c304839dca13ad`, `dd32aded13c149d1bd64daaeda53fe9d35420a93`, `f5ab2347ca0dbd6ec8458db1ab191bae5c02e21b`, `46e647ebb3a7ea5e0ee3bb1134ea5d3572e891e2`, `8222fa640642e3d962ffa3b3d03d6dfb248d0996`, and `6cd19e224ee2f177c06431ff0720a91bff072c8c` — register native, peer, simulator, reference, signal, TSCM, Flipper and extension providers; map actual registered operation IDs; initialize reference providers without indiscriminate network polling.
-- `62fd6572043cad43caa8e25f6138b2cb03b9ed02`, `85b328fbe74e033ce2a43e91be94830542915a4c`, `f26289eb7196d3d3eef92bf7f25bbbf683b87cb4`, `97e7b225ce6f38c84b2d2f6fb601d8c15c26d790`, `c81bbcaba9fa6e4d5c89f3f191aacfc048da2097`, `783fdaa2f01f1efa2a3dcab41c8f1082b777cd8e`, `f6ffb45addddb6aa2e9dc0c1bb01f48d5d9b3ca8`, and `521098ac5da71ab4afbdd2c96865850a3fd123e2` — update actual BLE/Classic/NSD/sensor/audio, Wi-Fi, NFC, Termux and Shizuku lifecycle state from their real start/permission/callback/probe paths.
-- `f086fd306d998382eadb3dd5db5abdcb921116a5`, `a4029030106328806b75674c91840366eec3f43b`, `d56748d3faefbbaef9a3fec04f6bc767d0cb7090`, `39bad3ca4e35f8fc52eda3651eacb90e5f12dabf`, `4aad0f8c5746d87da5ecd69c3460555dc8e9c4cf`, and `258c34eece6891b7ecaea0bc01f41be7e7bdf199` — evidence publication now advances the matching provider lifecycle; source identity from OperationRunner outcomes is also used to identify the executing provider; provider lifecycle regression tests cover the evidence intake path.
+### Provider lifecycle and startup sources
+- `f917d1cb942a456f92ee4365d50c3559c1527166` — add `ProviderRuntimeRegistry`, a lifecycle/status projection separate from the executable `CapabilityRegistry`.
+- `488422b93ba988ef385126b8b0c304839dca13ad` — register native, peer, simulator and reference providers.
+- `dd32aded13c149d1bd64daaeda53fe9d35420a93` and `8222fa640642e3d962ffa3b3d03d6dfb248d0996` — associate provider entries with actual registered operation IDs, including the KiwiSDR session operations.
+- `85b328fbe74e033ce2a43e91be94830542915a4c`, `f4f95eaea6024acfdb6803b8a6bac48a018cbb80`, `62fd6572043cad43caa8e25f6138b2cb03b9ed02`, `97e7b225ce6f38c84b2d2f6fb601d8c15c26d790`, `c81bbcaba9fa6e4d5c89f3f191aacfc048da2097`, `783fdaa2f01f1efa2a3dcab41c8f1082b777cd8e`, `f26289eb7196d3d3eef92bf7f25bbbf683b87cb4`, `f6ffb45addddb6aa2e9dc0c1bb01f48d5d9b3ca8`, and `521098ac5da71ab4afbdd2c96865850a3fd123e2` — track the actual startup, permission, discovery, NFC, Termux and Shizuku lifecycle transitions.
+- `6cd19e224ee2f177c06431ff0720a91bff072c8c` — initialize reference and analysis providers at startup without indiscriminate network polling.
 
-### Shared world and execution integration
-- `578ce8f6610390376b95ce4d963abd57d96d1bc1`, `1396fdc09c2a1b97ed990570939d7d5fa029c3b7`, `2ba8e4f5f989c3b08048d98786d82ebbc85801c6`, and `263726520220620b2e0cf1710f757c5069380343` — native connection lifecycle now feeds `WorldEvidenceIngestion`; CONNECTED requires an attached native handle; remote KiwiSDR WebSocket sessions remain REFERENCE evidence.
-- `7872239489e273985e34c6e0c5f59007744e10a8`, `b57d9d3c8081eb1782c3b611f44975274d8d5269`, `9b909769d01cfb3ad80cb242a778b3cf472ec3f0`, `2ae5a36f3075e6dcc5e65fa76ec9098772524073`, `ae6d3303829c9c93f30486225618b9aae04c73c5`, `985ccb1406548b9898fd513401192737563f6336`, `fff7a64e4496806ff892f0ea2fe78d4f93c25b73`, and `a049388ad8551cbf9561a982dac8187be5da32b5` — typed operation outcomes and direct native capability outcomes join the same world model; duplicate recording is avoided for OperationRegistry-backed capabilities; simulator operations remain SIMULATED evidence.
-- `82862adc35d683268f70275d6a76daf2cb6483df` — governing protocol now requires unified provider/evidence/execution lifecycle and explicit physical-vs-reference-vs-simulated evidence semantics.
-- `8ecd85ddbe988183c0fc8e3d24c01b8d75363fae` — architecture audit refreshed with the completed bootstrap and provider integration.
+### Shared world evidence and execution
+- `578ce8f6610390376b95ce4d963abd57d96d1bc1`, `1396fdc09c2a1b97ed990570939d7d5fa029c3b7`, `aaf251ebc034dc4f1620f2a340ea06102ba757fd`, and `2ba8e4f5f989c3b08048d98786d82ebbc85801c6` — publish native connection lifecycle to shared world evidence; require a native handle for CONNECTED evidence; keep remote KiwiSDR sessions reference-only.
+- `7872239489e273985e34c6e0c5f59007744e10a8` and `2ae5a36f3075e6dcc5e65fa76ec9098772524073` — publish typed operation outcomes and associate them with actual target IDs when supplied.
+- `ae6d3303829c9c93f30486225618b9aae04c73c5`, `985ccb1406548b9898fd513401192737563f6336`, and `a049388ad8551cbf9561a982dac8187be5da32b5` — publish direct native capability outcomes and keep simulator results explicitly SIMULATED.
+- `f086fd306d998382eadb3dd5db5abdcb921116a5`, `a4029030106328806b75674c91840366eec3f43b`, `39bad3ca4e35f8fc52eda3651eacb90e5f12dabf`, and `d56748d3faefbbaef9a3fec04f6bc767d0cb7090` — update provider lifecycle automatically from evidence intake and operation source identity.
+- `fff7a64e4496806ff892f0ea2fe78d4f93c25b73` — expose `system.providers.status` and `system.world.encounters` through the canonical IntelEngine.
+- `82862adc35d683268f70275d6a76daf2cb6483df` — add the shared provider/evidence/execution lifecycle invariant to `ENGINEERING-PROTOCOL.md`.
+- `8ecd85ddbe988183c0fc8e3d24c01b8d75363fae` — refresh the architecture audit.
 
-### Tests added
+### Regression tests
 - `8c8c8b4a6abd8c7d29ba2cfbf8f8759829fc490b` — provider lifecycle transition and capability-union test.
-- `d40f6bf7a4a494ba8ae934c489f47440e73b33be` plus `a1bfd9cc325685cb4a2b5871e2d4d431fe6baed6` — OperationRunner outcome ingestion test and its assertion import.
-- `668f4b717564159c610bb02684f5403970b63c37` — native handle connection evidence test.
-- `263726520220620b2e0cf1710f757c5069380343` — remote KiwiSDR reference-only evidence test.
-- `4aad0f8c5746d87da5ecd69c3460555dc8e9c4cf` and `258c34eece6891b7ecaea0bc01f41be7e7bdf199` — end-to-end evidence-intake to provider-lifecycle test.
+- `4aad0f8c5746d87da5ecd69c3460555dc8e9c4cf`, `258c34eece6891b7ecaea0bc01f41be7e7bdf199`, and `ce76ead15fd11883a7beb16c0917b62bee83456f` — evidence-intake-to-provider-lifecycle regression coverage.
+- `d40f6bf7a4a494ba8ae934c489f47440e73b33be` and `a1bfd9cc325685cb4a2b5871e2d4d431fe6baed6` — typed OperationRunner result ingestion test and assertion import.
+- `668f4b717564159c610bb02684f5403970b63c37` and `263726520220620b2e0cf1710f757c5069380343` — native-handle CONNECTED evidence and remote KiwiSDR REFERENCE-only tests.
 
 ### Validation
-- These source changes have not yet been validated by a completed CI run in this section. Trigger/refresh the latest main-branch workflow after this commit batch; report APK and JVM jobs separately.
-- The successful #1072 APK/test result applies to the earlier code SHA `460ffdbc5efc5c13e47c6c51761ccea420524d3a`, not these subsequent changes.
-- No physical device-control validation is claimed. Build/test success, emulator conformance and provider registration are separate from a real physical transport session and verified hardware response.
+- Latest source validation is GitHub Actions run `48964641402` (#1124), for app-source SHA `2ae5a36f3075e6dcc5e65fa76ec9098772524073`. Refresh its final Android APK and JVM test results before calling this source batch build-verified.
+- Later commits `82862adc...`, `8ecd85dd...` and `ab130aab...` update governing documentation/state only; they do not change the app source SHA validated by run #1124.
+- The successful #1072 result applies only to the earlier app-source SHA `460ffdbc5efc5c13e47c6c51761ccea420524d3a`; it is not validation of this newer integration batch.
+- No physical-device-control validation is claimed. Automated build/tests, simulator conformance, provider registration and real physical device response remain distinct evidence levels.
