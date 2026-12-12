@@ -121,7 +121,7 @@ object ProviderRuntimeRegistry {
             source.startsWith("ghosttap.investigation.ble") -> "android.bluetooth.ble"
             source.startsWith("ghosttap.investigation.usb") -> "android.usb.serial"
             source.startsWith("ghosttap.investigation.nfc") -> "android.nfc.reader"
-            source.startsWith("ghosttap.investigation.network") -> "android.mdns.nsd"
+            source.startsWith("ghosttap.investigation.network") -> "android.wifi.scan"
             source.startsWith("ghosttap.investigation.virtual_esp32") -> "ghosttap.esp32.classic.qemu"
             source.startsWith("android-native.wifi") -> "android.wifi.scan"
             source.startsWith("android.discovery.ble") || source.startsWith("android.connection.ble") ->
