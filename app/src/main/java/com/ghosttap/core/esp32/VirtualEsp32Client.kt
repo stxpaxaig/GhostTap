@@ -93,6 +93,9 @@ class VirtualEsp32Client(private val context: Context) {
 
     sealed interface ConnectionState {
         data object Disconnected : ConnectionState
+        /** Event receiver is registered; no response has confirmed IPC yet. */
+        data object Listening : ConnectionState
+        /** A fresh STATUS event has answered the IPC probe. */
         data object Connected : ConnectionState
     }
 
@@ -216,6 +219,10 @@ class VirtualEsp32Client(private val context: Context) {
                             firmware = j.optString("firmware", "?"),
                             receivedAtMs = System.currentTimeMillis()
                         )
+                        if (receiverRegistered) {
+                            _connectionState.value = ConnectionState.Connected
+                            _lastError.value = null
+                        }
                         pubVesp(
                             "vesp32.status", true,
                             "VirtualESP32: status=${j.optString("status", "?")}, " +
@@ -319,7 +326,7 @@ class VirtualEsp32Client(private val context: Context) {
             }
             receiverRegistered = true
         }
-        _connectionState.value = ConnectionState.Connected
+        _connectionState.value = ConnectionState.Listening
         // Both the C6 simulator and Classic Xtensa/QEMU backend are embedded.
         // Register and query only. Do not boot the native QEMU guest just
         // because Ghost Tap opened; actual UART/GPIO/start requests boot it on demand.
@@ -363,10 +370,19 @@ class VirtualEsp32Client(private val context: Context) {
                 else ContextCompat.startForegroundService(context, intent)
                 return
             }
+            // A status probe is a receiver operation, not a service operation.
+            // Starting a background service just to read status is rejected by
+            // modern Android and previously surfaced as a false ESP32 failure.
+            // Deliver it directly to the private receiver in the :classic process.
+            if (action == ACTION_QUERY_STATUS) {
+                intent.setClassName(context, "dev.virtualesp32.BridgeCommandReceiver")
+                context.sendBroadcast(intent)
+                return
+            }
             // Classic Xtensa/QEMU runs in Ghost Tap's isolated :classic process.
-            // The engine is embedded in this APK; no companion package is queried.
+            // Runtime-changing commands use its declared foreground service.
             intent.setClassName(context, "dev.virtualesp32.ClassicEsp32RuntimeService")
-            if (action == ACTION_QUERY_STATUS || action == ACTION_STOP_GUEST) {
+            if (action == ACTION_STOP_GUEST) {
                 context.startService(intent)
             } else {
                 ContextCompat.startForegroundService(context, intent)
