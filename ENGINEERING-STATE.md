@@ -610,3 +610,19 @@ All source changes in this workstream were committed directly to `main`. The exa
 
 - Run `48964641402` (#1124) exposed two Kotlin nullability mismatches in the new Wi-Fi provider lifecycle messages at `NetworkToolsViewModel.kt:381` and `:487`: the Compose-backed `wifiDiscoverNote` is nullable while provider transition details are non-null. Both call sites now provide explicit fallback detail in commit `9c6444ec37f21c73d6ef0dafe00e4023abf4e890`.
 - Follow-up validation run `48964948282` (#1125) is queued for that corrected app-source SHA. Do not count #1124 as a successful build; its JVM compile job failed on those two type mismatches.
+
+
+## 21. Remaining provider lifecycle completion — 2026-12-12
+
+Additional provider families and their lifecycle callbacks were brought into the same mainline model:
+
+- `aed03dd300f4bce8da06972dec675c0020cff75c` and `b6984b97b6641c7f157f8c5a813874b4fb6ab2f3` — pass operation metadata through shared evidence ingestion, preserve failed-provider states, and suppress redundant high-rate provider-status updates.
+- `ffcf413bab35cbfc6ec18b9bf28ff41b05c53bec` — register NFC host-card emulation, Android accessibility screen control and Consumer IR transmission as distinct providers.
+- `f9e0049cb8068033fa2374149c472dfd17191a10` — synchronize accessibility provider state with actual Android service binding/unbinding.
+- `52a056bc1526fb8efece989bf125a1e4915b1ba8`, `77b15f0281f24d4b5f1618932d0a2ed8a0ac58cb`, and `0e4910a997ba5a6eb192412bcb9f65e75f8b4cef` — record actual NFC HCE AID selection, read/write and deactivation events as bounded shared-world evidence, without storing raw APDU/NDEF payloads or blocking the NFC response with synchronous evidence persistence.
+- `699e0a1198eaa98f55b107d8273be89ad4756206` and `59f472f3eddc4f8fbbe3e710926c463b49ec3872` — separate visual analysis readiness from physical camera permission state.
+- `295ab5470c5da5fb4118f5fbbe0017f4f842de2e` — add regression coverage that a failed Consumer IR operation leaves its provider degraded rather than falsely ready.
+- `bd3f30a53d9a492693a4c007c9241971876561bd` and `62c2c1c9cdd2bbcebe0d46cc1c083ad6b402fab9` — centralize peer-provider startup and Android permission-result provider activation inside `GhostTapBootstrap`.
+- `687605ff75a0ed92394de16a1e4f2c88138f7961` and `194821a112160d7319f6777cb38f86986c8a2f4b` — synchronize FlipperZeroEmu and Consumer IR provider states with live Termux installation, RUN_COMMAND authorization and Termux:API probe outcomes.
+
+Current validation run: `48965681718` (#1139), source SHA `0e4910a997ba5a6eb192412bcb9f65e75f8b4cef`. It is in progress; do not claim the APK job passed until its final result and installer artifact are present. The prior #1125 JVM suite passed, but its APK job was cancelled by this additional provider work.
