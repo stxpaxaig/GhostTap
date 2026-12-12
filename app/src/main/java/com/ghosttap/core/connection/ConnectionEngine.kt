@@ -1,6 +1,12 @@
 package com.ghosttap.core.connection
 
 import android.content.Context
+import com.ghosttap.core.vnic.EvidenceProvenance
+import com.ghosttap.core.vnic.WorldChannel
+import com.ghosttap.core.vnic.WorldDomain
+import com.ghosttap.core.vnic.WorldEvidence
+import com.ghosttap.core.vnic.WorldEvidenceGrade
+import com.ghosttap.core.vnic.WorldEvidenceIngestion
 import java.util.concurrent.ConcurrentHashMap
 
 /** Live connection inventory. A session is live only while its transport owns a usable native handle. */
@@ -78,7 +84,7 @@ class ConnectionEngine(
             rememberedSubscriptions = previous?.rememberedSubscriptions.orEmpty(),
             capabilities = previous?.capabilities.orEmpty(),
             detail = detail
-        ).also { sessions[id] = it; onChanged(it) }
+        ).also { sessions[id] = it; emit(it) }
     }
 
     fun connected(id: String, detail: String = "Native transport reports connected"): ConnectionSnapshot? =
@@ -149,7 +155,7 @@ class ConnectionEngine(
         )
         sessions[restored.id] = restored
         nativeHandles.remove(restored.id)
-        onChanged(restored)
+        emit(restored)
     }
 
     fun get(id: String): ConnectionSnapshot? = sessions[id]
@@ -159,6 +165,60 @@ class ConnectionEngine(
         val t = now()
         return ConnectionSnapshot(id, transport, ConnectionState.RESTORE_REQUIRED, startedAtMs, t, detail = detail)
             .also { sessions[id] = it; nativeHandles.remove(id); onChanged(it) }
+    }
+
+    /**
+     * Connection lifecycle changes enter the same world model used by radio,
+     * network, USB, research and operation evidence. CONNECTED is only emitted
+     * when the transport owner has attached a live native handle.
+     */
+    private fun emit(snapshot: ConnectionSnapshot) {
+        onChanged(snapshot)
+        runCatching {
+            val transport = snapshot.transport.uppercase()
+            val (domain, channel) = when {
+                transport.contains("BLE") -> WorldDomain.RADIO to WorldChannel.BLE
+                transport.contains("BLUETOOTH") || transport.contains("RFCOMM") ->
+                    WorldDomain.RADIO to WorldChannel.BLUETOOTH_CLASSIC
+                transport.contains("USB") || transport.contains("SERIAL") ->
+                    WorldDomain.EMBEDDED to WorldChannel.USB
+                transport.contains("TCP") || transport.contains("HTTP") ||
+                    transport.contains("WEBSOCKET") || transport.contains("NETWORK") ->
+                    WorldDomain.NETWORK to WorldChannel.TCP_UDP
+                transport.contains("NFC") -> WorldDomain.RADIO to WorldChannel.NFC
+                else -> WorldDomain.OTHER to WorldChannel.OTHER
+            }
+            val liveHandle = hasHandle(snapshot.id)
+            val grade = if (snapshot.state == ConnectionState.CONNECTED && liveHandle) {
+                WorldEvidenceGrade.CONNECTED
+            } else {
+                WorldEvidenceGrade.OBSERVED
+            }
+            WorldEvidenceIngestion.publish(
+                targetId = snapshot.id,
+                domain = domain,
+                evidence = WorldEvidence(
+                    channel = channel,
+                    grade = grade,
+                    sourceId = "connection.engine.${transport.lowercase()}",
+                    summary = "Native ${snapshot.transport} session is ${snapshot.state.name}: ${snapshot.detail.ifBlank { "no additional transport detail" }}",
+                    fingerprint = "${snapshot.transport}|${snapshot.state.name}|${snapshot.detail}".take(1200),
+                    confidence = if (grade == WorldEvidenceGrade.CONNECTED) 0.95 else 0.8,
+                    metadata = mapOf(
+                        "connection.transport" to snapshot.transport,
+                        "connection.state" to snapshot.state.name,
+                        "connection.native_handle" to liveHandle.toString(),
+                        "connection.last_inbound_ms" to (snapshot.lastInboundAtMs?.toString() ?: ""),
+                        "connection.last_outbound_ms" to (snapshot.lastOutboundAtMs?.toString() ?: "")
+                    )
+                ),
+                provenance = EvidenceProvenance(
+                    sourceFamily = "connection.engine",
+                    acquisition = "native-session-lifecycle",
+                    sourceObservedAtMs = snapshot.lastStateChangeAtMs
+                )
+            )
+        }
     }
 
     private inline fun update(id: String, transform: (ConnectionSnapshot) -> ConnectionSnapshot): ConnectionSnapshot? {
@@ -175,7 +235,7 @@ class ConnectionEngine(
                     old.capabilities != next.capabilities ||
                     (old.lastInboundAtMs ?: 0L) / 60_000L != (next.lastInboundAtMs ?: 0L) / 60_000L ||
                     (old.lastOutboundAtMs ?: 0L) / 60_000L != (next.lastOutboundAtMs ?: 0L) / 60_000L) {
-                    onChanged(next)
+                    emit(next)
                 }
                 return next
             }
