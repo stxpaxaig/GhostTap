@@ -208,54 +208,10 @@ fun GhostTapApp(
     // answer instead of a stale default.
     val homeChecksRanState = remember { mutableStateOf(false) }
     LaunchedEffect(operationContext) {
-        registerSeedOperations()
-        // Package 2 — Area A operations overwrite the six seed screen
-        // operations with preconfigured versions and add the rest.
-        registerAreaAOperations()
-        // Package 3 — Area B (scan / BLE / SPP / printer) operations.
-        registerAreaBOperations()
-        // Package 4 — Area NFC operations (B-027–B-044, D-32–D-48, A-25).
-        registerNfcOperations()
-        // Package 5 — USB / ESP32 / Virtual ESP32 / Network / Visual
-        // operations (D-01–D-31, B-084–B-126, A-28, A-30).
-        registerAreaHardwareOperations()
-        // Package 6 — Core engines + Investigations operations
-        // (C-01–C-23, B-063–B-083, E-38–E-45, D-31).
-        registerAreaIntelOperations()
-        // iNTERCEPT-derived offline signal reference lookup publishes REFERENCE evidence into the shared world model.
-        registerInterceptSignalOperations()
-        // Package 7 — VNIC as a capability (E-01–E-33, E-34–E-37).
-        registerAreaVnicOperations()
-        // Termux (additive 2026-11-15): Termux as one more tool.
-        registerAreaTermuxOperations()
-        // PIECE 2 (2026-11-18): the five missing tools + see-and-tap.
-        registerPiece2Operations()
-        // PIECE 2 (2026-11-18): the route check runs through Termux —
-        // hand Network Tools the runner once, here, so the tool never
-        // has to reach for Termux itself.
-        netViewModel.termuxCommandRunner = { cmd, timeout ->
-            termuxViewModel.runFreeCommandAndWait(cmd, timeout)
-        }
-        // Termux as a peer engine (v2, 2026-11-16): registered once;
-        // the registry ignores a second registration.
-        EngineRegistry.register(TermuxEngine(termuxViewModel))
-        // Shizuku/Sui is a separate, explicitly authorized Android execution backend.
-        EngineRegistry.register(com.ghosttap.core.engines.ShizukuEngine(shizukuViewModel))
-        // Termux in plans (v3 piece 3): the planner and the reasoners
-        // ask this gate before offering any Termux step — setting on,
-        // Termux installed + permission on, and the last real probe
-        // saying the capability is there. Read live from the ViewModel
-        // on every plan, so a fresh probe answer counts at once.
-        TermuxPlanSelection.gateProvider = {
-            TermuxPlanSelection.TermuxPlanGate(
-                useTermuxInPlans = termuxViewModel.useTermuxInPlans,
-                termuxInstalled = termuxViewModel.termuxInstalled,
-                hasRunPermission = termuxViewModel.hasRunPermission,
-                availableCapabilities = termuxViewModel.capabilities
-                    .filter { it.state == TermuxCapabilityState.YES && it.enabled }
-                    .map { it.id }.toSet()
-            )
-        }
+        // GhostTapBootstrap has already registered the full operation catalog
+        // and execution peers in MainActivity before this UI was composed.
+        // This stage only binds the live screen-owned context to the canonical
+        // capability registry; it does not own provider/catalog startup.
         OperationRegistry.publishToCapabilityRegistry(operationContext)
         operationCatalogReady.value = OperationRegistry.all().isNotEmpty()
 
