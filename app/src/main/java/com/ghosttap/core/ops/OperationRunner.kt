@@ -1,6 +1,13 @@
 package com.ghosttap.core.ops
 
 import com.ghosttap.core.OpResult
+import com.ghosttap.core.vnic.EvidenceProvenance
+import com.ghosttap.core.vnic.WorldChannel
+import com.ghosttap.core.vnic.WorldDomain
+import com.ghosttap.core.vnic.WorldEvidence
+import com.ghosttap.core.vnic.WorldEvidenceGrade
+import com.ghosttap.core.vnic.WorldEvidenceIngestion
+import com.ghosttap.core.vnic.WorldEncounterRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -210,6 +217,62 @@ class OperationRunner(private val context: OperationContext) {
     private fun finish(operation: Operation, outcome: OperationResult): OperationResult {
         _progress.value = OperationProgress(operation.id, OperationStep("Done", 1f), false)
         _result.value = outcome
+        recordWorldOutcome(operation, outcome)
         return outcome
+    }
+
+    /**
+     * Every typed operation result joins the shared world/investigation record.
+     * A result is execution evidence, never identity proof: even a successful
+     * operation cannot promote an unknown physical target to a known identity.
+     */
+    private fun recordWorldOutcome(operation: Operation, outcome: OperationResult) {
+        runCatching {
+            val selectedTarget = context.pendingChoice?.takeIf {
+                WorldEncounterRegistry.get(it) != null
+            }
+            val targetId = selectedTarget ?: "operation-run:\${operation.id}"
+            val (domain, channel) = when (operation.area) {
+                OperationArea.BLE -> WorldDomain.RADIO to WorldChannel.BLE
+                OperationArea.USB -> WorldDomain.EMBEDDED to WorldChannel.USB
+                OperationArea.NETWORK -> WorldDomain.NETWORK to WorldChannel.TCP_UDP
+                OperationArea.NFC -> WorldDomain.RADIO to WorldChannel.NFC
+                OperationArea.VISUAL -> WorldDomain.OTHER to WorldChannel.CAMERA
+                OperationArea.INVESTIGATIONS -> WorldDomain.OTHER to WorldChannel.OTHER
+                OperationArea.SYSTEM -> WorldDomain.SOFTWARE to WorldChannel.ANDROID_API
+                OperationArea.TERMUX -> WorldDomain.COMPUTER to WorldChannel.OTHER
+            }
+            val resultKind = when (outcome) {
+                is OperationResult.Done -> "done"
+                is OperationResult.Failed -> "failed"
+                is OperationResult.NeedsUserAction -> "needs-user-action"
+                is OperationResult.NeedsUserChoice -> "needs-user-choice"
+            }
+            val summary = "Typed operation '\${operation.id}' $resultKind: " +
+                outcome.reason.take(700) +
+                if (outcome.evidence.isNotBlank()) " Evidence: \${outcome.evidence.take(500)}" else ""
+            WorldEvidenceIngestion.publish(
+                targetId = targetId,
+                domain = domain,
+                evidence = WorldEvidence(
+                    channel = channel,
+                    grade = WorldEvidenceGrade.REFERENCE,
+                    sourceId = "operation.\${operation.id}",
+                    summary = summary,
+                    fingerprint = "\${operation.id}|$resultKind|\${outcome.reason}".take(1200),
+                    confidence = if (outcome is OperationResult.Done) 0.95 else 0.75,
+                    metadata = mapOf(
+                        "execution.operation_id" to operation.id,
+                        "execution.risk_level" to operation.riskLevel,
+                        "execution.result" to resultKind,
+                        "execution.target_associated" to (selectedTarget != null).toString()
+                    )
+                ),
+                provenance = EvidenceProvenance(
+                    sourceFamily = "operation.runner",
+                    acquisition = "typed-operation-result"
+                )
+            )
+        }
     }
 }
