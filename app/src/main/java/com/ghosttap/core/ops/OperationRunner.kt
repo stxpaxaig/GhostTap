@@ -228,7 +228,13 @@ class OperationRunner(private val context: OperationContext) {
      */
     private fun recordWorldOutcome(operation: Operation, outcome: OperationResult) {
         runCatching {
-            val selectedTarget = context.pendingChoice?.takeIf {
+            val selectedTarget = sequenceOf(
+                context.pendingChoice,
+                context.pendingArgs["targetId"],
+                context.pendingArgs["target_id"],
+                context.pendingArgs["deviceId"],
+                context.pendingArgs["device_id"]
+            ).filterNotNull().firstOrNull {
                 WorldEncounterRegistry.get(it) != null
             }
             val targetId = selectedTarget ?: "operation-run:${operation.id}"
