@@ -17,6 +17,8 @@ import com.ghosttap.core.IntelEventBus
 import com.ghosttap.core.OpResult
 import com.ghosttap.core.ops.OperationContext
 import com.ghosttap.core.ops.OperationRegistry
+import com.ghosttap.core.vnic.ProviderRuntimeRegistry
+import com.ghosttap.core.vnic.ProviderRuntimeState
 import com.ghosttap.data.LibraryEntry
 import com.ghosttap.data.TermuxHistoryStore
 import com.ghosttap.data.TermuxSettings
@@ -333,6 +335,22 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
             taskerInstalled = tasker
             hasRunPermission = permission
             termuxStateKnown = true
+            runCatching {
+                val providerState = when {
+                    !installed -> ProviderRuntimeState.DEGRADED
+                    !permission -> ProviderRuntimeState.PERMISSION_REQUIRED
+                    else -> ProviderRuntimeState.INITIALIZED
+                }
+                ProviderRuntimeRegistry.transition(
+                    "android.peer.termux",
+                    providerState,
+                    when (providerState) {
+                        ProviderRuntimeState.DEGRADED -> "Termux is not installed."
+                        ProviderRuntimeState.PERMISSION_REQUIRED -> "Termux is installed but Android RUN_COMMAND permission is missing."
+                        else -> "Termux installation and RUN_COMMAND permission are confirmed; capability probe follows."
+                    }
+                )
+            }
         }
         return when {
             !installed -> OpResult(
