@@ -338,6 +338,10 @@ object GhostTapBootstrap {
             else "Camera analysis capability is registered; capture remains user/task initiated.",
             cameraState, setOf(WorldChannel.CAMERA), "visual.")
 
+        register("android.visual.analysis", "Visual image analysis",
+            "OCR, barcode and visual investigation results from camera or user-supplied images enter the shared world model; gallery analysis does not require camera permission.",
+            ProviderRuntimeState.INITIALIZED, setOf(WorldChannel.CAMERA, WorldChannel.FILE_IMPORT), "visual.analyze", "visual.gallery")
+
         val termuxState = when {
             !termux.termuxInstalled -> ProviderRuntimeState.DEGRADED
             !termux.hasRunPermission -> ProviderRuntimeState.PERMISSION_REQUIRED
