@@ -105,7 +105,6 @@ class NfcEmulationService : HostApduService() {
                     confidence = if (grade == WorldEvidenceGrade.CONNECTED) 0.95 else 0.85,
                     metadata = mapOf(
                         "nfc.hce.event" to event,
-                        "nfc.hce.reader_tap_count" to readerTapCount.toString(),
                         "nfc.hce.selected_file" to selectedFile.toString(),
                         "nfc.hce.ndef_override_present" to (ndefFileOverride != null).toString()
                     )
