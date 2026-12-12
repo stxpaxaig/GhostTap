@@ -10,6 +10,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghosttap.shizuku.ShizukuClient
+import com.ghosttap.core.vnic.ProviderRuntimeRegistry
+import com.ghosttap.core.vnic.ProviderRuntimeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,6 +76,7 @@ class ShizukuViewModel(application: Application) : AndroidViewModel(application)
             managerInstalled -> "Shizuku is installed but its service is not running. Start it in Shizuku."
             else -> "Shizuku/Sui was not detected. Install Shizuku or configure Sui."
         }
+        publishProviderRuntime()
         if (binderConnected && permissionGranted && !serviceConnected) connect()
     }
 
@@ -111,6 +114,20 @@ class ShizukuViewModel(application: Application) : AndroidViewModel(application)
     private fun refreshServiceState() {
         serviceConnected = client.isServiceConnected()
         if (serviceConnected) status = "Connected. System inspections, typed actions and authorized shell commands are available."
+        publishProviderRuntime()
+    }
+
+    private fun publishProviderRuntime() {
+        runCatching {
+            val state = when {
+                serviceConnected -> ProviderRuntimeState.CONNECTED
+                binderConnected && !permissionGranted -> ProviderRuntimeState.PERMISSION_REQUIRED
+                binderConnected && permissionGranted -> ProviderRuntimeState.INITIALIZED
+                managerInstalled -> ProviderRuntimeState.DEGRADED
+                else -> ProviderRuntimeState.DEGRADED
+            }
+            ProviderRuntimeRegistry.transition("android.peer.shizuku", state, status)
+        }
     }
 
     suspend fun runReadOnlyDiagnostic(commandId: String): com.ghosttap.core.OpResult {
