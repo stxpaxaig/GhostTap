@@ -94,7 +94,7 @@ object WorldEvidenceIngestion {
             observedAt = provenance.sourceObservedAtMs ?: evidence.observedAt,
             metadata = metadata
         )
-        return WorldEncounterRegistry.observe(
+        val encounter = WorldEncounterRegistry.observe(
             targetId = targetId,
             domain = domain,
             evidence = normalized,
@@ -102,5 +102,11 @@ object WorldEvidenceIngestion {
             candidateConfidence = candidateConfidence,
             candidateRationale = candidateRationale
         )
+        ProviderRuntimeRegistry.noteEvidence(
+            sourceFamily = provenance.sourceFamily,
+            grade = normalized.grade,
+            summary = normalized.summary
+        )
+        return encounter
     }
 }
