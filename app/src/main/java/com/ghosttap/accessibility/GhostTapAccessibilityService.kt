@@ -11,6 +11,8 @@ import android.os.Build
 import android.provider.Settings
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
+import com.ghosttap.core.vnic.ProviderRuntimeRegistry
+import com.ghosttap.core.vnic.ProviderRuntimeState
 
 /**
  * PIECE 2 (2026-11-18) — screen-see-and-tap.
@@ -40,10 +42,25 @@ class GhostTapAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
+        runCatching {
+            ProviderRuntimeRegistry.transition(
+                "android.accessibility.screen-control",
+                ProviderRuntimeState.CONNECTED,
+                "Android AccessibilityService is bound and ready for explicitly requested screen actions."
+            )
+        }
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
         if (instance === this) instance = null
+        runCatching {
+            ProviderRuntimeRegistry.transition(
+                "android.accessibility.screen-control",
+                if (isEnabled(this)) ProviderRuntimeState.INITIALIZED else ProviderRuntimeState.PERMISSION_REQUIRED,
+                if (isEnabled(this)) "Accessibility is enabled in Settings; service is currently unbound."
+                else "Accessibility permission is disabled in Android Settings."
+            )
+        }
         return super.onUnbind(intent)
     }
 
