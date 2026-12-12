@@ -980,7 +980,7 @@ class IntelEngine(
                     OpResult(
                         true,
                         "${providers.size} provider(s) are registered in the shared runtime ledger.",
-                        providers.joinToString("\\n") { provider ->
+                        providers.joinToString("\n") { provider ->
                             "${provider.id} [${provider.state}] — ${provider.label}: ${provider.detail} " +
                                 "capabilities=${provider.capabilityIds.sorted().joinToString(",").ifBlank { "none mapped" }} " +
                                 "channels=${provider.worldChannels.sortedBy { it.name }.joinToString(",").ifBlank { "none" }}"
@@ -1011,15 +1011,15 @@ class IntelEngine(
                     OpResult(
                         true,
                         "${encounters.size} encounter(s) read from the shared world model.",
-                        encounters.joinToString("\\n\\n") { encounter ->
+                        encounters.joinToString("\n\n") { encounter ->
                             buildString {
                                 append("${encounter.id} [${encounter.domain}] identity=${encounter.identity}")
                                 append(" evidence=${encounter.evidence.size} candidates=${encounter.candidates.size}")
                                 encounter.evidence.takeLast(12).forEach { evidence ->
-                                    append("\\n- ${evidence.channel}/${evidence.grade} ${evidence.sourceId}: ${evidence.summary.take(260)}")
+                                    append("\n- ${evidence.channel}/${evidence.grade} ${evidence.sourceId}: ${evidence.summary.take(260)}")
                                 }
                                 encounter.candidates.forEach { candidate ->
-                                    append("\\n- Candidate only: ${candidate.label} confidence=${candidate.confidence}; ${candidate.rationale.take(160)}")
+                                    append("\n- Candidate only: ${candidate.label} confidence=${candidate.confidence}; ${candidate.rationale.take(160)}")
                                 }
                             }
                         }.take(12000)
