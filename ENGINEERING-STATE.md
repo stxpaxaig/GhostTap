@@ -541,3 +541,8 @@ See `docs/UNIFIED-ENGINE-SOURCE-MATRIX.md` for source pins, current dispositions
 
 
 - Follow-on source-truth correction: `2786460040c7b3a436042b5d97655d4d5d191ef5` updates `VirtualEsp32Client.kt` documentation to state plainly that Classic Xtensa/QEMU UART/GPIO belongs to an embedded emulated guest, not a physical ESP32 board or external radio. No runtime behavior or capability was removed. This is required to keep simulator evidence distinct from physical-device proof.
+
+
+- Build run `48948207211` (#1065) was cancelled by the subsequent source push while still building the embedded C6 runtime; it did not complete APK or JVM validation and must not be counted as a failure or success.
+- Latest source-validation run is `48948383169` (#1066), triggered for code SHA `2786460040c7b3a436042b5d97655d4d5d191ef5`. It is the active validation run for the current code; docs-only state commits after that SHA do not change the app source.
+- Current mainline state-document commit: `783b6586d2ceb975d03280c0b7d07a801abc8f39`.
