@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -92,6 +93,8 @@ import com.ghosttap.core.ChannelRanker
 import com.ghosttap.core.GattIntelligence
 import com.ghosttap.core.EmvEngine
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.ghosttap.core.SigUuids
@@ -121,6 +124,7 @@ import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.UUID
 
 internal val Bg = Color(0xFF050505)
 private val Panel = Color(0xFF101010)
@@ -173,6 +177,10 @@ fun GhostTapApp(
     val homeDoItRequestState = remember { mutableStateOf("") }
     val homeDoItLinesState = remember { mutableStateOf<List<String>>(emptyList()) }
     val homeDoItBusyState = remember { mutableStateOf(false) }
+    val commandTasks = remember { mutableStateListOf<CommandQueueItem>() }
+    val commandQueue = remember { Channel<String>(Channel.UNLIMITED) }
+    var activeCommandTaskId by remember { mutableStateOf<String?>(null) }
+    var activeCommandJob by remember { mutableStateOf<Job?>(null) }
     val homeTvCandidatesState = remember { mutableStateOf<List<TvCandidate>>(emptyList()) }
     val homeTryAgainState = remember { mutableStateOf(false) }
     // v3.2 — status-line checks (Piece 4): the Termux install /
@@ -466,62 +474,69 @@ fun GhostTapApp(
     // weaker one-operation fuzzy matcher. This path runs the same live
     // capability reasoning, multi-step execution, verification, workspace
     // handoff, and honest outcome reporting as the home command box.
-    fun runIntent(text: String) {
-        if (text.isBlank() || homeDoItBusyState.value) return
-        homeDoItRequestState.value = text
-        homeDoItLinesState.value = emptyList()
-        homeTvCandidatesState.value = emptyList()
-        homeTryAgainState.value = false
-        homeDoItBusyState.value = true
-        opScope.launch {
-            try {
-                if (isTvCommand(text)) {
-                    executeTvCommand(text)
-                } else {
-                    runIntelligentCommand(text)
+    fun enqueueCommandTask(text: String) {
+        val request = text.trim()
+        if (request.isBlank()) return
+        val id = UUID.randomUUID().toString()
+        commandTasks.add(CommandQueueItem(id = id, request = request, status = "QUEUED"))
+        commandQueue.trySend(id)
+    }
+    fun cancelActiveCommandTask() {
+        activeCommandJob?.cancel(kotlinx.coroutines.CancellationException("Cancelled by user"))
+    }
+    fun cancelQueuedCommandTask(id: String) {
+        val index = commandTasks.indexOfFirst { it.id == id && it.status == "QUEUED" }
+        if (index >= 0) commandTasks.removeAt(index)
+    }
+    // A single worker owns the shared command output and operation context. Requests queue instead of racing each other.
+    LaunchedEffect(commandQueue) {
+        for (taskId in commandQueue) {
+            val index = commandTasks.indexOfFirst { it.id == taskId && it.status == "QUEUED" }
+            if (index < 0) continue
+            val task = commandTasks[index]
+            commandTasks[index] = task.copy(status = "RUNNING")
+            activeCommandTaskId = taskId
+            homeDoItRequestState.value = task.request
+            homeDoItLinesState.value = emptyList()
+            homeTvCandidatesState.value = emptyList()
+            homeTryAgainState.value = false
+            homeDoItBusyState.value = true
+            var finalStatus = "COMPLETED"
+            val job = launch {
+                try {
+                    if (isTvCommand(task.request)) executeTvCommand(task.request)
+                    else runIntelligentCommand(task.request)
+                    val outcome = homeDoItLinesState.value.filter { it.isNotBlank() }.joinToString(" ")
+                        .ifBlank { "Ghost Tap finished the command without producing a result line." }
+                    intelVm.noteCommandResult(task.request.take(120), outcome.take(600))
+                } catch (cancel: kotlinx.coroutines.CancellationException) {
+                    finalStatus = "CANCELLED"
+                    addDoItLine("CANCELLED: \${task.request.take(160)}")
+                    intelVm.noteCommandResult(task.request.take(120), "Cancelled by user.")
+                    throw cancel
+                } catch (e: Exception) {
+                    finalStatus = "FAILED"
+                    val failure = "Command execution failed: \${e.message ?: "unknown problem"}"
+                    addDoItLine(failure)
+                    intelVm.noteCommandResult(task.request.take(120), failure)
                 }
-                val outcome = homeDoItLinesState.value
-                    .filter { it.isNotBlank() }
-                    .joinToString(" ")
-                    .ifBlank { "Ghost Tap finished the command without producing a result line." }
-                intelVm.noteCommandResult(text.take(120), outcome.take(600))
-            } catch (cancel: kotlinx.coroutines.CancellationException) {
-                throw cancel
-            } catch (e: Exception) {
-                val failure = "Command execution failed: ${e.message ?: "unknown problem"}"
-                addDoItLine(failure)
-                intelVm.noteCommandResult(text.take(120), failure)
-            } finally {
-                homeDoItBusyState.value = false
+            }
+            activeCommandJob = job
+            job.join()
+            val currentIndex = commandTasks.indexOfFirst { it.id == taskId }
+            if (currentIndex >= 0) commandTasks[currentIndex] = commandTasks[currentIndex].copy(status = finalStatus)
+            activeCommandJob = null
+            activeCommandTaskId = null
+            homeDoItBusyState.value = false
+            while (commandTasks.count { it.status in setOf("COMPLETED", "FAILED", "CANCELLED") } > 12) {
+                val oldIndex = commandTasks.indexOfFirst { it.status in setOf("COMPLETED", "FAILED", "CANCELLED") }
+                if (oldIndex < 0) break
+                commandTasks.removeAt(oldIndex)
             }
         }
     }
-    fun executeHomeCommand(text: String) {
-        if (homeDoItBusyState.value) return
-        homeDoItRequestState.value = text
-        homeDoItLinesState.value = emptyList()
-        homeTvCandidatesState.value = emptyList()
-        homeTryAgainState.value = false
-        homeDoItBusyState.value = true
-        opScope.launch {
-            try {
-                if (isTvCommand(text)) executeTvCommand(text) else runIntelligentCommand(text)
-                val outcome = homeDoItLinesState.value
-                    .filter { it.isNotBlank() }
-                    .joinToString(" ")
-                    .ifBlank { "Ghost Tap finished the command without producing a result line." }
-                intelVm.noteCommandResult(text.take(120), outcome.take(600))
-            } catch (cancel: kotlinx.coroutines.CancellationException) {
-                throw cancel
-            } catch (e: Exception) {
-                val failure = "Command execution failed: ${e.message ?: "unknown problem"}"
-                addDoItLine(failure)
-                intelVm.noteCommandResult(text.take(120), failure)
-            } finally {
-                homeDoItBusyState.value = false
-            }
-        }
-    }
+    fun runIntent(text: String) = enqueueCommandTask(text)
+    fun executeHomeCommand(text: String) = enqueueCommandTask(text)
     // UNIFIED BUILD fix (#183) — Kotlin local functions are not
     // forward-visible, so retry lives after the function it calls.
     fun retryDoItCommand() {
