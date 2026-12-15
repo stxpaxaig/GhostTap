@@ -1154,6 +1154,16 @@ fun GhostTapApp(
                     }
                 )
             }
+            TaskQueuePanel(
+                tasks = commandTasks,
+                activeTaskId = activeCommandTaskId,
+                onCancelActive = { cancelActiveCommandTask() },
+                onCancelQueued = { id -> cancelQueuedCommandTask(id) },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(10.dp)
+            )
             // Zero-tap bring-up status banner — plain words, dismissible.
             // The intelligence works the bring-up; the user lands on control.
             // The READY headline is a LIVE check, never a stale one-shot: if
