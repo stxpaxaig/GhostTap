@@ -442,6 +442,8 @@ fun GhostTapApp(
         addDoItLine("Looking for TVs nearby…")
         val scan = try {
             intelVm.engine.run("ble.start_scan", emptyMap())
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
         } catch (e: Exception) {
             OpResult(false, "The look for devices failed: ${e.message ?: "unknown problem"}")
         }
@@ -511,12 +513,12 @@ fun GhostTapApp(
                     intelVm.noteCommandResult(task.request.take(120), outcome.take(600))
                 } catch (cancel: kotlinx.coroutines.CancellationException) {
                     finalStatus = "CANCELLED"
-                    addDoItLine("CANCELLED: \${task.request.take(160)}")
+                    addDoItLine("CANCELLED: ${task.request.take(160)}")
                     intelVm.noteCommandResult(task.request.take(120), "Cancelled by user.")
                     throw cancel
                 } catch (e: Exception) {
                     finalStatus = "FAILED"
-                    val failure = "Command execution failed: \${e.message ?: "unknown problem"}"
+                    val failure = "Command execution failed: ${e.message ?: "unknown problem"}"
                     addDoItLine(failure)
                     intelVm.noteCommandResult(task.request.take(120), failure)
                 }
