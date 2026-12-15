@@ -67,7 +67,7 @@ fun CommandBox(
                 style = MaterialTheme.typography.bodySmall
             )
             if (busy) {
-                Text("Ghost Tap is working on your request…", color = ComposerAccent, style = MaterialTheme.typography.bodySmall)
+                Text("Ghost Tap is working on the active request. New requests are added to the queue.", color = ComposerAccent, style = MaterialTheme.typography.bodySmall)
             }
             if (showTermuxSetup) {
                 Button(
@@ -95,13 +95,13 @@ fun CommandBox(
                 )
             )
             Button(
-                onClick = { if (text.isNotBlank()) onSubmit(text.trim()) },
-                enabled = !busy && text.isNotBlank(),
+                onClick = { if (text.isNotBlank()) { onSubmit(text.trim()); text = "" } },
+                enabled = text.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ComposerAccent, contentColor = Color(0xFF071512))
             ) {
-                Text(if (busy) "Investigating and connecting…" else "Start task")
+                Text(if (busy) "Add task to queue" else "Start task")
             }
             if (lines.isNotEmpty()) {
                 TextButton(onClick = { detailsExpanded = !detailsExpanded }) {
