@@ -375,6 +375,8 @@ fun GhostTapApp(
 
         val cycle = try {
             intelVm.vnicObserve(text.take(100), text)
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
         } catch (e: Exception) {
             addDoItLine("Intelligence pass encountered an error: ${e.message ?: "unknown"}. Trying direct capability matching.")
             null
