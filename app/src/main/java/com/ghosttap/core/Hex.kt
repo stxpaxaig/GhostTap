@@ -1,6 +1,17 @@
 package com.ghosttap.core
 
-fun ByteArray.toHexString(): String = joinToString(" ") { "%02X".format(it) }
+fun ByteArray.toHexString(): String {
+    if (isEmpty()) return ""
+    val digits = "0123456789ABCDEF"
+    return buildString(size * 3 - 1) {
+        for (index in indices) {
+            if (index > 0) append(' ')
+            val value = this@toHexString[index].toInt() and 0xFF
+            append(digits[value ushr 4])
+            append(digits[value and 0x0F])
+        }
+    }
+}
 
 /**
  * Parse hex pairs ("00 A4 04 00" or "00A40400") into bytes.
