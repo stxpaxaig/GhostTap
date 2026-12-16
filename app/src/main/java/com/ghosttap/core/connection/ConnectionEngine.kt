@@ -183,7 +183,8 @@ class ConnectionEngine(
                 transport.contains("BLE") -> "android.bluetooth.ble"
                 transport.contains("BLUETOOTH") || transport.contains("RFCOMM") -> "android.bluetooth.classic"
                 transport.contains("USB") || transport.contains("SERIAL") -> "android.usb.serial"
-                transport.contains("TCP") || transport.contains("NETWORK") -> "android.wifi.scan"
+                transport.contains("TCP") || transport.contains("NETWORK") ||
+                    transport.contains("HTTP") || transport.contains("WEBSOCKET") -> "android.network.sessions"
                 else -> null
             }
             if (providerId != null && ProviderRuntimeRegistry.get(providerId) != null) {
