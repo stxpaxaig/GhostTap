@@ -8,7 +8,8 @@ import com.ghosttap.core.vnic.WorldEvidenceGrade
 import org.junit.Assert.*
 import org.junit.Test
 
-class ConnectionEngineTest {\n
+class ConnectionEngineTest {
+
     @Test fun tcpSessionsUpdateNetworkProviderWithoutTouchingWifiScanProvider() {
         ProviderRuntimeRegistry.clearForTests()
         try {
