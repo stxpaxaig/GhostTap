@@ -626,3 +626,32 @@ Additional provider families and their lifecycle callbacks were brought into the
 - `687605ff75a0ed92394de16a1e4f2c88138f7961` and `194821a112160d7319f6777cb38f86986c8a2f4b` — synchronize FlipperZeroEmu and Consumer IR provider states with live Termux installation, RUN_COMMAND authorization and Termux:API probe outcomes.
 
 Current validation run: `48965681718` (#1139), source SHA `0e4910a997ba5a6eb192412bcb9f65e75f8b4cef`. It is in progress; do not claim the APK job passed until its final result and installer artifact are present. The prior #1125 JVM suite passed, but its APK job was cancelled by this additional provider work.
+
+
+## 22. Current mainline audit and task queue checkpoint — 2026-12-15
+
+**Application-source HEAD audited:** `a1f16fbc99b97c0fe772e10b38a72ab8325c07bd`  
+**Current documentation commits:** master capability audit `c5e8cb92b532fae0dee36f38f39b8f82cc97b54a`; operation-catalog census extension `cca8472c30ffd3f45c5a82fe9fb23ec0285a0836`.  
+**Audit record:** `docs/MASTER-CAPABILITY-AUDIT-2026-12-15.md`.  
+**Build #1145:** run `49518012869`, exact application SHA `a1f16fbc99b97c0fe772e10b38a72ab8325c07bd`; Android APK packaging and JVM unit-test jobs both succeeded. Embedded C6/Classic QEMU packaging, native linkage, VirtualESP32 conformance and unified installer packaging steps succeeded.
+
+### Task queue and cancellation source changes
+
+- `a8539a3260` — allow new requests to queue while a task is running.
+- `b997f475f2` — add the global task queue panel.
+- `cf5a6d212f` — expose the task manager and cancellation controls.
+- `77db93d9ca` — preserve coroutine cancellation in task execution.
+- `a1f16fbc99` — propagate cancellation through intelligence requests.
+
+The queue is sequential: multiple requests can be tabled, while one worker executes them in order. Active work has a cancellation action; queued work can be removed. Cancellation remains cooperative and cannot guarantee immediate interruption of a non-cancellable native/driver call. The current build proves compilation/package and JVM tests, not the queue panel's actual visibility or cancellation behavior on the REVVL 8.
+
+### Audit findings and open work
+
+- Recursive tree census: 466 tracked file blobs at the audited application-source HEAD; tree was not truncated.
+- Canonical operation registration files contain 270 static operation-ID declarations and 263 unique IDs. Seven duplicate declarations use the registry's documented latest-registration-wins behavior; the audit records the IDs and registration order. A production catalog-completeness/duplicate-contract test is still needed.
+- Current source includes FlipperZeroEmu Termux/PRoot provisioning and Unleashed virtual firmware operations, KiwiSDR live remote WebSocket/audio and bounded recovery code, SGP4/SDP4 satellite pass prediction, public ADS-B, SatNOGS, Remote ID, signal-identification, TSCM baseline and evidence-correlation workflows. Older source matrices/audits contain stale statements and must be reconciled against current source.
+- A concrete lifecycle mapping issue was identified: `ConnectionEngine.emit()` maps TCP/NETWORK sessions to `android.wifi.scan`, conflating network sessions with Wi-Fi discovery. Fix this with an accurate network-session provider mapping and regression test; do not create a second connection engine.
+- Full iNTERCEPT route/utility/data/config/test and license crosswalk remains incomplete. The upstream file manifest is a census, not proof of full porting.
+- No physical-device verification is claimed for the current build: BLE/RFCOMM/TCP/USB/NFC hardware behavior, FlipperEmu install/boot on Termux, KiwiSDR playback/recovery, extended REVVL 8 stability, task queue visibility and active cancellation remain device-validation items.
+
+**Completion status:** Ghost Tap remains in active integration. Do not call it finished, do not remove or weaken any existing source/protocol/capability, and continue applying `ENGINEERING-PROTOCOL.md` and `GHOST-TAP-UNIFIED-INTELLIGENCE.md` to every existing and future provider.
