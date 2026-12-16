@@ -383,6 +383,8 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
         private set
 
     private var audioJob: Job? = null
+    /** Sensor callbacks can arrive many times per second; cap UI/world-model publication to 5 Hz per sensor. */
+    private val lastSensorPublishMsByType = ConcurrentHashMap<Int, Long>()
 
     val allTargets: List<ScanTarget>
         get() = targets.values.sortedByDescending { it.lastSeenMs }
@@ -818,6 +820,10 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 Sensor.TYPE_GYROSCOPE -> "Rotation sensor"
                 else -> return
             }
+            val nowMs = System.currentTimeMillis()
+            val lastPublishedMs = lastSensorPublishMsByType[event.sensor.type] ?: 0L
+            if (nowMs - lastPublishedMs < 200L) return
+            lastSensorPublishMsByType[event.sensor.type] = nowMs
             val values = event.values.joinToString(prefix = "[", postfix = "]") { "%.3f".format(it) }
             val idn = DeviceClassifier.identify(
                 DeviceSignals(name = typeName, protocol = "SENSOR")
@@ -1227,25 +1233,37 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
                 minSize * 2
             )
             val buffer = ShortArray(minSize)
-            runCatching { recorder.startRecording() }
-            while (isActive && scanning) {
-                val read = recorder.read(buffer, 0, buffer.size)
-                if (read > 0) {
-                    var zeroCross = 0
-                    var sumAbs = 0.0
-                    for (i in 1 until read) {
-                        val prev = buffer[i - 1]
-                        val cur = buffer[i]
-                        if ((prev >= 0 && cur < 0) || (prev < 0 && cur >= 0)) zeroCross++
-                        sumAbs += abs(cur.toInt())
+            var lastSummaryAtMs = 0L
+            try {
+                runCatching { recorder.startRecording() }
+                while (isActive && scanning) {
+                    val read = recorder.read(buffer, 0, buffer.size)
+                    if (read > 0) {
+                        var zeroCross = 0
+                        var sumAbs = 0.0
+                        for (i in 1 until read) {
+                            val prev = buffer[i - 1]
+                            val cur = buffer[i]
+                            if ((prev >= 0 && cur < 0) || (prev < 0 && cur >= 0)) zeroCross++
+                            sumAbs += abs(cur.toInt())
+                        }
+                        // Keep sampling continuously, but only allocate/publish a formatted summary four times per second.
+                        val nowMs = System.currentTimeMillis()
+                        if (nowMs - lastSummaryAtMs >= 250L) {
+                            val avg = (sumAbs / read) / 32767.0
+                            val freq = zeroCross * (sampleRate / (2.0 * read))
+                            audioSpectrumSummary = "amp=${"%.3f".format(avg)} domHz=${"%.1f".format(freq)}"
+                            lastSummaryAtMs = nowMs
+                        }
+                    } else if (read < 0) {
+                        // AudioRecord error; avoid a tight error loop while the scan remains active.
+                        delay(50L)
                     }
-                    val avg = (sumAbs / read) / 32767.0
-                    val freq = zeroCross * (sampleRate / (2.0 * read))
-                    audioSpectrumSummary = "amp=${"%.3f".format(avg)} domHz=${"%.1f".format(freq)}"
                 }
+            } finally {
+                runCatching { if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) recorder.stop() }
+                runCatching { recorder.release() }
             }
-            runCatching { recorder.stop() }
-            recorder.release()
         }
     }
 
