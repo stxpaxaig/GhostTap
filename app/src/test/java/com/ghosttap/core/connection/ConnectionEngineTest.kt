@@ -1,11 +1,63 @@
 package com.ghosttap.core.connection
 
+import com.ghosttap.core.vnic.ProviderRuntimeRegistry
+import com.ghosttap.core.vnic.ProviderRuntimeState
+import com.ghosttap.core.vnic.WorldChannel
 import com.ghosttap.core.vnic.WorldEncounterRegistry
 import com.ghosttap.core.vnic.WorldEvidenceGrade
 import org.junit.Assert.*
 import org.junit.Test
 
-class ConnectionEngineTest {
+class ConnectionEngineTest {\n
+    @Test fun tcpSessionsUpdateNetworkProviderWithoutTouchingWifiScanProvider() {
+        ProviderRuntimeRegistry.clearForTests()
+        try {
+            ProviderRuntimeRegistry.register(
+                id = "android.wifi.scan",
+                label = "Wi-Fi discovery",
+                detail = "Wi-Fi scan lifecycle"
+            )
+            ProviderRuntimeRegistry.register(
+                id = "android.network.sessions",
+                label = "Network sessions",
+                detail = "Persistent socket lifecycle",
+                worldChannels = setOf(WorldChannel.TCP_UDP)
+            )
+            val engine = ConnectionEngine()
+            val id = "tcp:example.test:443"
+            engine.begin(id, "TCP_SOCKET", "Opening TLS endpoint")
+            assertEquals(
+                ProviderRuntimeState.DISCOVERING,
+                ProviderRuntimeRegistry.get("android.network.sessions")!!.state
+            )
+            assertEquals(
+                ProviderRuntimeState.INITIALIZED,
+                ProviderRuntimeRegistry.get("android.wifi.scan")!!.state
+            )
+
+            val socket = Any()
+            engine.attachHandle(id, socket)
+            engine.connected(id, "TCP socket established")
+            assertEquals(
+                ProviderRuntimeState.CONNECTED,
+                ProviderRuntimeRegistry.get("android.network.sessions")!!.state
+            )
+            assertEquals(
+                ProviderRuntimeState.INITIALIZED,
+                ProviderRuntimeRegistry.get("android.wifi.scan")!!.state
+            )
+
+            engine.disconnected(id, "peer closed")
+            assertEquals(
+                ProviderRuntimeState.INITIALIZED,
+                ProviderRuntimeRegistry.get("android.network.sessions")!!.state
+            )
+        } finally {
+            ProviderRuntimeRegistry.clearForTests()
+        }
+    }
+
+
     @Test fun sessionIsNotLiveUntilTransportConfirmsIt() {
         var now = 100L
         val engine = ConnectionEngine(now = { now })
