@@ -16,7 +16,8 @@ class ConnectionEngineTest {
             ProviderRuntimeRegistry.register(
                 id = "android.wifi.scan",
                 label = "Wi-Fi discovery",
-                detail = "Wi-Fi scan lifecycle"
+                detail = "Wi-Fi scan lifecycle",
+                initialState = ProviderRuntimeState.INITIALIZED
             )
             ProviderRuntimeRegistry.register(
                 id = "android.network.sessions",
