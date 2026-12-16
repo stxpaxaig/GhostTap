@@ -125,3 +125,15 @@ The CI result is source/build evidence only. It must not be promoted into physic
 **GhostTap is not finished.** The current source contains a substantial and increasingly unified implementation, but not every established upstream tool, protocol, source or hardware adapter is baked in. Several integration paths are implemented but have not been demonstrated on the target phone. Some old documentation is materially stale and must be corrected.
 
 This audit must remain open until the source-to-operation-to-backend-to-observed-result chain is demonstrated for every claimed capability, with physical, simulated, reference and imported evidence kept distinct.
+
+
+## 9. Operation catalog census — second pass
+
+The ten canonical registration files currently invoked by `GhostTapBootstrap` contain **270 static operation-ID declarations and 263 unique IDs**. The seven duplicate declarations are:
+
+- Six screen IDs appear in both `OperationSeeds.kt` and `OperationAreaA.kt`; the later Area A registration replaces the seed definition.
+- `baseline.compare` appears in both `OperationAreaA.kt` and `OperationAreaB.kt`; because bootstrap registers Area B after Area A, the Area B definition wins.
+
+This is consistent with `OperationRegistry.register()`, which deliberately overwrites a matching ID with the latest definition. The Area B baseline comparison adds preparation checks and appears to be the intended final definition. However, the current test suite tests the generic “latest registration wins” behavior; it does not assert the complete production catalog, expected operation count, or the intended winner for every production duplicate. Add a catalog-completeness/duplicate-contract test before calling the catalog fully audited.
+
+The 270 count is a static source declaration count across the listed registration files, not a runtime measurement of capabilities available on a particular phone. Runtime availability still depends on permissions, installed peers, attached hardware and provider prerequisites.
