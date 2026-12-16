@@ -255,6 +255,9 @@ object GhostTapBootstrap {
                 ProviderRuntimeState.DEGRADED -> "Wi-Fi is switched off; cached scan results may still be available."
                 else -> "Native Wi-Fi scan results are routed into WorldEvidenceIngestion."
             }, wifiState, setOf(WorldChannel.WIFI), "net.", "wifi.")
+        register("android.network.sessions", "TCP / HTTP / WebSocket sessions",
+            "Persistent network sockets and remote WebSocket sessions are tracked independently from Wi-Fi scan discovery. A session is CONNECTED only while its transport owns a live native handle.",
+            ProviderRuntimeState.INITIALIZED, setOf(WorldChannel.TCP_UDP), "net.", "intel.intercept.connect-remote-kiwisdr")
         register("android.mdns.nsd", "mDNS / DNS-SD discovery",
             "Android NSD discovery is started with the shared device-discovery session and its resolved services enter the same encounter registry.",
             ProviderRuntimeState.INITIALIZED,
