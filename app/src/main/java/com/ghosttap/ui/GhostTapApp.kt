@@ -1385,13 +1385,6 @@ private fun HomeScreen(
     // across screens — clear it when this screen opens so a stale
     // outcome from another screen never shows here.
     LaunchedEffect(Unit) { intelVm?.clearCommandAnswer() }
-    // Package 2 (A-01) — find one device by name instead of scrolling the list.
-    var targetFilter by remember { mutableStateOf("") }
-    var utilitiesExpanded by remember { mutableStateOf(false) }
-    val shownTargets = if (targetFilter.isBlank()) targets else targets.filter {
-        it.name.contains(targetFilter, ignoreCase = true) ||
-            (it.likely?.contains(targetFilter, ignoreCase = true) == true)
-    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1400,23 +1393,6 @@ private fun HomeScreen(
             .background(Bg),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        DiscoveryHomeHeader(
-            findingCount = LiveTargetStore.all().size,
-            unidentifiedCount = LiveTargetStore.all().count { it.report.believedIdentity == "UNKNOWN" },
-            scanning = isScanning,
-            onDiscover = onDiscoverBluetooth
-        )
-        DiscoveryFeedPanel(
-            findings = LiveTargetStore.all(),
-            onOpen = { finding ->
-                val route = finding.route
-                if (route != null) onOpenRoute?.invoke(route)
-                else if (finding.source == InvestigationSource.BLE) {
-                    finding.report.targetId?.removePrefix("ble:")?.let(onOpenTarget)
-                }
-            }
-        )
-
         // The command box remains available, but discoveries lead Home.
         // routes successful bring-up into the matching function workspace.
         // buttons. Type what you want, Ghost Tap does it and shows
@@ -1578,184 +1554,6 @@ private fun HomeScreen(
                 }
             }
 
-        }
-
-        OutlinedTextField(
-            value = targetFilter,
-            onValueChange = { targetFilter = it },
-            label = { Text("Find a device by name") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        PanelBox(title = "TARGETS (${targets.size})") {
-            if (targets.isEmpty()) {
-                Text(
-                    "No devices found yet. Tap Find devices above to search.",
-                    color = Dim,
-                    fontFamily = FontFamily.Monospace
-                )
-            } else if (shownTargets.isEmpty()) {
-                Text(
-                    "Nothing matches \"$targetFilter\".",
-                    color = Dim,
-                    fontFamily = FontFamily.Monospace
-                )
-            } else {
-                Text(
-                    "Tap a device to see what you can do with it.",
-                    color = Dim,
-                    fontFamily = FontFamily.Monospace
-                )
-                if (targetFilter.isNotBlank()) {
-                    Text(
-                        "Showing ${shownTargets.size} of ${targets.size}.",
-                        color = Dim,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    shownTargets.forEach { target ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(Panel, RoundedCornerShape(6.dp))
-                                .clickable { onOpenTarget(target.id) }
-                                .padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            // EXECUTE BUILD (2026-11-17) — the main line
-                            // is plain words, never a hex address. A real
-                            // advertised name shows as-is; anything else
-                            // shows the classifier's plain label.
-                            val displayName = plainScanName(target.name, target.likely)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    displayName,
-                                    color = Accent,
-                                    fontFamily = FontFamily.Monospace,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    if (target.connected) "Connected" else "Not connected",
-                                    color = if (target.connected) Accent else Color.Gray,
-                                    fontFamily = FontFamily.Monospace,
-                                    maxLines = 1
-                                )
-                            }
-                            Text(
-                                plainDeviceType(target.type),
-                                color = Dim,
-                                fontFamily = FontFamily.Monospace,
-                                maxLines = 1
-                            )
-                            val likely = target.likely
-                            if (!likely.isNullOrBlank() && likely != "—") {
-                                if (likely.startsWith("UNKNOWN")) {
-                                    // The no-fabrication rule: say plainly
-                                    // that there isn't enough to go on, with
-                                    // the confidence right there.
-                                    Text(
-                                        "Low confidence — not enough clues yet",
-                                        color = Dim,
-                                        fontFamily = FontFamily.Monospace,
-                                        maxLines = 1
-                                    )
-                                } else if (likely != displayName) {
-                                    Text(
-                                        "Probably: $likely",
-                                        color = Dim,
-                                        fontFamily = FontFamily.Monospace,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            // The raw address, if there is one, is small
-                            // grey detail only — never the title.
-                            target.identity["address"]?.takeIf { it.isNotBlank() }?.let { address ->
-                                Text(
-                                    address,
-                                    color = Color.Gray,
-                                    fontFamily = FontFamily.Monospace,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1
-                                )
-                            }
-                            Text(
-                                plainSignal(target.rssi),
-                                color = Dim,
-                                fontFamily = FontFamily.Monospace,
-                                maxLines = 1
-                            )
-                            // Package 2 (A-04/A-08) — the device the last
-                            // "find the strongest" search highlighted.
-                            if (target.id == highlightTargetId && highlightLabel.isNotBlank()) {
-                                Text(
-                                    "★ $highlightLabel",
-                                    color = Accent,
-                                    fontFamily = FontFamily.Monospace,
-                                    maxLines = 1
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End
-                            ) {
-                                if (target.connected) {
-                                    TerminalButton("Disconnect") { onDisconnect(target.id) }
-                                } else if (target.type == TargetType.BLE || target.type == TargetType.BLUETOOTH_CLASSIC) {
-                                    TerminalButton("Connect") { onConnect(target.id) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // MASTER PROMPT — LIVE TARGET, not history: the newest live
-        // Bluetooth target, with what the thinking engine says about
-        // it. CONNECT runs the existing bring-up (connect → check it
-        // answers → land on its page) instead of a bare connect; the
-        // device rows above keep their own Connect buttons untouched.
-        // The command center shows once the bring-up reports READY.
-        val bleLive = LiveTargetStore.newestFor(InvestigationSource.BLE)
-        val bleLiveTarget = bleLive?.report?.targetId?.let { id ->
-            targets.firstOrNull { it.id == id }
-        }
-        if (bleLive != null && bleLiveTarget != null && intelVm != null) {
-            val bleMac = bleLive.report.targetId?.removePrefix("ble:").orEmpty()
-            LiveTargetCard(
-                target = bleLive,
-                intelVm = intelVm,
-                // HOLD THE CONNECTION: the card shows commands only
-                // while the link is actually up right now — a bring-up
-                // that said READY and then dropped must not keep
-                // offering commands on a dead link.
-                isConnected = intelVm.bringUpState == BringUpState.READY &&
-                    intelVm.bringUpTargetId == bleMac &&
-                    intelVm.bringUpStillReady(),
-                onConnect = {
-                    intelVm.bringUpTarget(
-                        BringUpTarget(
-                            kind = BringUpKind.BLE,
-                            id = bleMac,
-                            title = bleLiveTarget.name.ifBlank { bleMac }
-                        )
-                    )
-                },
-                onControl = { onOpenTarget(bleLiveTarget.id) },
-                onRunCommand = onRunLiveCommand,
-                onOpenRoute = onOpenRoute,
-                commandAnswer = intelVm.lastCommandAnswer
-            )
         }
 
         // PIECE 2 (2026-11-18) — the NFC pointer line and the
@@ -5350,7 +5148,7 @@ private fun BluetoothDiscoveryScreen(
             TerminalButton(if (isScanning) "Scanning…" else "Scan nearby", onScan, enabled = !isScanning)
             if (isScanning) TerminalButton("Stop", onStop)
         }
-        Text("BLUETOOTH DISCOVERY", color = Accent, style = MaterialTheme.typography.titleLarge)
+        Text("DEVICES / DISCOVERY", color = Accent, style = MaterialTheme.typography.titleLarge)
         Text(
             if (!btEnabled) "Bluetooth is disabled on this phone. Turn it on in Android settings, then scan again."
             else if (isScanning) "Scanning for nearby Bluetooth devices…"
