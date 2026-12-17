@@ -1383,6 +1383,8 @@ private fun HomeScreen(
     recentFirmware: com.ghosttap.data.RecentFirmware? = null,
     onOpenRecentFirmware: () -> Unit = {}
 ) {
+    var utilitiesExpanded by remember { mutableStateOf(false) }
+
     // ZERO-CONFIG FIX (2026-11-06): the intent answer line is shared
     // across screens — clear it when this screen opens so a stale
     // outcome from another screen never shows here.
