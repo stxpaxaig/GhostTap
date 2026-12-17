@@ -141,7 +141,7 @@ class MainActivity : ComponentActivity() {
         vesp32Client.connect()
         intelVm.attachVesp32(vesp32Client)
 
-        // Complete catalog + capability publication now, before Compose.
+        // Complete catalog + capability publication before Compose.
         // The bootstrap owns the one canonical OperationContext and rebinds it
         // to these retained ViewModels on Activity recreation.
         GhostTapBootstrap.initialize(
@@ -155,6 +155,12 @@ class MainActivity : ComponentActivity() {
             termux = termuxVm,
             shizuku = shizukuVm
         )
+
+        // Attach and probe the peer providers as part of the same startup
+        // sequence, before the first screen is composed. Each provider keeps
+        // its own real permission/service checks and reports unavailable
+        // prerequisites rather than fabricating readiness.
+        GhostTapBootstrap.startProviders(termuxVm, shizukuVm)
 
         setContent {
             GhostTapApp(
@@ -175,10 +181,6 @@ class MainActivity : ComponentActivity() {
             )
         }
 
-        // Start the optional local execution providers from Activity startup,
-        // not from a composable effect. Their own permission/availability
-        // checks remain authoritative and report unavailable states honestly.
-        GhostTapBootstrap.startProviders(termuxVm, shizukuVm)
         requestRuntimePermissions()
     }
 
