@@ -33,6 +33,13 @@ import com.ghosttap.core.ops.registerSeedOperations
 import com.ghosttap.core.ops.registerAreaTermuxOperations
 import com.ghosttap.termux.TermuxCapabilityState
 import com.ghosttap.accessibility.GhostTapAccessibilityService
+import com.ghosttap.core.esp32.VirtualEsp32Client
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 /**
  * UI actions are late-bound delegates. The canonical OperationContext can
@@ -72,16 +79,62 @@ object GhostTapBootstrap {
     private val lock = Any()
     @Volatile private var catalogInitialized = false
     @Volatile private var liveOperationContext: OperationContext? = null
+    private val providerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    @Volatile private var c6LifecycleClient: VirtualEsp32Client? = null
+    @Volatile private var c6LifecycleJob: Job? = null
 
     fun requireOperationContext(): OperationContext =
         checkNotNull(liveOperationContext) {
             "Ghost Tap bootstrap has not created its canonical operation context."
         }
 
-    /** Start every permission-independent peer provider after Activity UI exists. */
-    fun startProviders(termux: TermuxViewModel, shizuku: ShizukuViewModel) {
+    /**
+     * Start permission-independent peer providers and project the embedded
+     * C6 runtime's actual service state into the canonical VNIC provider ledger.
+     * StateFlow replays the latest status, so Activity recreation does not
+     * require a fresh scan or lose the current simulator state.
+     */
+    fun startProviders(
+        termux: TermuxViewModel,
+        shizuku: ShizukuViewModel,
+        vesp32: VirtualEsp32Client
+    ) {
         termux.autoDiscoverOnce()
         shizuku.requestAccessIfNeeded()
+        synchronized(lock) {
+            if (c6LifecycleClient !== vesp32 || c6LifecycleJob?.isActive != true) {
+                c6LifecycleJob?.cancel()
+                c6LifecycleClient = vesp32
+                c6LifecycleJob = providerScope.launch {
+                    vesp32.c6Status.collect { status ->
+                        if (status == null) return@collect
+                        val state = when (status.state.trim().uppercase()) {
+                            "READY" -> ProviderRuntimeState.READY
+                            "ERROR" -> ProviderRuntimeState.FAILED
+                            "STOPPED" -> ProviderRuntimeState.STOPPED
+                            "INITIALIZING", "CONFIGURING" -> ProviderRuntimeState.INITIALIZED
+                            else -> ProviderRuntimeState.DEGRADED
+                        }
+                        val detail = buildString {
+                            append("Embedded ESP32-C6 simulator reported ")
+                            append(status.state.take(64))
+                            if (status.message.isNotBlank()) {
+                                append(": ")
+                                append(status.message.take(700))
+                            }
+                            append(" This is simulator state, not physical radio readiness.")
+                        }
+                        runCatching {
+                            ProviderRuntimeRegistry.transition(
+                                "ghosttap.esp32.c6.simulator",
+                                state,
+                                detail
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /**
