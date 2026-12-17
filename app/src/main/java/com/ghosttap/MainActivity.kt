@@ -160,7 +160,7 @@ class MainActivity : ComponentActivity() {
         // sequence, before the first screen is composed. Each provider keeps
         // its own real permission/service checks and reports unavailable
         // prerequisites rather than fabricating readiness.
-        GhostTapBootstrap.startProviders(termuxVm, shizukuVm)
+        GhostTapBootstrap.startProviders(termuxVm, shizukuVm, vesp32Client)
 
         setContent {
             GhostTapApp(
