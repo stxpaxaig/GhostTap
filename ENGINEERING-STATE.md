@@ -679,3 +679,13 @@ The queue is sequential: multiple requests can be tabled, while one worker execu
 - Latest REVVL 8 bug-report evidence still includes repeated `OutOfMemoryError`; memory/stability is an active implementation blocker. Fix allocation/retention/event/UI fan-out without reducing acquisition, evidence, or execution fidelity. Do not claim fixed without real-device soak evidence.
 - Immediate work sequence and completion gates are specified in the master directive. Start with source-tracing current `main` across bootstrap, operation/capability publication, provider lifecycle, VNIC dispatch, connection sessions, every source family, OOM ingestion/retention, and discovery/home UI; then implement, test, build, and validate. An audit alone is not completion.
 - Current mainline at time of this bookmark includes the prior core provider startup checkpoint `4d429a6e156f2c985136d2fd82acfc8cd071d934`; the directive commit above is documentation-only and does not claim source behavior has changed.
+
+
+## 2026-12-17 — Startup provider activation moved into pre-Compose bootstrap
+
+- Source commit `876d19eae7b025113d067643c01b518a7848a8d6` moves `GhostTapBootstrap.startProviders(termuxVm, shizukuVm)` into the same `MainActivity.onCreate` startup sequence immediately after canonical catalog/context/provider initialization and before `setContent`.
+- This removes the remaining post-composition timing gap: Termux auto-discovery and Shizuku binder/authorization discovery now begin before the first UI composition. Their actual permission, installed-service, and user-authorization checks remain authoritative; this does not grant permissions or claim either bridge is connected.
+- Source inspection confirmed `TermuxViewModel.autoDiscoverOnce()` is idempotent and `ShizukuViewModel.requestAccessIfNeeded()` requests authorization only when the binder is connected, permission is absent, and an automatic request has not already been attempted.
+- This is a bounded startup-order correction. It does not claim all source families are fully integrated or that the latest change has passed CI/device validation.
+- The 2026-12-15 master audit's TCP-to-Wi-Fi mapping finding is stale against current `ConnectionEngine.emit()`: current `main` maps TCP/NETWORK/HTTP/WebSocket sessions to the separately registered `android.network.sessions` provider. Do not reintroduce the obsolete mapping; refresh the audit document when the full provider pass is reconciled.
+- Latest code commit for this batch: `876d19eae7b025113d067643c01b518a7848a8d6`. Latest documentation bookmark commits: master directive `84ac05cde7075e0a78e7df34b6020b9c023dfb83`, engineering-state bookmark follows in this commit.
