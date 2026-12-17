@@ -819,13 +819,15 @@ fun GhostTapApp(
                         status = status,
                         btEnabled = btEnabled,
                         isScanning = viewModel.isScanning(),
+                        findings = LiveTargetStore.all(),
                         onBack = { nav.popBackStack() },
                         onScan = onBluetoothScanRequested,
                         onStop = viewModel::stopScan,
                         onOpenTarget = { id ->
                             viewModel.selectTarget(id)
                             nav.navigate("target/$id")
-                        }
+                        },
+                        onOpenRoute = { route -> nav.navigate(route) { launchSingleTop = true } }
                     )
                 }
 
@@ -1393,9 +1395,9 @@ private fun HomeScreen(
             .background(Bg),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // The command box remains available, but discoveries lead Home.
-        // routes successful bring-up into the matching function workspace.
-        // buttons. Type what you want, Ghost Tap does it and shows
+        // The command box stays on Home; live findings are isolated in Devices / Discovery.
+        // Successful bring-up routes into the matching function workspace.
+        // Type what you want, Ghost Tap does it and shows
         // what happened, right there.
         CommandBox(
             statusLine = commandStatusLine,
@@ -5134,10 +5136,12 @@ private fun BluetoothDiscoveryScreen(
     status: String,
     btEnabled: Boolean,
     isScanning: Boolean,
+    findings: List<com.ghosttap.core.investigate.LiveTarget>,
     onBack: () -> Unit,
     onScan: () -> Unit,
     onStop: () -> Unit,
-    onOpenTarget: (String) -> Unit
+    onOpenTarget: (String) -> Unit,
+    onOpenRoute: (String) -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
@@ -5149,6 +5153,16 @@ private fun BluetoothDiscoveryScreen(
             if (isScanning) TerminalButton("Stop", onStop)
         }
         Text("DEVICES / DISCOVERY", color = Accent, style = MaterialTheme.typography.titleLarge)
+        DiscoveryFeedPanel(
+            findings = findings,
+            onOpen = { finding ->
+                val route = finding.route
+                if (route != null) onOpenRoute(route)
+                else if (finding.source == InvestigationSource.BLE) {
+                    finding.report.targetId?.removePrefix("ble:")?.let(onOpenTarget)
+                }
+            }
+        )
         Text(
             if (!btEnabled) "Bluetooth is disabled on this phone. Turn it on in Android settings, then scan again."
             else if (isScanning) "Scanning for nearby Bluetooth devices…"
