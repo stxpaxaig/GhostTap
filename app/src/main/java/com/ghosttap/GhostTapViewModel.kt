@@ -53,6 +53,7 @@ import android.nfc.tech.NfcF
 import android.nfc.tech.NfcV
 import android.os.Build
 import android.os.ParcelUuid
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -385,6 +386,18 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
     private var audioJob: Job? = null
     /** Sensor callbacks can arrive many times per second; cap UI/world-model publication to 5 Hz per sensor. */
     private val lastSensorPublishMsByType = ConcurrentHashMap<Int, Long>()
+
+    // BLE/Classic scan acquisition remains full-rate. The live target snapshot
+    // is updated for every callback, while duplicate world summaries are
+    // re-ingested only when meaningful target facts change or freshness needs
+    // a five-second refresh. RSSI and lastSeen are intentionally excluded:
+    // they are volatile sample data, not a new device identity/capability.
+    private val lastWorldEncounterSignatureByTarget = ConcurrentHashMap<String, Int>()
+    private val lastWorldEncounterPublishMsByTarget = ConcurrentHashMap<String, Long>()
+    private val worldEncounterRefreshIntervalMs = 5_000L
+    private val targetUiPublishIntervalMs = 200L
+    private var lastTargetUiPublishMs = 0L
+    private var targetUiPublishJob: Job? = null
 
     val allTargets: List<ScanTarget>
         get() = targets.values.sortedByDescending { it.lastSeenMs }
@@ -4696,9 +4709,56 @@ class GhostTapViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun upsertTarget(target: ScanTarget) {
+        // Preserve the newest raw ScanTarget snapshot on every native callback.
         targets[target.id] = target
-        recordWorldEncounter(target)
-        uiTick++
+
+        // World encounters represent meaningful device facts, not every
+        // advertisement/RSSI refresh. Keep all changing identity, capability,
+        // connection and classifier fields; omit only signal/time volatility.
+        val signature = listOf(
+            target.name,
+            target.type,
+            target.identity,
+            target.capabilities.map { it.id }.sorted(),
+            target.connected,
+            target.watchValues,
+            target.requiresAuth,
+            target.likely,
+            target.confidence,
+            target.evidence
+        ).hashCode()
+        val now = SystemClock.elapsedRealtime()
+        val previousSignature = lastWorldEncounterSignatureByTarget.put(target.id, signature)
+        val lastEvidenceAt = lastWorldEncounterPublishMsByTarget[target.id] ?: 0L
+        if (previousSignature != signature || now - lastEvidenceAt >= worldEncounterRefreshIntervalMs) {
+            lastWorldEncounterPublishMsByTarget[target.id] = now
+            recordWorldEncounter(target)
+        }
+
+        // Compose sees a trailing, at-most-5-Hz view of the latest target map.
+        // Radio acquisition and target snapshot replacement are not throttled.
+        publishTargetUiThrottled()
+    }
+
+    @Synchronized
+    private fun publishTargetUiThrottled() {
+        val now = SystemClock.elapsedRealtime()
+        val elapsed = now - lastTargetUiPublishMs
+        if (lastTargetUiPublishMs == 0L || elapsed >= targetUiPublishIntervalMs) {
+            lastTargetUiPublishMs = now
+            uiTick++
+            return
+        }
+        if (targetUiPublishJob?.isActive != true) {
+            targetUiPublishJob = viewModelScope.launch {
+                delay((targetUiPublishIntervalMs - elapsed).coerceAtLeast(1L))
+                synchronized(this@GhostTapViewModel) {
+                    lastTargetUiPublishMs = SystemClock.elapsedRealtime()
+                    targetUiPublishJob = null
+                    uiTick++
+                }
+            }
+        }
     }
 
     /** Publish this real discovery result to the shared world encounter model. */
