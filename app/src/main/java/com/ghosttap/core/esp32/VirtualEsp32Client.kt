@@ -329,9 +329,13 @@ class VirtualEsp32Client(private val context: Context) {
             receiverRegistered = true
         }
         _connectionState.value = ConnectionState.Listening
-        // Both the C6 simulator and Classic Xtensa/QEMU backend are embedded.
-        // Register and query only. Do not boot the native QEMU guest just
-        // because Ghost Tap opened; actual UART/GPIO/start requests boot it on demand.
+        // Ghost Tap owns the embedded C6 runtime as a core startup provider.
+        // Bring it up as soon as the launcher Activity attaches this client;
+        // it is not a discovery target and must not wait for a user task.
+        // The C6 service reports INITIALIZING/READY/ERROR asynchronously.
+        startC6Simulation()
+        // Classic Xtensa/QEMU remains an embedded execution backend. Its guest
+        // firmware is selected/started by the relevant operation, not by a scan.
         queryStatus()
         queryC6Simulation()
         if (heartbeatJob?.isActive != true) {
