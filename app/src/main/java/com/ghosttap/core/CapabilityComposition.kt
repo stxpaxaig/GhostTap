@@ -72,6 +72,7 @@ data class CapabilityPathStep(
     val inputsFrom: Map<String, String>,
     /** Output type -> originating capability output. */
     val outputs: Map<String, String>,
+    val targetId: String?,
     val riskLevel: String
 )
 
@@ -184,7 +185,7 @@ object CapabilityPathwayComposer {
                     .forEach { blockers += "${cap.id}: package required: $it." }
 
                 val outputs = contract.outputTypes.mapValues { (name, _) -> "${cap.id}.$name" }
-                val step = CapabilityPathStep(cap.id, contract.providerId, inputSources, outputs, cap.riskLevel)
+                val step = CapabilityPathStep(cap.id, contract.providerId, inputSources, outputs, request.environment.targetId, cap.riskLevel)
                 val next = State(
                     steps = state.steps + step,
                     produced = state.produced + outputs.map { (type, origin) -> type to origin },
