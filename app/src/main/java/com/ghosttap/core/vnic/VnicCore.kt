@@ -1,6 +1,10 @@
 package com.ghosttap.core.vnic
 
 import kotlin.math.min
+import com.ghosttap.core.CapabilityDescriptor
+import com.ghosttap.core.CapabilityPathRequest
+import com.ghosttap.core.CapabilityPathway
+import com.ghosttap.core.CapabilityPathwayComposer
 
 /**
  * VNIC cognition pipeline — faithful Kotlin port of the VNIC Python
@@ -88,7 +92,9 @@ data class VnicCycleResult(
     /** Bring-up outcome when the cycle ran one (null when no bring-up was attempted). */
     val bringUp: VnicBringUpResult? = null,
     /** Controls the bring-up mapped (empty when no bring-up ran or none were mapped). */
-    val controlsMapped: List<String> = emptyList()
+    val controlsMapped: List<String> = emptyList(),
+    /** Contract-validated multi-provider pathway when the host supplied a typed goal. */
+    val pathway: CapabilityPathway? = null
 )
 
 /**
@@ -372,7 +378,8 @@ class VnicCore(
         capabilities: List<VnicCapabilityInfo> = emptyList(),
         executor: VnicExecutor? = null,
         bringUp: VnicBringUpPort? = null,
-        developProcedure: (suspend (String, List<String>, Map<String, String>) -> VnicDevelopedProcedure)? = null
+        developProcedure: (suspend (String, List<String>, Map<String, String>) -> VnicDevelopedProcedure)? = null,
+        pathwayRequest: CapabilityPathRequest? = null
     ): VnicCycleResult {
         val started = System.currentTimeMillis()
         ensureSeeded()
@@ -540,7 +547,27 @@ class VnicCore(
         }
         var executionEvidence = ""
         var executionRaw = ""
-        val rawPlan = if (capabilities.isNotEmpty()) {
+        val composedPathway = pathwayRequest?.let { request ->
+            CapabilityPathwayComposer.compose(
+                request,
+                capabilities.map { capability ->
+                    CapabilityDescriptor(
+                        id = capability.id,
+                        title = capability.title,
+                        detail = capability.description,
+                        riskLevel = capability.riskLevel,
+                        contract = capability.composition
+                    )
+                }
+            )
+        }
+        val rawPlan = if (composedPathway != null) {
+            phases += "PLAN: typed source-capability graph produced ${composedPathway.steps.size} step(s); complete=${composedPathway.complete}; executable=${composedPathway.executable}"
+            if (composedPathway.blockers.isNotEmpty()) {
+                composedPathway.blockers.take(12).forEach { phases += "PATHWAY BLOCKER: $it" }
+            }
+            composedPathway.steps.map { it.capabilityId }
+        } else if (capabilities.isNotEmpty()) {
             val attempted = reasoner.planFor(observation.text, capabilities, knownFacts, findings)
             // Read the fallback flag here, in the same cycle that planned:
             // the flag is per-call state on the shared reasoner, so reading
@@ -574,7 +601,7 @@ class VnicCore(
         if (unrequestedEffects.isNotEmpty()) {
             phases += "PLAN: withheld ${unrequestedEffects.size} WRITE/CONTROL operation(s) because the objective did not explicitly request a side effect — ${unrequestedEffects.joinToString()}"
         }
-        val selected = plan.firstOrNull()
+        val selected = plan.firstOrNull().takeIf { composedPathway?.executable != false }
         var reward = 0.5
         var bringUpResult: VnicBringUpResult? = null
         var controlsMapped: List<String> = emptyList()
@@ -897,7 +924,8 @@ class VnicCore(
             resultEvaluation = resultEvaluation,
             durationMs = durationMs,
             bringUp = bringUpResult,
-            controlsMapped = controlsMapped
+            controlsMapped = controlsMapped,
+            pathway = composedPathway
         )
     }
 }
