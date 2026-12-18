@@ -20,6 +20,6 @@ fun main() {
         }, "ghosttap-vnic-shutdown")
     )
     host.start()
-    println("Ghost Tap VNIC host READY on 127.0.0.1:$port (API v1). Authentication enabled; token is not logged.")
+    println("Ghost Tap VNIC core READY on 127.0.0.1:$port (API v1). Android provider bridge is not yet attached. Authentication enabled; token is not logged.")
     CountDownLatch(1).await()
 }
