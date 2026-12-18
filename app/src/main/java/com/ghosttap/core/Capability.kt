@@ -50,7 +50,9 @@ data class IntelCapability(
     val effects: String = "",
     val verified: Boolean = false,
     val sourceMethod: String = "",
-    val run: suspend (Map<String, String>) -> OpResult
+    val run: suspend (Map<String, String>) -> OpResult,
+    /** Explicit source/provider contracts used to compose multi-provider pathways. */
+    val composition: CapabilityCompositionContract = CapabilityCompositionContract()
 )
 
 /** Result of one capability execution. Never throws; errors come back as ok=false. */
@@ -120,6 +122,18 @@ object CapabilityRegistry {
 
     @Synchronized
     fun get(id: String): IntelCapability? = caps[id]
+
+    /** Portable descriptors; executable lambdas never cross the Termux/Android bridge. */
+    @Synchronized
+    fun descriptors(): List<CapabilityDescriptor> = caps.values.map { capability ->
+        CapabilityDescriptor(
+            id = capability.id,
+            title = capability.title,
+            detail = capability.detail,
+            riskLevel = capability.riskLevel,
+            contract = capability.composition
+        )
+    }
 
     @Synchronized
     fun ids(): Set<String> = caps.keys.toSet()
