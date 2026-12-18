@@ -239,7 +239,12 @@ object CapabilityPathwayComposer {
                 (contract.requiresPackages - request.environment.installedPackages).sorted()
                     .forEach { blockers += "${cap.id}: package required: $it." }
 
-                val outputs = contract.outputTypes.mapValues { (name, _) -> "${cap.id}.$name" }
+                // Contract outputTypes are argument-name -> semantic-type.
+                // The pathway graph is keyed by semantic type so downstream
+                // inputTypes can resolve the actual producer across providers.
+                val outputs = contract.outputTypes.entries.associate { (name, semanticType) ->
+                    semanticType to "${cap.id}.$name"
+                }
                 val step = CapabilityPathStep(cap.id, contract.providerId, inputSources, outputs, request.environment.targetId, cap.riskLevel)
                 val next = State(
                     steps = state.steps + step,
