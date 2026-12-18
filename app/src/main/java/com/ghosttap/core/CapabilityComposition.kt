@@ -42,7 +42,10 @@ data class CapabilityDescriptor(
     val title: String,
     val detail: String,
     val riskLevel: String,
-    val contract: CapabilityCompositionContract
+    val contract: CapabilityCompositionContract,
+    val inputs: List<String> = emptyList(),
+    val outputs: List<String> = emptyList(),
+    val preconditions: List<String> = emptyList()
 )
 
 data class CapabilityEnvironmentSnapshot(
