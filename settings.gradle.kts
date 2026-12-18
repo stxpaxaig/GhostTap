@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ghost-tap"
-include(":app")
+include(":vnic-core", ":app")
