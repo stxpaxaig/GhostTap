@@ -11,7 +11,7 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.exclude(
+            java.filter.exclude(
                 "com/ghosttap/core/CapabilityComposition.kt",
                 "com/ghosttap/core/vnic/VnicCore.kt",
                 "com/ghosttap/core/vnic/VnicMemory.kt",
@@ -85,7 +85,8 @@ android {
     }
 }
 
-dependencies {\n    implementation(project(":vnic-core"))
+dependencies {
+    implementation(project(":vnic-core"))
     val composeBom = platform("androidx.compose:compose-bom:2024.06.00")
 
     // Official Shizuku API and provider (MIT licensed).
