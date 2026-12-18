@@ -525,7 +525,11 @@ class VnicCore(
         phases += "UNDERSTAND: hypotheses"
         val knownFacts = memories.map { it.content } + graph.map { "${it.fromConcept} ${it.relation} ${it.toConcept}" } +
             findings.map { "${it.title} (${it.source})" }
-        val hypotheses = if (pathwayRequest != null) {\n            LocalRuleReasoner().hypotheses(observation.text, knownFacts)\n        } else {\n            reasoner.hypotheses(observation.text, knownFacts)\n        }
+        val hypotheses = if (pathwayRequest != null) {
+            LocalRuleReasoner().hypotheses(observation.text, knownFacts)
+        } else {
+            reasoner.hypotheses(observation.text, knownFacts)
+        }
 
         // PLAN + SELECT — Defect 2 repair: plan for EVERY cycle that has
         // capabilities to plan against, not only answer_from_context. The
@@ -857,7 +861,8 @@ class VnicCore(
             val ranId = executedId!!
             val ranOutcome = executedOutcome!!
             resultEvaluation = try {
-                if (pathwayRequest != null) LocalRuleReasoner().noteResult(ranId, ranOutcome)\n                else reasoner.noteResult(ranId, ranOutcome)
+                if (pathwayRequest != null) LocalRuleReasoner().noteResult(ranId, ranOutcome)
+                else reasoner.noteResult(ranId, ranOutcome)
             } catch (_: Exception) {
                 emptyList()
             }
