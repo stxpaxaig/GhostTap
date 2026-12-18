@@ -11,7 +11,7 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.filter.exclude(
+            java.exclude(
                 "com/ghosttap/core/CapabilityComposition.kt",
                 "com/ghosttap/core/vnic/VnicCore.kt",
                 "com/ghosttap/core/vnic/VnicMemory.kt",
