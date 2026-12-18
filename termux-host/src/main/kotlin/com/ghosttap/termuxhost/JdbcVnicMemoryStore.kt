@@ -312,7 +312,7 @@ class JdbcVnicMemoryStore(databaseBasePath: Path) : VnicMemoryStore, AutoCloseab
         }
     }
 
-    override suspend fun recordProcedureOutcome(name: String) = synchronized(lock) {
+    override suspend fun recordProcedureOutcome(name: String, success: Boolean) = synchronized(lock) {
         // Update counters in one SQL statement. Calling the suspend interface
         // methods from inside synchronized(lock) is illegal in Kotlin and
         // would also split this read/modify/write across separate lock scopes.
