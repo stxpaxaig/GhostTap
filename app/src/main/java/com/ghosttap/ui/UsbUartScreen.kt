@@ -202,7 +202,31 @@ fun UsbUartScreen(
             viewModel.selectedDevice?.let { dev ->
                 Text("Found: ${dev.manufacturer} ${dev.product}", color = Accent, fontFamily = FontFamily.Monospace)
                 Text("Device code: ${dev.vidPidString()}", color = Dim, fontFamily = FontFamily.Monospace)
-                Text("Connection type: ${dev.driverName}", color = Dim, fontFamily = FontFamily.Monospace)
+                Text(
+                    if (dev.driverName == "Unsupported") "Serial driver: none — generic USB interface inspection available"
+                    else "Serial driver: ${dev.driverName}",
+                    color = Dim,
+                    fontFamily = FontFamily.Monospace
+                )
+                Text("USB interfaces: ${dev.interfaces.size}", color = Dim, fontFamily = FontFamily.Monospace)
+                dev.interfaces.forEach { iface ->
+                    Text(
+                        "IF ${iface.id} class=${iface.interfaceClass.toString(16).uppercase()} " +
+                            "sub=${iface.interfaceSubclass.toString(16).uppercase()} " +
+                            "proto=${iface.interfaceProtocol.toString(16).uppercase()} endpoints=${iface.endpointCount}",
+                        color = Dim,
+                        fontFamily = FontFamily.Monospace
+                    )
+                    iface.endpoints.forEach { endpoint ->
+                        val direction = if (endpoint.direction == 128) "IN" else "OUT"
+                        val type = when (endpoint.type) { 2 -> "BULK"; 3 -> "INTERRUPT"; 1 -> "ISO"; else -> "CONTROL" }
+                        Text(
+                            "  EP 0x${endpoint.address.toString(16).uppercase()} $direction $type max=${endpoint.maxPacketSize}",
+                            color = Dim,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
                 Text(
                     "Phone permission: ${if (dev.hasPermission || !viewModel.permissionNeeded) "Allowed" else "Needed"}",
                     color = if (dev.hasPermission || !viewModel.permissionNeeded) Accent else UartWarn,
