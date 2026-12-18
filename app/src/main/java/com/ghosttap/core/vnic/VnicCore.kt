@@ -459,7 +459,7 @@ class VnicCore(
         // RESEARCH — VNIC extension: the Python core stopped at
         // "research_required" with no adapter. Run the live researcher.
         var findings = emptyList<VnicFinding>()
-        if (action == "research_required") {
+        if (action == "research_required" && pathwayRequest == null) {
             phases += "RESEARCH: local evidence insufficient — live research"
             val report = try {
                 researcher.research(observation.subject + " " + observation.text.take(120))
@@ -517,13 +517,15 @@ class VnicCore(
             } else {
                 phases += "RESEARCH: no findings — research providers returned nothing usable"
             }
+        } else if (action == "research_required" && pathwayRequest != null) {
+            phases += "RESEARCH: deferred — typed local source/capability pathway supplied; known-path execution does not wait on network research or a remote AI API"
         }
 
         // UNDERSTAND — hypotheses from the reasoner over what is now known.
         phases += "UNDERSTAND: hypotheses"
         val knownFacts = memories.map { it.content } + graph.map { "${it.fromConcept} ${it.relation} ${it.toConcept}" } +
             findings.map { "${it.title} (${it.source})" }
-        val hypotheses = reasoner.hypotheses(observation.text, knownFacts)
+        val hypotheses = if (pathwayRequest != null) {\n            LocalRuleReasoner().hypotheses(observation.text, knownFacts)\n        } else {\n            reasoner.hypotheses(observation.text, knownFacts)\n        }
 
         // PLAN + SELECT — Defect 2 repair: plan for EVERY cycle that has
         // capabilities to plan against, not only answer_from_context. The
@@ -855,7 +857,7 @@ class VnicCore(
             val ranId = executedId!!
             val ranOutcome = executedOutcome!!
             resultEvaluation = try {
-                reasoner.noteResult(ranId, ranOutcome)
+                if (pathwayRequest != null) LocalRuleReasoner().noteResult(ranId, ranOutcome)\n                else reasoner.noteResult(ranId, ranOutcome)
             } catch (_: Exception) {
                 emptyList()
             }
