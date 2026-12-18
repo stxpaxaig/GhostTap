@@ -17,6 +17,8 @@ on:
   pull_request:
     paths:
       - "app/**"
+      - "vnic-core/**"
+      - "termux-host/**"
       - "virtual-esp32/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
