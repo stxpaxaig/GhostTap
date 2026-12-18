@@ -217,6 +217,14 @@ fun UsbUartScreen(
                         color = Dim,
                         fontFamily = FontFamily.Monospace
                     )
+                    if (dev.driverName == "Unsupported" && dev.hasPermission) {
+                        GhostActionCard(
+                            "CLAIM USB INTERFACE ${iface.id}",
+                            "Claims this interface through Android USB host mode. This does not assume a device protocol or send data.",
+                            "OPEN INTERFACE ${iface.id}",
+                            onClick = { viewModel.openGenericUsbInterface(iface.id) }
+                        )
+                    }
                     iface.endpoints.forEach { endpoint ->
                         val direction = if (endpoint.direction == 128) "IN" else "OUT"
                         val type = when (endpoint.type) { 2 -> "BULK"; 3 -> "INTERRUPT"; 1 -> "ISO"; else -> "CONTROL" }
