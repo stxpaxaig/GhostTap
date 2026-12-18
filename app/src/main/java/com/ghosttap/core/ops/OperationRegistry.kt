@@ -145,6 +145,7 @@ fun Operation.asCapability(context: OperationContext): IntelCapability =
         riskLevel = riskLevel,
         effects = description,
         verified = verified,
+        composition = composition,
         sourceMethod = when {
             sourceMethods.isNotEmpty() -> sourceMethods.joinToString(";")
             route != null -> "Manual: $route screen (operation $id)"
