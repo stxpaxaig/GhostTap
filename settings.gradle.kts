@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ghost-tap"
-include(":vnic-core", ":app")
+include(":vnic-core", ":termux-host", ":app")
