@@ -774,7 +774,7 @@ class VnicCore(
                 }
             }
 
-            if (candidates.isNotEmpty() && bringUp != null) {
+            if (candidates.isNotEmpty() && bringUp != null && composedPathway?.executable != false) {
                 phases += "SELECT: ${candidates.size} transport candidate(s) in priority order: ${candidates.joinToString { it.kind.name }}"
                 val attemptLog = mutableListOf<String>()
                 var selectedResult: VnicBringUpResult? = null
@@ -829,7 +829,9 @@ class VnicCore(
                     executePlanAndDiscover()
                 }
             } else {
-                if (candidates.isNotEmpty()) {
+                if (composedPathway?.executable == false) {
+                    phases += "ACT: typed multi-provider pathway is blocked; no provider operation or transport bring-up was dispatched"
+                } else if (candidates.isNotEmpty()) {
                     phases += "ACT: transport candidates found (${candidates.joinToString { it.kind.name }}) but no bring-up port is attached — plan steps only; no connection will be held"
                 }
                 if (selected != null && executor != null) {
