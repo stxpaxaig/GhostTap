@@ -116,7 +116,15 @@ jobs:
       - name: Build Ghost Tap debug APK
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace :app:assembleDebug
+          ./gradlew --no-daemon --stacktrace :termux-host:installDist :app:assembleDebug
+
+      - name: Upload Termux VNIC host distribution
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghosttap-termux-vnic-host
+          path: termux-host/build/install/termux-host/
+          if-no-files-found: error
 
       - name: Verify embedded C6 classes and native linkage
         run: |
