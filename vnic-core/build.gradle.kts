@@ -20,9 +20,5 @@ kotlin {
                 "com/ghosttap/core/vnic/VnicArgumentResolver.kt"
             )
         }
-        test {
-            kotlin.srcDir("../app/src/test/java")
-            kotlin.include("com/ghosttap/core/vnic/**")
-        }
     }
 }
