@@ -320,15 +320,13 @@ class JdbcVnicMemoryStore(databaseBasePath: Path) : VnicMemoryStore, AutoCloseab
             """UPDATE procedures
                SET successes = successes + ?,
                    failures = failures + ?,
-                   verified = CASE WHEN ? THEN TRUE ELSE verified END,
                    updated_ts = ?
                WHERE name = ?"""
         ).use { ps ->
             ps.setInt(1, if (success) 1 else 0)
             ps.setInt(2, if (success) 0 else 1)
-            ps.setBoolean(3, success)
-            ps.setLong(4, System.currentTimeMillis())
-            ps.setString(5, name)
+            ps.setLong(3, System.currentTimeMillis())
+            ps.setString(4, name)
             ps.executeUpdate()
         }
         Unit
