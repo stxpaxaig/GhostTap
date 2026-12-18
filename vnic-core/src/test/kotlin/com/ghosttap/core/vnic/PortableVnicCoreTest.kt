@@ -13,7 +13,7 @@ class PortableVnicCoreTest {
         val result = core.process(
             VnicObservation(
                 subject = "portable-core-check",
-                text = "Remember that this local VNIC core test is running."
+                text = "This local VNIC core test is running."
             )
         )
 
