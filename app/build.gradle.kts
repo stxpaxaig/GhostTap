@@ -9,6 +9,20 @@ android {
     namespace = "com.ghosttap"
     compileSdk = 34
 
+    sourceSets {
+        getByName("main") {
+            java.exclude(
+                "com/ghosttap/core/vnic/VnicCore.kt",
+                "com/ghosttap/core/vnic/VnicMemory.kt",
+                "com/ghosttap/core/vnic/VnicMesh.kt",
+                "com/ghosttap/core/vnic/VnicBringUp.kt",
+                "com/ghosttap/core/vnic/VnicReasoning.kt",
+                "com/ghosttap/core/vnic/VnicResearch.kt",
+                "com/ghosttap/core/vnic/VnicArgumentResolver.kt"
+            )
+        }
+    }
+
     defaultConfig {
         applicationId = "com.ghosttap"
         minSdk = 26
@@ -70,7 +84,7 @@ android {
     }
 }
 
-dependencies {
+dependencies {\n    implementation(project(":vnic-core"))
     val composeBom = platform("androidx.compose:compose-bom:2024.06.00")
 
     // Official Shizuku API and provider (MIT licensed).
