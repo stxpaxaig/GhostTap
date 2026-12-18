@@ -183,12 +183,37 @@ class TermuxVnicHostServer(
             handle(exchange) {
                 requireMethod(exchange, "GET")
                 val memoryCounts = runBlocking { memory.counts() }
+                val canonicalCapabilities = synchronized(lock) { capabilities.values.toList() }
+                val compositionAudit = CapabilityCompositionAuditor.audit(
+                    canonicalCapabilities.map { capability ->
+                        CapabilityDescriptor(
+                            id = capability.id,
+                            title = capability.title,
+                            detail = capability.description,
+                            riskLevel = capability.riskLevel,
+                            contract = capability.composition,
+                            inputs = capability.inputs,
+                            outputs = capability.outputs,
+                            preconditions = capability.preconditions
+                        )
+                    }
+                )
                 json(
                     JSONObject()
                         .put("state", "READY")
                         .put("apiVersion", API_VERSION)
                         .put("coreCycles", core.cycles)
-                        .put("capabilityCount", synchronized(lock) { capabilities.size })
+                        .put("capabilityCount", canonicalCapabilities.size)
+                        .put("compositionAudit", JSONObject()
+                            .put("totalCapabilities", compositionAudit.totalCapabilities)
+                            .put("explicitlyComposable", compositionAudit.explicitlyComposable)
+                            .put("fullyContracted", compositionAudit.fullyContracted)
+                            .put("nonComposable", compositionAudit.nonComposable)
+                            .put("missingSource", JSONArray(compositionAudit.missingSource))
+                            .put("missingProvider", JSONArray(compositionAudit.missingProvider))
+                            .put("missingProtocols", JSONArray(compositionAudit.missingProtocols))
+                            .put("missingOutputs", JSONArray(compositionAudit.missingOutputs))
+                            .put("missingEvidenceGrade", JSONArray(compositionAudit.missingEvidenceGrade)))
                         .put("memoryCounts", JSONObject(memoryCounts.mapKeys { it.key.name }))
                         .put("providerBridge", "NOT_ATTACHED")
                 )
