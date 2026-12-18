@@ -268,7 +268,7 @@ class JdbcVnicMemoryStore(databaseBasePath: Path) : VnicMemoryStore, AutoCloseab
         }
     }
 
-    override suspend fun saveProcedure(procedure: VnicProcedure) = synchronized(lock) {
+    override suspend fun saveProcedure(procedure: VnicProcedure): Unit = synchronized(lock) {
         val exists = connection.prepareStatement("SELECT name FROM procedures WHERE name=?").use { ps ->
             ps.setString(1, procedure.name)
             ps.executeQuery().use { it.next() }
@@ -290,6 +290,7 @@ class JdbcVnicMemoryStore(databaseBasePath: Path) : VnicMemoryStore, AutoCloseab
                 ps.setBoolean(5, procedure.verified); ps.setLong(6, procedure.updatedTs); ps.executeUpdate()
             }
         }
+        Unit
     }
 
     override suspend fun getProcedure(name: String): VnicProcedure? = synchronized(lock) {
@@ -323,7 +324,7 @@ class JdbcVnicMemoryStore(databaseBasePath: Path) : VnicMemoryStore, AutoCloseab
         )
     }
 
-    override suspend fun setWorking(key: String, value: String) = synchronized(lock) {
+    override suspend fun setWorking(key: String, value: String): Unit = synchronized(lock) {
         val exists = connection.prepareStatement("SELECT name FROM working WHERE name=?").use { ps ->
             ps.setString(1, key); ps.executeQuery().use { it.next() }
         }
@@ -345,8 +346,9 @@ class JdbcVnicMemoryStore(databaseBasePath: Path) : VnicMemoryStore, AutoCloseab
         }
     }
 
-    override suspend fun clearWorking() = synchronized(lock) {
+    override suspend fun clearWorking(): Unit = synchronized(lock) {
         connection.createStatement().use { it.executeUpdate("DELETE FROM working") }
+        Unit
     }
 
     override suspend fun counts(): Map<VnicMemoryClass, Int> = synchronized(lock) {
