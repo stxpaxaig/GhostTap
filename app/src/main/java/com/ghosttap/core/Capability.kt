@@ -131,7 +131,10 @@ object CapabilityRegistry {
             title = capability.title,
             detail = capability.detail,
             riskLevel = capability.riskLevel,
-            contract = capability.composition
+            contract = capability.composition,
+            inputs = capability.inputs,
+            outputs = capability.outputs,
+            preconditions = capability.preconditions
         )
     }
 
