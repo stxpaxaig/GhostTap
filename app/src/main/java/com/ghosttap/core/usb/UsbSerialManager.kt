@@ -137,7 +137,21 @@ class UsbSerialManager(private val context: Context) {
             vendorId = device.vendorId,
             productId = device.productId,
             driverName = driver?.driverName ?: "Unsupported",
-            hasPermission = usbManager.hasPermission(device)
+            hasPermission = usbManager.hasPermission(device),
+            interfaces = (0 until device.interfaceCount).map { index ->
+                val usbInterface = device.getInterface(index)
+                UsbInterfaceInfo(
+                    id = usbInterface.id,
+                    interfaceClass = usbInterface.interfaceClass,
+                    interfaceSubclass = usbInterface.interfaceSubclass,
+                    interfaceProtocol = usbInterface.interfaceProtocol,
+                    endpointCount = usbInterface.endpointCount,
+                    endpoints = (0 until usbInterface.endpointCount).map { endpointIndex ->
+                        val endpoint = usbInterface.getEndpoint(endpointIndex)
+                        UsbEndpointInfo(endpoint.address, endpoint.direction, endpoint.type, endpoint.maxPacketSize)
+                    }
+                )
+            }
         )
     }
 
@@ -248,7 +262,24 @@ data class UsbDeviceInfo(
     val vendorId: Int,
     val productId: Int,
     val driverName: String,
-    val hasPermission: Boolean
+    val hasPermission: Boolean,
+    val interfaces: List<UsbInterfaceInfo> = emptyList()
 ) {
     fun vidPidString(): String = String.format("%04X:%04X", vendorId, productId)
 }
+
+data class UsbInterfaceInfo(
+    val id: Int,
+    val interfaceClass: Int,
+    val interfaceSubclass: Int,
+    val interfaceProtocol: Int,
+    val endpointCount: Int,
+    val endpoints: List<UsbEndpointInfo>
+)
+
+data class UsbEndpointInfo(
+    val address: Int,
+    val direction: Int,
+    val type: Int,
+    val maxPacketSize: Int
+)
