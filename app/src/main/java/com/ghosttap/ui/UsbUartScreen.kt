@@ -101,7 +101,7 @@ fun UsbUartScreen(
         // disconnect entry, so a later drop that was NOT the user's
         // choice can still auto-reconnect.
         if (viewModel.isConnected && key != null) intelVm?.clearManualDisconnect(key)
-        if (dev != null && !viewModel.isConnected && !viewModel.permissionNeeded &&
+        if (dev != null && dev.driverName != "Unsupported" && !viewModel.isConnected && !viewModel.permissionNeeded &&
             key != null && usbAutoConnectFor != key &&
             intelVm?.wasManuallyDisconnected(key) != true
         ) {
@@ -248,6 +248,12 @@ fun UsbUartScreen(
                     "Lets the phone use the plugged-in board.",
                     "ALLOW USB ACCESS",
                     onClick = { viewModel.requestPermission() }
+                )
+            } else if (dev.driverName == "Unsupported") {
+                Text(
+                    "This USB device is detected and its interfaces/endpoints are listed above. No compatible serial adapter is registered yet, so Ghost Tap will not label it UART or attempt a serial connection.",
+                    color = UartWarn,
+                    fontFamily = FontFamily.Monospace
                 )
             } else if (!viewModel.isConnected) {
                 GhostActionCard(
