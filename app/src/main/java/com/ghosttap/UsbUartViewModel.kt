@@ -234,7 +234,19 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
     /** Fires when a USB device is plugged in: refresh the list automatically. */
     private val attachReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
-            if (intent?.action != UsbManager.ACTION_USB_DEVICE_ATTACHED) return
+            when (intent?.action) {
+                UsbManager.ACTION_USB_DEVICE_DETACHED -> {
+                    genericUsbTransport.close()
+                    genericUsbInterfaceOpen = false
+                    genericUsbStatus = "USB device detached; interface released"
+                    usbManager.closeDevice()
+                    refreshDevices()
+                    log(genericUsbStatus)
+                    return
+                }
+                UsbManager.ACTION_USB_DEVICE_ATTACHED -> Unit
+                else -> return
+            }
             refreshDevices()
             if (usbDevices.isNotEmpty()) {
                 val name = usbDevices.firstOrNull()?.let {
@@ -253,7 +265,10 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
         usbManager.register()
         // Auto-detect: when a USB device is plugged in, refresh by ourselves —
         // no manual REFRESH tap needed. Existing permission + CONNECT flow untouched.
-        val attachFilter = IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+        val attachFilter = IntentFilter().apply {
+            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        }
         val app = getApplication<Application>()
         if (Build.VERSION.SDK_INT >= 33) {
             app.registerReceiver(attachReceiver, attachFilter, Context.RECEIVER_NOT_EXPORTED)
@@ -324,6 +339,43 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
         genericUsbInterfaceOpen = false
         genericUsbStatus = "Generic USB interface released"
         log(genericUsbStatus)
+    }
+
+    /** Send bytes to a descriptor-listed bulk/interrupt OUT endpoint. */
+    fun sendGenericUsb(endpointAddress: Int, payload: ByteArray, timeoutMs: Int = 1000): Int {
+        if (!genericUsbTransport.isOpen()) return -1
+        val count = runCatching { genericUsbTransport.transferOut(endpointAddress, payload, timeoutMs) }
+            .getOrElse { log("USB OUT error: ${it.message}"); -1 }
+        log("USB OUT endpoint 0x${endpointAddress.toString(16)}: ${if (count >= 0) "$count byte(s) transferred" else "transfer failed"}")
+        return count
+    }
+
+    /** Receive bytes from a descriptor-listed bulk/interrupt IN endpoint. */
+    fun receiveGenericUsb(endpointAddress: Int, capacity: Int = 64, timeoutMs: Int = 1000): ByteArray? {
+        if (!genericUsbTransport.isOpen() || capacity !in 1..65536) return null
+        val buffer = ByteArray(capacity)
+        val count = runCatching { genericUsbTransport.transferIn(endpointAddress, buffer, timeoutMs) }
+            .getOrElse { log("USB IN error: ${it.message}"); -1 }
+        if (count < 0) {
+            log("USB IN endpoint 0x${endpointAddress.toString(16)}: transfer failed")
+            return null
+        }
+        val received = buffer.copyOf(count)
+        log("USB IN endpoint 0x${endpointAddress.toString(16)}: $count byte(s) received")
+        return received
+    }
+
+    /** Issue an explicitly selected USB control request; protocol adapter owns request semantics. */
+    fun controlGenericUsb(
+        requestType: Int, request: Int, value: Int, index: Int, payload: ByteArray? = null,
+        timeoutMs: Int = 1000
+    ): Int {
+        if (!genericUsbTransport.isOpen()) return -1
+        val count = runCatching {
+            genericUsbTransport.controlTransfer(requestType, request, value, index, payload, timeoutMs)
+        }.getOrElse { log("USB control error: ${it.message}"); -1 }
+        log("USB control request $request: ${if (count >= 0) "$count byte(s)" else "failed"}")
+        return count
     }
 
     fun requestPermission() {
