@@ -257,7 +257,7 @@ fun UsbUartScreen(
                     "ALLOW USB ACCESS",
                     onClick = { viewModel.requestPermission() }
                 )
-            } else if (dev.driverName == "Unsupported") {
+            } else if (viewModel.selectedDevice?.driverName == "Unsupported") {
                 Text(
                     "This USB device is detected and its interfaces/endpoints are listed above. No compatible serial adapter is registered yet, so Ghost Tap will not label it UART or attempt a serial connection.",
                     color = UartWarn,
