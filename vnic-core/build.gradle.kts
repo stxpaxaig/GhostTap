@@ -1,0 +1,28 @@
+plugins {
+    id("org.jetbrains.kotlin.jvm")
+}
+
+kotlin {
+    jvmToolchain(17)
+    sourceSets {
+        main {
+            // Transitional single-source ownership: these portable files are
+            // compiled here and excluded from :app, so Android and the future
+            // Termux host consume one class implementation, not copies.
+            kotlin.srcDir("../app/src/main/java")
+            kotlin.include(
+                "com/ghosttap/core/vnic/VnicCore.kt",
+                "com/ghosttap/core/vnic/VnicMemory.kt",
+                "com/ghosttap/core/vnic/VnicMesh.kt",
+                "com/ghosttap/core/vnic/VnicBringUp.kt",
+                "com/ghosttap/core/vnic/VnicReasoning.kt",
+                "com/ghosttap/core/vnic/VnicResearch.kt",
+                "com/ghosttap/core/vnic/VnicArgumentResolver.kt"
+            )
+        }
+        test {
+            kotlin.srcDir("../app/src/test/java")
+            kotlin.include("com/ghosttap/core/vnic/**")
+        }
+    }
+}
