@@ -243,6 +243,18 @@ class VnicLearning(private val memory: VnicMemoryStore, private val mesh: VnicMe
     )
 }
 
+/**
+ * Optional boundary for forwarding research references into a host application's
+ * evidence model. The cognition core never reaches into Android globals.
+ */
+fun interface VnicEvidenceSink {
+    fun publishResearchFinding(observation: VnicObservation, finding: VnicFinding)
+
+    companion object {
+        val NONE = VnicEvidenceSink { _, _ -> }
+    }
+}
+
 /** The bridge that actually runs a capability. Implemented by VnicExecution (Android side). */
 interface VnicExecutor {
     suspend fun execute(capabilityId: String, args: Map<String, String>): VnicExecutionOutcome
@@ -278,7 +290,8 @@ class VnicCore(
     private val memory: VnicMemoryStore,
     private val researcher: VnicResearchPort = VnicResearcher(),
     private val reasoner: VnicReasoningProvider = LocalRuleReasoner(),
-    private val telemetry: VnicTelemetry = VnicTelemetry()
+    private val telemetry: VnicTelemetry = VnicTelemetry(),
+    private val evidenceSink: VnicEvidenceSink = VnicEvidenceSink.NONE
 ) {
     val learning: VnicLearning = VnicLearning(memory, mesh)
     /** Mesh activity for the "what the brain is doing" operation (E-03/E-04). */
@@ -457,30 +470,7 @@ class VnicCore(
                         f.source.contains("repository", ignoreCase = true)
                     val safeUrl = f.url.substringBefore("?").substringBefore("#")
                     val referenceId = safeUrl.ifBlank { f.title }.take(600)
-                    WorldEvidenceIngestion.publish(
-                        targetId = "reference:$referenceId",
-                        domain = if (observation.text.contains("protocol", ignoreCase = true) ||
-                            observation.text.contains("firmware", ignoreCase = true) ||
-                            observation.text.contains("device", ignoreCase = true)
-                        ) WorldDomain.PROTOCOL else WorldDomain.SOFTWARE,
-                        evidence = WorldEvidence(
-                            channel = if (isRepository) WorldChannel.REPOSITORY else WorldChannel.DOCUMENTATION,
-                            grade = WorldEvidenceGrade.REFERENCE,
-                            sourceId = f.source,
-                            summary = "${f.title} — ${f.snippet}".take(800),
-                            fingerprint = safeUrl.ifBlank { f.title },
-                            confidence = f.confidence.coerceIn(0.0, 1.0),
-                            metadata = mapOf(
-                                "url" to safeUrl,
-                                "sourceMarkedVerified" to f.verified.toString()
-                            )
-                        ),
-                        provenance = EvidenceProvenance(
-                            sourceFamily = if (isRepository) "vnic.research.repository" else "vnic.research.documentation",
-                            acquisition = "external-research-reference",
-                            sourceUri = safeUrl.takeIf { it.startsWith("https://") }
-                        )
-                    )
+                    evidenceSink.publishResearchFinding(observation, f)
                 }
                 // Package 7 (E-07 / F-09) — research grows the graph too:
                 // the first two findings become concepts linked to the
