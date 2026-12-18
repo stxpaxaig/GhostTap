@@ -55,7 +55,7 @@ class TermuxVnicHostServer(
                 requireMethod(exchange, "GET")
                 json(
                     JSONObject()
-                        .put("state", "READY")
+                        .put("state", "CORE_READY")
                         .put("apiVersion", API_VERSION)
                         .put("runtime", "Termux JVM VNIC")
                         .put("core", "shared-vnic-core")
