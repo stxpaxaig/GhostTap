@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - "app/**"
+      - "vnic-core/**"
+      - "termux-host/**"
       - "virtual-esp32/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
@@ -237,7 +239,7 @@ jobs:
       - name: Compile and run JVM unit tests
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
+          ./gradlew --no-daemon --stacktrace :vnic-core:test :app:testDebugUnitTest
 
       - name: Upload JVM test reports
         if: always()
