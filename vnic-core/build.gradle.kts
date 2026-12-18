@@ -10,6 +10,7 @@ kotlin {
             // compiled here and excluded from :app, so Android and the future
             // Termux host consume one class implementation, not copies.
             kotlin.srcDir("../app/src/main/java")
+            kotlin.include("com/ghosttap/core/CapabilityComposition.kt")
             kotlin.include(
                 "com/ghosttap/core/vnic/VnicCore.kt",
                 "com/ghosttap/core/vnic/VnicMemory.kt",
