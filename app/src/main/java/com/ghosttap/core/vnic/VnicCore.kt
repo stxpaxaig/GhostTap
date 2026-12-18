@@ -264,7 +264,8 @@ data class VnicCapabilityInfo(
     val category: String = "",
     val inputs: List<String> = emptyList(),
     val outputs: List<String> = emptyList(),
-    val preconditions: List<String> = emptyList()
+    val preconditions: List<String> = emptyList(),
+    val composition: com.ghosttap.core.CapabilityCompositionContract = com.ghosttap.core.CapabilityCompositionContract()
 )
 
 /**
