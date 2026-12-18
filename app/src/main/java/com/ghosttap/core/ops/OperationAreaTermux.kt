@@ -68,6 +68,15 @@ fun registerAreaTermuxOperations() {
             description = "Checks whether Termux is installed and Android has granted Ghost Tap permission to execute commands directly in its environment.",
             area = OperationArea.TERMUX,
             sourceMethods = listOf("TermuxViewModel.checkInstalledNow"),
+            composition = com.ghosttap.core.CapabilityCompositionContract(
+                sourceId = "termux.app-and-permission-probe",
+                providerId = "termux.shell",
+                environment = "termux",
+                outputTypes = mapOf("status" to "termux.runtime.status"),
+                targetKinds = setOf("phone-local-runtime"),
+                composable = true,
+                evidenceGrade = "SOURCE_IMPLEMENTED"
+            ),
             execute = { context ->
                 val termux = context.termux
                     ?: return@Operation OpResult(false, "Termux tools aren't available right now.")
@@ -159,6 +168,16 @@ fun registerAreaTermuxOperations() {
             area = OperationArea.TERMUX,
             sourceMethods = listOf("TermuxViewModel.recentFreeCommands", "TermuxViewModel.runFreeCommandAndWait"),
             inputs = listOf("command"),
+            composition = com.ghosttap.core.CapabilityCompositionContract(
+                sourceId = "termux.native-run-command",
+                providerId = "termux.shell",
+                environment = "termux",
+                inputTypes = mapOf("command" to "shell.command"),
+                outputTypes = mapOf("result" to "shell.result"),
+                targetKinds = setOf("phone-local-runtime"),
+                composable = true,
+                evidenceGrade = "SOURCE_IMPLEMENTED"
+            ),
             preparation = listOf(
                 PreparationStep("Getting the command") { context ->
                     val termux = context.termux
