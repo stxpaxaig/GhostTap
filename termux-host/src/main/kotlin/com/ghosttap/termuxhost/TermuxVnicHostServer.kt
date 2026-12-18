@@ -137,8 +137,8 @@ class TermuxVnicHostServer(
                     availableHardware = stringSet(environmentObject.optJSONArray("availableHardware")),
                     installedPackages = stringSet(environmentObject.optJSONArray("installedPackages")),
                     knownProtocols = stringSet(environmentObject.optJSONArray("knownProtocols")),
-                    targetKind = environmentObject.optString("targetKind").ifBlank { null },
-                    targetId = environmentObject.optString("targetId").ifBlank { null },
+                    targetKind = environmentObject.optString("targetKind").takeIf { it.isNotBlank() },
+                    targetId = environmentObject.optString("targetId").takeIf { it.isNotBlank() },
                     initialValues = stringMap(environmentObject.optJSONObject("initialValues"))
                 )
                 val pathwayRequest = if (requiredOutputs.isEmpty()) null else CapabilityPathRequest(
@@ -366,12 +366,15 @@ class TermuxVnicHostServer(
                 return
             }
             action()
+        } catch (e: ResponseSignal) {
+            writeJson(exchange, e.body, e.status)
         } catch (e: MethodException) {
-            json(JSONObject().put("error", e.message), 405)
+            writeJson(exchange, JSONObject().put("error", e.message), 405)
         } catch (e: BodyTooLargeException) {
-            json(JSONObject().put("error", e.message), 413)
+            writeJson(exchange, JSONObject().put("error", e.message), 413)
         } catch (e: Exception) {
-            json(
+            writeJson(
+                exchange,
                 JSONObject()
                     .put("error", "HOST_ERROR")
                     .put("message", (e.message ?: e.javaClass.simpleName).take(500)),
@@ -421,12 +424,10 @@ class TermuxVnicHostServer(
         }
     }
 
-    private fun json(body: JSONObject, status: Int = 200) {
-        // This function is called from the exchange-bound handler below.
+    private fun json(body: JSONObject, status: Int = 200): Nothing =
         throw ResponseSignal(body, status)
-    }
 
-    private fun json(body: JSONObject, status: Int = 200, exchange: HttpExchange) {
+    private fun writeJson(exchange: HttpExchange, body: JSONObject, status: Int) {
         val bytes = body.toString().toByteArray(StandardCharsets.UTF_8)
         exchange.responseHeaders.set("Content-Type", "application/json; charset=utf-8")
         exchange.responseHeaders.set("Cache-Control", "no-store")
@@ -441,41 +442,5 @@ class TermuxVnicHostServer(
     override fun close() {
         server.stop(1)
         memory.close()
-    }
-}
-
-/**
- * Entry-point exception plumbing keeps every response inside the owning
- * HttpExchange; it never writes a response from an unrelated thread.
- */
-private fun TermuxVnicHostServer.handleResponse(
-    exchange: HttpExchange,
-    token: String,
-    action: () -> Unit
-) {
-    try {
-        action()
-    } catch (signal: RuntimeException) {
-        val bodyField = signal.javaClass.declaredFields.firstOrNull { it.name == "body" }
-        val statusField = signal.javaClass.declaredFields.firstOrNull { it.name == "status" }
-        if (bodyField != null && statusField != null) {
-            bodyField.isAccessible = true
-            statusField.isAccessible = true
-            val body = bodyField.get(signal) as JSONObject
-            val status = statusField.getInt(signal)
-            val bytes = body.toString().toByteArray(StandardCharsets.UTF_8)
-            exchange.responseHeaders.set("Content-Type", "application/json; charset=utf-8")
-            exchange.responseHeaders.set("Cache-Control", "no-store")
-            exchange.sendResponseHeaders(status, bytes.size.toLong())
-            exchange.responseBody.use { it.write(bytes) }
-        } else {
-            val bytes = JSONObject().put("error", signal.message ?: "HOST_ERROR")
-                .toString().toByteArray(StandardCharsets.UTF_8)
-            exchange.responseHeaders.set("Content-Type", "application/json; charset=utf-8")
-            exchange.sendResponseHeaders(500, bytes.size.toLong())
-            exchange.responseBody.use { it.write(bytes) }
-        }
-    } finally {
-        exchange.close()
     }
 }
