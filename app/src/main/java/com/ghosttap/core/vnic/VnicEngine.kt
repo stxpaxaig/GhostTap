@@ -181,7 +181,8 @@ class VnicEngine(
         memory = memory,
         researcher = researcher,
         reasoner = reasonerSwitch,
-        telemetry = telemetry
+        telemetry = telemetry,
+        evidenceSink = AndroidVnicEvidenceSink
     )
 
     /**
