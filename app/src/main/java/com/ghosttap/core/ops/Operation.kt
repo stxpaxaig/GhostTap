@@ -235,7 +235,10 @@ data class Operation(
     /** Named planner inputs consumed by this operation through its argument map. */
     val inputs: List<String> = emptyList(),
     /** Concrete implementation methods this operation exposes to the capability audit. */
-    val sourceMethods: List<String> = emptyList()
+    val sourceMethods: List<String> = emptyList(),
+    /** Source/protocol/dataflow contract for safe multi-provider composition. */
+    val composition: com.ghosttap.core.CapabilityCompositionContract =
+        com.ghosttap.core.CapabilityCompositionContract()
 ) {
     /** True when this operation opens a screen instead of driving a device. */
     val isScreenFirst: Boolean get() = route != null
