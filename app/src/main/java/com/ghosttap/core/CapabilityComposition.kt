@@ -48,6 +48,58 @@ data class CapabilityDescriptor(
     val preconditions: List<String> = emptyList()
 )
 
+/**
+ * Coverage report for the source/capability intelligence layer.
+ *
+ * This audits metadata completeness without changing or suppressing any
+ * registered capability. Legacy capabilities remain available through their
+ * existing execution adapters; the report makes composition gaps explicit
+ * instead of guessing relationships or claiming incomplete contracts work.
+ */
+data class CapabilityCompositionAudit(
+    val totalCapabilities: Int,
+    val explicitlyComposable: Int,
+    val fullyContracted: Int,
+    val missingSource: List<String>,
+    val missingProvider: List<String>,
+    val missingProtocols: List<String>,
+    val missingOutputs: List<String>,
+    val missingEvidenceGrade: List<String>,
+    val nonComposable: Int
+) {
+    val compositionReady: Int get() = fullyContracted
+}
+
+/** Derives a diagnostic view from the canonical capability descriptors. */
+object CapabilityCompositionAuditor {
+    fun audit(capabilities: List<CapabilityDescriptor>): CapabilityCompositionAudit {
+        val composable = capabilities.filter { it.contract.composable }
+        fun missing(predicate: (CapabilityDescriptor) -> Boolean): List<String> =
+            composable.filter(predicate).map { it.id }.sorted()
+        val ready = composable.filter { capability ->
+            capability.contract.sourceId.isNotBlank() &&
+                capability.contract.providerId.isNotBlank() &&
+                capability.contract.protocols.isNotEmpty() &&
+                capability.contract.outputTypes.isNotEmpty() &&
+                capability.contract.evidenceGrade.isNotBlank() &&
+                capability.contract.evidenceGrade != "UNKNOWN"
+        }
+        return CapabilityCompositionAudit(
+            totalCapabilities = capabilities.size,
+            explicitlyComposable = composable.size,
+            fullyContracted = ready.size,
+            missingSource = missing { it.contract.sourceId.isBlank() },
+            missingProvider = missing { it.contract.providerId.isBlank() },
+            missingProtocols = missing { it.contract.protocols.isEmpty() },
+            missingOutputs = missing { it.contract.outputTypes.isEmpty() },
+            missingEvidenceGrade = missing {
+                it.contract.evidenceGrade.isBlank() || it.contract.evidenceGrade == "UNKNOWN"
+            },
+            nonComposable = capabilities.size - composable.size
+        )
+    }
+}
+
 data class CapabilityEnvironmentSnapshot(
     val providerStates: Map<String, String> = emptyMap(),
     val grantedPermissions: Set<String> = emptySet(),
