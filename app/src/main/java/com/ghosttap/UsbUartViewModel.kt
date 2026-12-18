@@ -16,6 +16,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghosttap.core.usb.UsbDeviceInfo
 import com.ghosttap.core.usb.UsbSerialManager
+import com.ghosttap.core.usb.UsbHostTransport
 import com.ghosttap.core.connection.ConnectionEngine
 import com.ghosttap.core.esp32.Esp32Protocol
 import com.ghosttap.core.esp32.Esp32Flasher
@@ -51,6 +52,7 @@ import java.io.InputStream
 class UsbUartViewModel(application: Application) : AndroidViewModel(application) {
 
     private val usbManager = UsbSerialManager(application)
+    private val genericUsbTransport = UsbHostTransport(application.getSystemService(Context.USB_SERVICE) as UsbManager)
     private val connectionEngine = ConnectionEngine.shared(application)
     private var activeConnectionId: String? = null
 
@@ -73,6 +75,10 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
     var isConnected by mutableStateOf(false)
         private set
     var permissionNeeded by mutableStateOf(false)
+        private set
+    var genericUsbInterfaceOpen by mutableStateOf(false)
+        private set
+    var genericUsbStatus by mutableStateOf("No generic USB interface claimed")
         private set
 
     /** Latest USB findings report, for the USB screen — null until a device has been investigated. */
@@ -290,6 +296,34 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
         } else {
             "USB cable found — permission needed"
         }
+    }
+
+    /** Claim a selected non-UART USB interface after Android permission is granted. */
+    fun openGenericUsbInterface(interfaceId: Int) {
+        val dev = selectedDevice?.device ?: return
+        if (!usbManager.findAttachedDevices().any { it.deviceName == dev.deviceName }) {
+            genericUsbStatus = "Device detached"
+            return
+        }
+        if (!dev.let { (getApplication<Application>().getSystemService(Context.USB_SERVICE) as UsbManager).hasPermission(it) }) {
+            genericUsbStatus = "Android USB permission is required first"
+            return
+        }
+        val opened = runCatching { genericUsbTransport.open(dev, interfaceId) }.getOrNull()
+        genericUsbInterfaceOpen = opened != null
+        genericUsbStatus = if (opened != null) {
+            "Interface ${opened.interfaceId} claimed; ${opened.endpoints.size} endpoint(s) available"
+        } else {
+            "Could not claim interface ${interfaceId}; it may be busy or unavailable"
+        }
+        log(genericUsbStatus)
+    }
+
+    fun closeGenericUsbInterface() {
+        genericUsbTransport.close()
+        genericUsbInterfaceOpen = false
+        genericUsbStatus = "Generic USB interface released"
+        log(genericUsbStatus)
     }
 
     fun requestPermission() {
@@ -1136,6 +1170,7 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
         activeConnectionId?.let { connectionEngine.closed(it, "USB UART workspace closed") }
         activeConnectionId = null
         usbManager.closeDevice()
+        genericUsbTransport.close()
         usbManager.unregister()
         runCatching { getApplication<Application>().unregisterReceiver(attachReceiver) }
         super.onCleared()
