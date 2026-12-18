@@ -9,20 +9,9 @@ android {
     namespace = "com.ghosttap"
     compileSdk = 34
 
-    sourceSets {
-        getByName("main") {
-            java.filter.exclude(
-                "com/ghosttap/core/CapabilityComposition.kt",
-                "com/ghosttap/core/vnic/VnicCore.kt",
-                "com/ghosttap/core/vnic/VnicMemory.kt",
-                "com/ghosttap/core/vnic/VnicMesh.kt",
-                "com/ghosttap/core/vnic/VnicBringUp.kt",
-                "com/ghosttap/core/vnic/VnicReasoning.kt",
-                "com/ghosttap/core/vnic/VnicResearch.kt",
-                "com/ghosttap/core/vnic/VnicArgumentResolver.kt"
-            )
-        }
-    }
+    // The canonical VNIC sources remain in the Android app source tree until
+    // the shared :vnic-core module receives their verified portable source set.
+    // Do not exclude them here: :vnic-core currently contains tests but no main sources.
 
     defaultConfig {
         applicationId = "com.ghosttap"
