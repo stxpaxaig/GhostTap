@@ -81,7 +81,16 @@ class UsbSerialManager(private val context: Context) {
     }
 
     /**
-     * Scan for supported USB-UART bridges.
+     * Enumerate every physically attached USB device, regardless of whether
+     * Ghost Tap currently has a class-specific or serial driver for it.
+     * Enumeration is awareness only; opening interfaces and transferring data
+     * still require explicit Android USB permission and a compatible adapter.
+     */
+    fun findAttachedDevices(): List<UsbDevice> = usbManager.deviceList.values.toList()
+
+    /**
+     * Scan for supported USB-UART bridges. Kept for serial-driver selection;
+     * generic USB enumeration must use findAttachedDevices().
      */
     fun findSupportedDevices(): List<UsbDevice> {
         val result = mutableListOf<UsbDevice>()
