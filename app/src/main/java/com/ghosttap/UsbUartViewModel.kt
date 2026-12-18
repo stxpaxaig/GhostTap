@@ -260,7 +260,10 @@ class UsbUartViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refreshDevices() {
-        val devices = usbManager.findSupportedDevices()
+        // Show every attached USB device, not only recognized UART bridges.
+        // Serial connect remains driver-gated; generic USB transports are a
+        // separate capability path and must not be misrepresented as UART.
+        val devices = usbManager.findAttachedDevices()
         usbDevices = devices.map { usbManager.getDeviceInfo(it) }
         if (usbDevices.isEmpty()) {
             usbStatus = "No USB device found"
