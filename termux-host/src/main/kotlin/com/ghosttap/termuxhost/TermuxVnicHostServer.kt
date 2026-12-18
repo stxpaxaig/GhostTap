@@ -1,6 +1,8 @@
 package com.ghosttap.termuxhost
 
 import com.ghosttap.core.CapabilityCompositionContract
+import com.ghosttap.core.CapabilityCompositionAuditor
+import com.ghosttap.core.CapabilityDescriptor
 import com.ghosttap.core.CapabilityEnvironmentSnapshot
 import com.ghosttap.core.CapabilityPathRequest
 import com.ghosttap.core.vnic.*
