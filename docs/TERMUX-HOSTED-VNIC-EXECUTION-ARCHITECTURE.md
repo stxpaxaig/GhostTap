@@ -182,3 +182,38 @@ Work on canonical `main`, in small source-backed commits. Keep all existing capa
    - Record highest verified evidence level for every provider/pathway.
 
 No phase is complete because a document exists, a module compiles, an endpoint responds, a capability is listed, or a simulator succeeds. The acceptance target is real multi-source pathways executing real work and communications through their actual provider adapters, with honest evidence and preserved Android capabilities.
+
+## 10. Internal source awareness is not device discovery
+
+This distinction is mandatory.
+
+At Ghost Tap startup, the unified VNIC must initialize and load its own integrated source inventory, protocol knowledge, capability contracts, relationships, adapters, provider identities, prerequisites, and execution-pathway knowledge. This is internal core awareness: the system is loading and understanding its own architecture. It is not device discovery, external scanning, target enumeration, or a user task.
+
+Ghost Tap must never scan, discover, enumerate, or probe its own internal sources/tools/protocols as though they were external devices. Do not create an internal source-discovery loop, self-scan workflow, fake target, or discovery feed to populate core awareness. Internal source and capability knowledge must be available from the canonical integrated inventory at startup and refreshed by controlled versioned synchronization or explicit engineering updates.
+
+External device discovery is a separate real-world provider activity. It runs only through the applicable external discovery provider and reports actual observations about external targets. Its events must not be used as a substitute for internal source awareness.
+
+The user-facing task/command engine remains Ghost Tap. Ghost Tap interprets the user's task, reasons over the Termux-hosted VNIC's already-available source and capability intelligence, chooses/composes the necessary pathway, directs execution through the real provider adapters, evaluates evidence, and manages the operation. Termux supplies hosting capacity and infrastructure; it is not a replacement task engine or separate product.
+
+## 11. ESP32-C6 immediate startup invariant
+
+The currently working automatic ESP32-C6 initialization behavior must be preserved exactly: opening Ghost Tap immediately starts/attaches to the embedded C6 simulator as it does now. This startup must not be delayed until a task is submitted, made dependent on internal source discovery, moved behind a manual activation control, or disabled while the Termux host starts. Termux-host initialization and ESP32-C6 startup are coordinated startup responsibilities; preserve the C6 provider's existing owner and lifecycle unless an implementation change is proven necessary and behaviorally equivalent. Readiness must reflect the simulator's actual lifecycle state.
+
+## 12. Required VNIC engineering intelligence
+
+The VNIC must explicitly understand the full integrated source composition and what each source and capability enables. It must model the difference between a source, a protocol, a provider, an adapter, a capability, an operation, a target, a session, and evidence. It must understand how individual capabilities combine to unlock higher-order functions, including multi-provider pathways for observation, identification, signal/data capture, protocol interpretation, transport establishment, communication, control, verification, and session maintenance.
+
+This is not satisfied by a larger catalog, a keyword matcher, or a static list of known operation IDs. The VNIC needs an explicit engineering model of:
+- source provenance, implementation status and evidence grade;
+- actual capabilities and protocol support;
+- input/output semantics and data transformations;
+- provider/runtime ownership and lifecycle;
+- prerequisites, permissions, hardware, packages and authorization;
+- compatibility, dependency, target/session affinity and conflicts;
+- execution adapters and their real invocation contracts;
+- returned data, response correlation, verification and recovery.
+
+When prompted with a task, Ghost Tap must use this model to determine what the available source composition opens up, engineer the correct intelligence pathway and tools pathway, execute the pathway, and hold supported connectivity. Unknown or unverified relationships must remain explicitly unknown; they must not be invented or treated as executable. Local, known-source pathway reasoning must work without an AI API.
+
+Acceptance is based on real adapter execution and returned evidence, not source count, startup catalog loading, or a successful plan.
+
