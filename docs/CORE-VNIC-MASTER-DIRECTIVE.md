@@ -159,3 +159,20 @@ Begin from current `main` HEAD and inspect actual code—not just this document�
 8. Discovery page and home layout event/scroll coupling.
 
 Do not stop after producing another audit. The audit must lead into implementation commits, tests, CI, and device-validation steps. Record what is done, what remains, and why.
+
+
+## 13. Termux-hosted unified VNIC — expanded execution requirement
+
+The active implementation specification is `docs/TERMUX-HOSTED-VNIC-EXECUTION-ARCHITECTURE.md`. It expands this directive and must be followed together with it.
+
+The Termux requirement is NOT limited to executing already-known commands or operations. Ghost Tap must understand the accumulated sources and what each source can do; understand how those capabilities relate, complement and depend on one another; and dynamically compose compatible capabilities from multiple sources/providers into real execution pathways for actual work and communications.
+
+The system is source-aware, capability-aware, relationship-aware and execution-capable. Capability relationships include data production/consumption, protocol compatibility, target/session affinity, transport establishment, observation, identification, control, verification, prerequisites, alternatives and conflicts. The VNIC must use this information with live provider availability, evidence, permissions, hardware, authorization and session state to build and execute multi-provider pathways. Keyword overlap or a static list of known operation IDs is not sufficient.
+
+Termux is to host the canonical VNIC runtime, not a second or reduced brain. The implementation direction is to extract the Android-independent VNIC cognition core and portable ports/contracts into a shared JVM module consumed by both Android and a Termux-hosted JVM service. Termux owns the authoritative VNIC coordination runtime, source/capability relationship reasoning, pathway composition, task orchestration and durable core state. Android remains a full first-class provider/execution environment; its native APIs, permissions, ViewModels, transports, Shizuku, embedded runtimes and existing capabilities must remain intact and callable through an authenticated typed bridge. Native handles remain owned by the process/provider that created them.
+
+Known sources, declared capability contracts, protocol knowledge and verified relationships must be enough for local pathway planning and execution without an AI API. Remote AI remains optional for unfamiliar interpretation or research; it must not gate known execution.
+
+The existing `TermuxBridge` currently hosts its localhost server inside Ghost Tap. That is not the required Termux-hosted VNIC service. The host role and authoritative VNIC coordination must move to Termux, with a versioned, authenticated, loopback-only API, typed request/result/evidence/session messages, health/heartbeat, cancellation, process supervision and truthful reconnect/recovery. Do not expose unauthenticated arbitrary shell execution or claim Android can keep a Termux process alive against OS termination.
+
+A source/capability catalog, a localhost endpoint, a successful compile, a simulator response or a populated relationship graph does not satisfy this requirement. Acceptance requires real cross-provider pathways invoking actual adapters, exchanging real data, maintaining supported sessions, verifying outcomes and retaining evidence, while preserving every existing Android capability.
