@@ -323,11 +323,11 @@ object GhostTapBootstrap {
             usbManager.deviceList.isEmpty() -> ProviderRuntimeState.HARDWARE_REQUIRED
             else -> ProviderRuntimeState.INITIALIZED
         }
-        register("android.usb.serial", "USB host / UART",
+        register("android.usb.host", "Universal USB host / device interfaces",
             when (usbState) {
-                ProviderRuntimeState.CONNECTED -> "USB serial transport reports an active session."
-                ProviderRuntimeState.HARDWARE_REQUIRED -> "No USB device is attached; adapter attach and Android USB permission are required."
-                else -> "USB host enumeration and serial drivers are available; opening a device remains explicit."
+                ProviderRuntimeState.CONNECTED -> "A USB serial session is active. Generic USB host interfaces remain independently permission-gated."
+                ProviderRuntimeState.HARDWARE_REQUIRED -> "No USB device is attached. Android USB host mode and a compatible OTG/data connection are required."
+                else -> "All attached USB devices and interface/endpoint descriptors are enumerated. Serial drivers and generic interface transports remain distinct; protocol adapters determine device-specific communication."
             }, usbState, setOf(WorldChannel.USB, WorldChannel.UART), "usb.")
 
         val nfc = NfcAdapter.getDefaultAdapter(appContext)
