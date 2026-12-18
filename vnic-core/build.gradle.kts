@@ -12,6 +12,11 @@ kotlin {
             kotlin.srcDir("../app/src/main/java")
             kotlin.include("com/ghosttap/core/CapabilityComposition.kt")
             kotlin.include(
+                "com/ghosttap/core/vnic/Mt19937.kt",
+                "com/ghosttap/core/vnic/Blake2b.kt",
+                "com/ghosttap/core/vnic/VnicDiagnostic.kt"
+            )
+            kotlin.include(
                 "com/ghosttap/core/vnic/VnicCore.kt",
                 "com/ghosttap/core/vnic/VnicMemory.kt",
                 "com/ghosttap/core/vnic/VnicMesh.kt",
