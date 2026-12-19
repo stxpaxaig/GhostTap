@@ -44,8 +44,11 @@ import com.ghosttap.core.CapabilityPathwayComposer
  * - A dispatched command is NOT proof of a response: [VnicExecutionState]
  *   tracks ATTEMPTED separately from CONNECTED and VERIFIED, and only a
  *   response whose content matches the expected outcome reaches VERIFIED.
- * - Research findings are leads (verified=false) until on-device evidence
- *   corroborates them.
+ * - Research evidence is scope-aware: unverified web leads remain leads;
+ *   exact source snapshots and authoritative specifications can be verified
+ *   as engineering knowledge; fixture/simulator evidence stays in its own
+ *   scope. None is silently promoted to a live physical-target observation.
+ *   Target presence and operation outcomes require evidence at those scopes.
  * - Reference-profile values ([VnicReferenceProfile]) are NEVER presented
  *   as measured telemetry. Runtime measurements live in [VnicTelemetry]
  *   and in [VnicLearning.metrics], collected from real runs only.

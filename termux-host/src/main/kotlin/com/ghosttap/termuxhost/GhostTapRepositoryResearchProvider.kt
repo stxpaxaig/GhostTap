@@ -14,8 +14,10 @@ import java.util.concurrent.TimeUnit
  *
  * It searches current main, every fetched branch, tags and retained pull-request
  * head refs, then searches historical commits for lines added or removed in
- * matching source files. Every result carries immutable commit provenance.
- * Results are source evidence, never proof that a capability works.
+ * matching source files. Every result carries immutable commit provenance
+ * and is verified as exact source content. That establishes what the pinned
+ * repository contains; it does not automatically prove every claim in that
+ * source is current or that a physical target is present.
  *
  * Repository text is treated as data: this provider never executes source
  * snippets or turns a search hit into a shell command.
