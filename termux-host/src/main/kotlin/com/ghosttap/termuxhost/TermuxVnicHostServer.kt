@@ -231,7 +231,7 @@ class TermuxVnicHostServer(
                             .put("missingOutputs", JSONArray(compositionAudit.missingOutputs))
                             .put("missingEvidenceGrade", JSONArray(compositionAudit.missingEvidenceGrade)))
                         .put("memoryCounts", JSONObject(memoryCounts.mapKeys { it.key.name }))
-                        .put("providerBridge", "NOT_ATTACHED")
+                        .put("providerBridge", androidProviderBridge.status().optString("state"))
                 )
             }
         }
@@ -247,7 +247,7 @@ class TermuxVnicHostServer(
                 json(repositoryWorkspace.sync())
             }
         }
-
+        installAndroidProviderBridgeRoutes(server, token, androidProviderBridge)
     }
 
     fun start() = server.start()
