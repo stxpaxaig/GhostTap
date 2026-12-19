@@ -52,6 +52,7 @@ class TermuxVnicHostServer(
         evidenceSink = VnicEvidenceSink.NONE
     )
     private val capabilities = LinkedHashMap<String, VnicCapabilityInfo>()
+    private val androidProviderBridge = AndroidProviderBridge()
     private val lock = Any()
     private val server = HttpServer.create(
         InetSocketAddress(InetAddress.getByName("127.0.0.1"), port),
@@ -73,7 +74,7 @@ class TermuxVnicHostServer(
                         .put("apiVersion", API_VERSION)
                         .put("runtime", "Termux JVM VNIC")
                         .put("core", "shared-vnic-core")
-                        .put("providerBridge", "NOT_ATTACHED")
+                        .put("providerBridge", androidProviderBridge.status().optString("state"))
                         .put("capabilityCount", synchronized(lock) { capabilities.size })
                 )
             }
@@ -180,9 +181,10 @@ class TermuxVnicHostServer(
                                     )
                                 return when (capability.composition.providerId) {
                                     "termux.shell" -> executeTermuxCapability(capabilityId, args)
-                                    else -> VnicExecutionOutcome(
-                                        VnicExecutionState.FAILED,
-                                        "Provider '${capability.composition.providerId.ifBlank { "UNDECLARED" }}' is not attached to the Termux host yet. No operation was dispatched."
+                                    else -> androidProviderBridge.execute(
+                                        capability.composition.providerId,
+                                        capabilityId,
+                                        args
                                     )
                                 }
                             }
