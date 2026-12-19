@@ -1,6 +1,7 @@
 package com.ghosttap.termux
 
 import android.content.ContentValues
+import android.content.ContentUris
 import android.content.Context
 import android.os.Build
 import android.os.Environment
@@ -107,23 +108,41 @@ class TermuxVnicHostInstaller(
     }
 
     private suspend fun stageHostArchive(): Boolean = withContext(Dispatchers.IO) {
-        val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, ARCHIVE_NAME)
-            put(MediaStore.Downloads.MIME_TYPE, "application/gzip")
-            put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/GhostTap")
-            put(MediaStore.Downloads.IS_PENDING, 1)
+        val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val relativePath = "${Environment.DIRECTORY_DOWNLOADS}/GhostTap/"
+        val existing = context.contentResolver.query(
+            collection,
+            arrayOf(MediaStore.Downloads._ID),
+            "${MediaStore.Downloads.DISPLAY_NAME}=? AND ${MediaStore.Downloads.RELATIVE_PATH}=?",
+            arrayOf(ARCHIVE_NAME, relativePath),
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0)) else null
         }
-        val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            ?: return@withContext false
+
+        val uri = existing ?: context.contentResolver.insert(
+            collection,
+            ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, ARCHIVE_NAME)
+                put(MediaStore.Downloads.MIME_TYPE, "application/gzip")
+                put(MediaStore.Downloads.RELATIVE_PATH, relativePath)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+        ) ?: return@withContext false
+
         try {
-            context.contentResolver.openOutputStream(uri)?.use { output ->
+            context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
                 context.assets.open(ASSET_NAME).use { input -> input.copyTo(output) }
             } ?: throw IllegalStateException("Android could not open the Downloads output stream.")
-            val published = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-            context.contentResolver.update(uri, published, null, null)
+            context.contentResolver.update(
+                uri,
+                ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) },
+                null,
+                null
+            )
             true
         } catch (e: Exception) {
-            context.contentResolver.delete(uri, null, null)
+            if (existing == null) context.contentResolver.delete(uri, null, null)
             throw e
         }
     }
