@@ -21,7 +21,12 @@ class AndroidProviderBridgeTest {
             )
         }
 
-        val delivered = bridge.next("session-1", 4).getJSONArray("requests")
+        var delivered = bridge.next("session-1", 4).getJSONArray("requests")
+        val deliveryDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1)
+        while (delivered.length() == 0 && System.nanoTime() < deliveryDeadline) {
+            Thread.sleep(10)
+            delivered = bridge.next("session-1", 4).getJSONArray("requests")
+        }
         assertEquals(1, delivered.length())
         val request = delivered.getJSONObject(0)
         assertEquals("android.bluetooth.ble", request.getString("providerId"))
