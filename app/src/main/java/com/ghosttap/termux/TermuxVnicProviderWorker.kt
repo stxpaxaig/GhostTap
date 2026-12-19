@@ -37,6 +37,10 @@ class TermuxVnicProviderWorker(
 
         while (currentCoroutineContext().isActive && !stopping.get()) {
             try {
+                val sync = client.syncCapabilities()
+                if (sync.optInt("accepted", -1) < 0) {
+                    throw IllegalStateException("Termux host did not accept the canonical Android capability registry.")
+                }
                 val attached = client.attach(providerIds)
                 if (!attached.optBoolean("accepted", false) ||
                     attached.optString("state") != "CONNECTED"
