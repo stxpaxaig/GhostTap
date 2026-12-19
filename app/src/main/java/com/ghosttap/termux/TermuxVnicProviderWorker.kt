@@ -9,6 +9,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -53,37 +55,41 @@ class TermuxVnicProviderWorker(
                         }
                     }
                     try {
+                        val concurrency = Semaphore(8)
                         while (isActive && !stopping.get()) {
                             val requests = client.nextRequests()
                             if (requests.isEmpty()) {
                                 delay(250L)
                                 continue
                             }
-                            for (request in requests) {
-                                if (!isActive || stopping.get()) break
-                                val result = try {
-                                    val capability = CapabilityRegistry.get(request.capabilityId)
-                                        ?: throw IllegalArgumentException(
-                                            "Android capability '${request.capabilityId}' is not registered."
-                                        )
-                                    require(capability.composition.providerId == request.providerId) {
-                                        "Provider mismatch for capability '${request.capabilityId}'."
+                            requests.forEach { request ->
+                                launch {
+                                    concurrency.withPermit {
+                                        val result = try {
+                                            val capability = CapabilityRegistry.get(request.capabilityId)
+                                                ?: throw IllegalArgumentException(
+                                                    "Android capability '${request.capabilityId}' is not registered."
+                                                )
+                                            require(capability.composition.providerId == request.providerId) {
+                                                "Provider mismatch for capability '${request.capabilityId}'."
+                                            }
+                                            val outcome = capability.run(request.arguments)
+                                            TermuxVnicHostClient.ProviderResult(
+                                                ok = outcome.ok,
+                                                evidence = outcome.summary,
+                                                output = outcome.data,
+                                                error = if (outcome.ok) "" else outcome.summary
+                                            )
+                                        } catch (e: Exception) {
+                                            TermuxVnicHostClient.ProviderResult(
+                                                ok = false,
+                                                evidence = "Android provider execution did not complete.",
+                                                error = e.message ?: e.javaClass.simpleName
+                                            )
+                                        }
+                                        client.completeRequest(request.requestId, result)
                                     }
-                                    val outcome = capability.run(request.arguments)
-                                    TermuxVnicHostClient.ProviderResult(
-                                        ok = outcome.ok,
-                                        evidence = outcome.summary,
-                                        output = outcome.data,
-                                        error = if (outcome.ok) "" else outcome.summary
-                                    )
-                                } catch (e: Exception) {
-                                    TermuxVnicHostClient.ProviderResult(
-                                        ok = false,
-                                        evidence = "Android provider execution did not complete.",
-                                        error = e.message ?: e.javaClass.simpleName
-                                    )
                                 }
-                                client.completeRequest(request.requestId, result)
                             }
                         }
                     } finally {
