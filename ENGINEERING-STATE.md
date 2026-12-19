@@ -715,3 +715,19 @@ The queue is sequential: multiple requests can be tabled, while one worker execu
 - The workflow associated with prior checkpoint `f377013f5dd6f461900c8e679fe4db186288c260` (#1232) was cancelled. No green-CI or phone-readiness claim is made for that checkpoint.
 - The reference checkpoint document was committed to main as `6fcba608109b55203523eff1466806cde6f9f246`. This makes the reference available in the repository; it does not prove the currently unattached Termux process or phone has fetched it.
 - Governing product rule: **the connection is the product; commands are what the connection enables.** Termux is to host the authoritative unified VNIC; Ghost Tap remains the command/control interface; Android remains a first-class native provider through an authenticated typed bridge. Known pathways must work without an AI API. Preserve existing capability, C6 startup and discovery UI behavior; do not alter Android/Termux permissions until the user explicitly proceeds. The OOM/stability issue remains open pending real-device soak validation.
+
+## 2026-12-19 — Termux VNIC host/RPC implementation stage
+
+- Mainline HEAD for this stage: `a15d6251983dcbaa57aa748dd20dacc61f59208c`.
+- Added `AndroidProviderBridge` to the Termux host: authenticated session attach/heartbeat lease, typed provider request queue, request IDs/deadlines, correlated result completion, and explicit disconnected/timeout outcomes.
+- Added authenticated loopback endpoints: `/v1/android/attach`, `/v1/android/heartbeat`, `/v1/android/requests/next`, `/v1/android/results`, and `/v1/android/status`.
+- Routed non-Termux VNIC provider execution through the Android provider rendezvous instead of immediately returning the previous hard-coded NOT_ATTACHED result. Requests still fail honestly unless an Android session attaches and returns a result.
+- Added Android `TermuxVnicHostClient` transport methods for attach, heartbeat, request polling, correlated results, and status.
+- Added host-side request-correlation/disconnected-state tests.
+- Updated Android build workflow to package the Termux host distribution into the Ghost Tap APK assets.
+- Added an Android installer that stages the bundled host archive in Downloads and starts it through the existing Termux RUN_COMMAND path. Token persistence uses Android encrypted preferences. The installer does not grant or alter permissions.
+- Added Termux discovery startup to install/start the bundled host and check for an authenticated local response.
+
+**Not yet complete or verified:** the Android provider polling/dispatch worker is not yet wired to the canonical `OperationRunner`; provider attachment therefore is not yet active. Cancellation propagation and session recovery beyond heartbeat lease expiry remain to be implemented. The APK/host distribution has not yet been built or tested on-device; no workflow run or CI status was returned for these commits. Termux shared-storage access and Java runtime availability must be verified on the phone. Do not report the bridge as connected or production-ready until those checks pass.
+
+**Preserved:** no Android permission changes; no ESP32-C6 startup changes; no edits to the user's Termux settings; no legacy VirtualESP32/MUSE backtracking. All changes are on `main`.
