@@ -5,6 +5,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
 /**
@@ -26,7 +27,7 @@ class GhostTapRepositoryWorkspace(
     private val root = homeDirectory.resolve(".ghosttap/repository-intelligence")
     private val mirror = root.resolve("GhostTap.git")
     private val checkout = root.resolve("GhostTap")
-    private val executor = Executors.newSingleThreadExecutor { runnable ->
+    private val executor: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "ghosttap-repository-sync").apply { isDaemon = true }
     }
     private val lock = Any()
@@ -51,6 +52,19 @@ class GhostTapRepositoryWorkspace(
                 syncRunning = false
             }
         }
+        // Keep the repository mirror current while the host remains alive.
+        // A failed refresh is recorded by sync() and retried on the next interval.
+        executor.scheduleWithFixedDelay({
+            synchronized(lock) {
+                if (syncRunning) return@scheduleWithFixedDelay
+                syncRunning = true
+            }
+            try {
+                sync()
+            } finally {
+                syncRunning = false
+            }
+        }, 15, 15, TimeUnit.MINUTES)
     }
 
     fun sync(): JSONObject = synchronized(lock) {
