@@ -1,5 +1,6 @@
 package com.ghosttap.termuxhost
 
+import com.ghosttap.core.vnic.VnicExecutionState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
