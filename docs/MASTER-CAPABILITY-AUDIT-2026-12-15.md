@@ -137,3 +137,21 @@ The ten canonical registration files currently invoked by `GhostTapBootstrap` co
 This is consistent with `OperationRegistry.register()`, which deliberately overwrites a matching ID with the latest definition. The Area B baseline comparison adds preparation checks and appears to be the intended final definition. However, the current test suite tests the generic “latest registration wins” behavior; it does not assert the complete production catalog, expected operation count, or the intended winner for every production duplicate. Add a catalog-completeness/duplicate-contract test before calling the catalog fully audited.
 
 The 270 count is a static source declaration count across the listed registration files, not a runtime measurement of capabilities available on a particular phone. Runtime availability still depends on permissions, installed peers, attached hardware and provider prerequisites.
+
+
+## 9. Current-main reconciliation — 2026-12-19
+
+This addendum supersedes only findings whose current source has changed since the 2026-12-15 audit baseline above.
+
+- **TCP/network provider mapping: fixed in current main.** `ConnectionEngine.emit()` now maps TCP, NETWORK, HTTP and WebSocket transports to the separately registered `android.network.sessions` provider. `GhostTapBootstrap` registers that provider, and `ConnectionEngineTest` covers its lifecycle projection. The old TCP-to-`android.wifi.scan` finding and work item 2 in section 7 are no longer open. Do not reintroduce the old mapping.
+- **FlipperZeroEmu: source integration exists.** `FlipperEmuEngine.kt` and `OperationAreaTermux.kt` contain the pinned Termux/PRoot bootstrap, firmware verification, boot/status/command/stop operations. Phone-side Termux build/boot/command validation remains open; this is not a packaged Android emulator and its virtual radio/peripheral results remain simulated.
+- **Termux IR: one-shot raw `.ir` transmission exists.** Remaining IR work is broader upstream encoder/database coverage and device/emitter validation, not creation of the first transmit operation.
+- **Repository intelligence: newly implemented in the Termux host source.** A full-history mirror with branch/tag/PR refs and a separate writable checkout is maintained by `GhostTapRepositoryWorkspace`. `GhostTapRepositoryResearchProvider` is injected into the actual Termux-hosted VNIC researcher, searches mirrored source/documentation across refs, and returns ref/path/line provenance with `verified=false`. The mirror now refreshes every 15 minutes while its host process is alive. These commits do not complete external-repository ingestion or the Android provider bridge.
+- **Branch audit:** 22 branches are retained in the mirror; 13 PRs are merged. The open draft PR #3 and three divergent legacy branches were reviewed, not blindly merged. Their current-main dispositions are recorded in `GHOSTTAP-UNIFIED-SOURCE-LEDGER.md`.
+- **Android platform inventory archives:** the three `potential ghost auth*.zip` archives were found to contain package/APEX file inventories and third-party license notices, not source code or permission grants. See the source ledger for exact package names and limitations.
+
+### Build status for this addendum
+
+Run #1223 / `ef57e8b` passed both CI jobs for the initial repository-workspace commit. The later VNIC repository-research and 15-minute refresh source changes are on current main at `30c7a083303c240838a536131c47dd95af02f08c`; workflow run #1226 was pending when this addendum was written. Do not treat the earlier green run as validation of the later source changes. Current main after the subsequent documentation commits is `9044048c3f66cbe340b51370617706cb974c6133`.
+
+The overall audit remains open: the 466-file source trace was not a literal line-by-line review of every current file; the iNTERCEPT full upstream crosswalk is incomplete; Android/Termux bridge execution and physical provider/session behavior still require verification; and the previously recorded OOM issue remains unclosed until device soak evidence supports closure.

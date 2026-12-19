@@ -312,3 +312,8 @@ The original master directive is preserved verbatim in `docs/GHOSTTAP-INTERCEPT-
 - Downloaded JVM reports: 1,935 tests, 0 failures, 3 ignored. Focused counts: evidence correlation 6 passed; TSCM baseline 7 passed; Planner integration 15 passed; no failures in those reports.
 - Downloaded APK artifact `ghosttap-debug` (artifact ID `16448940547`): 62,590,462 bytes; SHA-256 `0d160b71f7f78f423ab84814c85cf1c281726eaf8bb50fa70a3d4d91af9b7ba7`.
 - The baseline hardening is now build/test/package validated. This remains software/CI validation, not a claim that the phone has performed a live environmental survey or that all local radio bands/providers are available.
+
+
+## 2026-12-19 current-main reconciliation
+
+Earlier sections that describe KiwiSDR live sessions, SGP4/SDP4 pass prediction, FlipperZeroEmu Termux operations, or shared ConnectionEngine recovery as absent are historical snapshots and are superseded by current main. The current source contains the live remote KiwiSDR WebSocket/audio session and reconnect path, SGP4/SDP4 prediction, and the FlipperZeroEmu Termux/PRoot bootstrap plus typed operations. The current main capability audit and unified source ledger hold the current dispositions. This does not mean every upstream iNTERCEPT route, utility, dataset, asset or test has been ported; the exhaustive licensing/implementation crosswalk remains incomplete. KiwiSDR is a remote receiver session, not phone-local RF capture; FlipperZeroEmu results remain simulated.

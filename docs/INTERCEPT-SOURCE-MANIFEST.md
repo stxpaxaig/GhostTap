@@ -1099,3 +1099,8 @@
 |---|---|---|
 | `utils/kiwisdr.py` | `KiwiSdrProtocol`, `KiwiSdrSessionManager`, `KiwiSdrPlaybackService`, `ConnectionEngine.shared` | Partial: live remote session, foreground lifetime and shared connection state; automatic reconnect and live-device validation remain |
 | `utils/satnogs.py` | `InterceptSatnogsProvider`, `intel.intercept.lookup-satellite-transmitters`, Planner satellite-radio route | Implementation committed; CI rerun pending: per-NORAD public API lookup, CC BY-SA attribution, shared satellite encounter and tests |
+
+
+## 2026-12-19 status correction
+
+This manifest remains a source-path census and historical 2026-12-10 crosswalk, not a complete current integration matrix. Current main has since added/expanded KiwiSDR live remote WebSocket/audio session and recovery, SGP4/SDP4 pass prediction, and FlipperZeroEmu Termux/PRoot bootstrap and typed operations. See `MASTER-CAPABILITY-AUDIT-2026-12-15.md` and `GHOSTTAP-UNIFIED-SOURCE-LEDGER.md` for the current source disposition. Full route/utility/data/config/test/license crosswalk remains incomplete.

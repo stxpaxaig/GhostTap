@@ -689,3 +689,14 @@ The queue is sequential: multiple requests can be tabled, while one worker execu
 - This is a bounded startup-order correction. It does not claim all source families are fully integrated or that the latest change has passed CI/device validation.
 - The 2026-12-15 master audit's TCP-to-Wi-Fi mapping finding is stale against current `ConnectionEngine.emit()`: current `main` maps TCP/NETWORK/HTTP/WebSocket sessions to the separately registered `android.network.sessions` provider. Do not reintroduce the obsolete mapping; refresh the audit document when the full provider pass is reconciled.
 - Latest code commit for this batch: `876d19eae7b025113d067643c01b518a7848a8d6`. Latest documentation bookmark commits: master directive `84ac05cde7075e0a78e7df34b6020b9c023dfb83`, engineering-state bookmark follows in this commit.
+
+
+## 2026-12-19 — Mainline source-history intelligence checkpoint
+
+- Current main at this checkpoint: `9044048c3f66cbe340b51370617706cb974c6133`. Latest code commit: `30c7a083303c240838a536131c47dd95af02f08c`; subsequent commit updates the source ledger and audit documents.
+- `GhostTapRepositoryWorkspace` mirrors all advertised branches/tags and GitHub pull-request head refs, keeps a separate writable checkout, disables remote pushes from that checkout, and refreshes every 15 minutes while the host remains alive.
+- `GhostTapRepositoryResearchProvider` is wired into the actual Termux-hosted VNIC `VnicResearcher`; it searches local main/branch/PR source and documentation and returns source provenance (ref, path, line, snippet, canonical URL). Findings remain `verified=false`; repository source is not treated as a successful runtime capability.
+- Branch reconciliation: all 22 branches are retained in the mirror; 13 PRs are merged. The draft PR #3 remains open pending its recorded phone UI validation; divergent legacy branches were inspected and not blindly merged. Their dispositions are in the unified source ledger.
+- Three `potential ghost auth*.zip` archives were inspected: they contain Android APEX/package inventories and license notices, not implementation source or grants of privileged permissions.
+- CI run #1223 passed the initial repository-workspace implementation. Run #1226 for the later repository-research/periodic-refresh source commit was pending at the time of this checkpoint. No claim is made that these later changes have passed CI or that the host has been exercised on the phone.
+- The OOM/stability issue, Android-native provider bridge, external source ingestion, full upstream iNTERCEPT crosswalk, and physical device validation remain open. The 2026-12-17 master directive remains governing.

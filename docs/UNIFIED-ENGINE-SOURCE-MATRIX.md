@@ -43,7 +43,7 @@ The user selects a discovered target once. GhostTap performs the available bring
 | Termux app | User-reported Termux 0.118.3 | Integrated as an external execution backend through RUN_COMMAND. It remains a separate Android app and requires its own external-app authorization. |
 | Shizuku | `dev.rikka.shizuku:api:13.1.5`, `provider:13.1.5` | Integrated. Permission is requested automatically when the Shizuku binder is already available; Shizuku itself must first be started by its supported Android/ADB/root mechanism. |
 | Termux-IRBlaster | `https://github.com/7wp81x/Termux-IRBlaster`, pinned `b6f00961c967017887448f4d64957b153bc620c6`, MIT | Partially integrated. GhostTap has a validated one-shot raw Flipper `.ir` transmission path through Termux:API. The upstream NEC/Samsung32/SIRC/RC5/RC6/Kaseikyo/RCA protocol encoders and Flipper-IRDB browsing are not yet fully ported. The upstream spam/broadcast mode is not included. |
-| FlipperZeroEmu | `https://github.com/KaraZajac/FlipperZeroEmu`, reviewed at `ea7f411b18ce411e2e4b1c1e3c572b8a38655185`, BSD-3-Clause | Researched, not yet integrated. It has a headless CLI and a QEMU 11.1.3 Flipper firmware emulator with virtual IR, Sub-GHz, NFC, RFID, iButton, GPIO/UART and USB/IP facilities. Next integration is an idempotent Termux/proot headless bootstrap plus a typed GhostTap operation adapter and CI smoke test. |
+| FlipperZeroEmu | `https://github.com/KaraZajac/FlipperZeroEmu`, reviewed at `ea7f411b18ce411e2e4b1c1e3c572b8a38655185`, BSD-3-Clause | **Source-integrated.** `FlipperEmuEngine.kt` and `OperationAreaTermux.kt` provide a Termux/PRoot Debian bootstrap, pinned source checkout, headless QEMU build, pinned Unleashed firmware download/checksum, and boot/status/command/stop operations. Runtime build/boot/command success on the phone remains unverified; all guest radio/peripheral output is simulated. |
 | TermuxFlipper | `https://github.com/Bless419/termuxflipper`, main `c7ac2377f703aea3e9e7d8cc0273d70ad469434a` | README-only repository; no executable tool source is present. Its README links to `Bless419/termuxflipper-max`, which currently returns 404. The advertised 90+ tools are not treated as implemented code. |
 | Flipper Unleashed firmware | `https://github.com/DarkFlippers/unleashed-firmware`; `dev` checkpoint `318d4b5df43b31bd86a3431f29a1c12b1b4b3600`; release `unlshd-097` | Firmware source/release is identified, not bundled in GhostTap. It becomes a selectable firmware image for FlipperZeroEmu after that emulator backend is integrated; firmware license and release checksum must be retained. |
 | Levoit protocol | `https://github.com/kquinsland01/levoit-classic-200s-esphome`, checkpoint `c85ea97cf1ac81e3d2f5d47e887851744715774d` | Protocol/reference research only. The reported LAP-C201S-MUSW device is not proven protocol-compatible with the Classic 200S source. End-to-end validation remains blocked by the missing purifier mainboard; the separate ESP32 board alone is not proof of purifier control. |
@@ -60,10 +60,19 @@ The user selects a discovered target once. GhostTap performs the available bring
 
 ## Remaining integration work
 
-1. Build and validate the headless FlipperZeroEmu backend under Termux/proot; add a GhostTap operation adapter and smoke-test it against an approved Unleashed firmware image.
+1. Execute and validate the existing FlipperZeroEmu Termux/PRoot bootstrap and operation adapter on the phone; add runtime smoke evidence against the pinned Unleashed firmware. Do not recreate the already-present adapter.
 2. Port Termux-IRBlaster's protocol encoders and Flipper-IRDB lookup into GhostTap's one-shot IR transport; preserve the no-repeat/no-spam behavior.
 3. Finish the iNTERCEPT per-route, per-utility, per-dataset, per-config and per-test disposition matrix; resolve licenses before redistributing data or source.
 4. Reconcile the UART KiCad final-project against manufacturing Gerbers, rerun DRC, and issue a single revision-controlled manufacturing bundle.
 5. Verify the Levoit 201S protocol against the actual board/mainboard before adding device-specific control.
 6. Exercise build #1057 on the target Android device. CI proves compilation, tests and packaging—not real-device startup, permissions, native runtime stability or physical hardware behavior.
 7. Remove remaining Termux helper-script setup by adding a direct RUN_COMMAND shell adapter and automatic capability/bootstrap path, while retaining Termux's required external-app authorization.
+
+
+## 2026-12-19 current-main addendum
+
+- The FlipperZeroEmu row and remaining-work item above have been corrected: the Termux/PRoot engine and typed GhostTap operations are already source-integrated. What remains is real Termux build/boot/command validation on the phone, not initial adapter development.
+- Termux-IRBlaster is partially integrated through a validated one-shot raw Flipper `.ir` transmit path using Termux:API. The upstream encoder families and Flipper-IRDB retrieval remain incomplete.
+- Current main now includes a Termux-hosted full-history Ghost Tap repository mirror, writable local checkout with remote pushes disabled, branch/tag/PR-ref retention, and 15-minute refresh. The mirrored source history is connected to the VNIC research pathway by `GhostTapRepositoryResearchProvider`; each hit retains ref/path/line provenance and remains unverified reference evidence.
+- CI run #1223 passed the initial repository-workspace commit. The subsequent VNIC source-research and periodic-refresh source commit `30c7a083303c240838a536131c47dd95af02f08c` was still awaiting run #1226 when recorded. Do not use #1223 as proof of the later source changes.
+- The full iNTERCEPT crosswalk, external-repository ingestion, real phone validation, and OOM closure remain open.
