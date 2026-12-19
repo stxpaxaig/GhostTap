@@ -10,7 +10,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -72,9 +71,11 @@ class TermuxVnicProviderWorker(
                                 delay(250L)
                                 continue
                             }
-                            requests.forEach { request ->
+                            for (request in requests) {
+                                if (!isActive || stopping.get()) break
+                                concurrency.acquire()
                                 launch {
-                                    concurrency.withPermit {
+                                    try {
                                         val result = try {
                                             val capability = CapabilityRegistry.get(request.capabilityId)
                                                 ?: throw IllegalArgumentException(
@@ -98,6 +99,8 @@ class TermuxVnicProviderWorker(
                                             )
                                         }
                                         client.completeRequest(request.requestId, result)
+                                    } finally {
+                                        concurrency.release()
                                     }
                                 }
                             }
