@@ -23,6 +23,7 @@ class AndroidProviderBridge(
     private val defaultRequestTimeoutMs: Long = 30_000L
 ) {
     data class Request(
+        val sessionId: String,
         val requestId: String,
         val providerId: String,
         val capabilityId: String,
@@ -31,6 +32,7 @@ class AndroidProviderBridge(
         val deadlineAtMs: Long
     ) {
         fun toJson(): JSONObject = JSONObject()
+            .put("sessionId", sessionId)
             .put("requestId", requestId)
             .put("providerId", providerId)
             .put("capabilityId", capabilityId)
@@ -55,6 +57,16 @@ class AndroidProviderBridge(
         require(sessionId.isNotBlank()) { "sessionId is required." }
         require(providers.isNotEmpty()) { "At least one Android provider is required." }
         synchronized(lock) {
+            val previous = session
+            if (previous != null && previous.id != sessionId) {
+                val disconnected = VnicExecutionOutcome(
+                    VnicExecutionState.FAILED,
+                    "Android provider session was replaced before the request completed."
+                )
+                pending.values.forEach { it.complete(disconnected) }
+                pending.clear()
+                queue.clear()
+            }
             session = Session(sessionId, providers, System.currentTimeMillis())
         }
         return status()
@@ -91,7 +103,11 @@ class AndroidProviderBridge(
         val items = JSONArray()
         repeat(limit) {
             val request = queue.poll() ?: return@repeat
-            if (request.deadlineAtMs > System.currentTimeMillis()) items.put(request.toJson())
+            if (request.sessionId != sessionId) {
+                pending.remove(request.requestId)?.complete(
+                    VnicExecutionOutcome(VnicExecutionState.FAILED, "Android provider request belongs to an expired session.")
+                )
+            } else if (request.deadlineAtMs > System.currentTimeMillis()) items.put(request.toJson())
             else pending.remove(request.requestId)?.complete(
                 VnicExecutionOutcome(VnicExecutionState.FAILED, "Android provider request expired before delivery.")
             )
@@ -122,7 +138,7 @@ class AndroidProviderBridge(
         val future = CompletableFuture<VnicExecutionOutcome>()
         pending[requestId] = future
         val now = System.currentTimeMillis()
-        val request = Request(requestId, providerId, capabilityId, args, now, now + defaultRequestTimeoutMs)
+        val request = Request(current.id, requestId, providerId, capabilityId, args, now, now + defaultRequestTimeoutMs)
         if (!queue.offer(request)) {
             pending.remove(requestId)
             return VnicExecutionOutcome(VnicExecutionState.FAILED, "Android provider request queue is unavailable.")
