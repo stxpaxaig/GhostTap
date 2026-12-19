@@ -28,7 +28,8 @@ import java.util.concurrent.TimeUnit
 class TermuxVnicHostServer(
     private val port: Int,
     private val token: String,
-    stateDirectory: Path
+    stateDirectory: Path,
+    private val repositoryWorkspace: GhostTapRepositoryWorkspace
 ) : AutoCloseable {
     companion object {
         const val API_VERSION = 1
@@ -221,6 +222,19 @@ class TermuxVnicHostServer(
                 )
             }
         }
+        server.createContext("/v1/repository/status") { exchange ->
+            handle(exchange) {
+                requireMethod(exchange, "GET")
+                json(repositoryWorkspace.statusJson())
+            }
+        }
+        server.createContext("/v1/repository/sync") { exchange ->
+            handle(exchange) {
+                requireMethod(exchange, "POST")
+                json(repositoryWorkspace.sync())
+            }
+        }
+
     }
 
     fun start() = server.start()
@@ -468,6 +482,7 @@ class TermuxVnicHostServer(
 
     override fun close() {
         server.stop(1)
+        repositoryWorkspace.close()
         memory.close()
     }
 }

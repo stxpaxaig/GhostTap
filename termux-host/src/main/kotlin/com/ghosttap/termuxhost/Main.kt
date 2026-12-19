@@ -13,13 +13,15 @@ fun main() {
     val stateDirectory = Paths.get(
         System.getenv("GHOSTTAP_VNIC_STATE_DIR") ?: "$home/.ghosttap/vnic"
     )
-    val host = TermuxVnicHostServer(port, token, stateDirectory)
+    val repositoryWorkspace = GhostTapRepositoryWorkspace(Paths.get(home))
+    val host = TermuxVnicHostServer(port, token, stateDirectory, repositoryWorkspace)
     Runtime.getRuntime().addShutdownHook(
         Thread({
             runCatching { host.close() }
         }, "ghosttap-vnic-shutdown")
     )
     host.start()
-    println("Ghost Tap VNIC core READY on 127.0.0.1:$port (API v1). Android provider bridge is not yet attached. Authentication enabled; token is not logged.")
+    repositoryWorkspace.startBackgroundSync()
+    println("Ghost Tap VNIC core READY on 127.0.0.1:$port (API v1). Repository mirror synchronization started; local checkout is writable and remote commits/pushes are disabled. Authentication enabled; token is not logged.")
     CountDownLatch(1).await()
 }
