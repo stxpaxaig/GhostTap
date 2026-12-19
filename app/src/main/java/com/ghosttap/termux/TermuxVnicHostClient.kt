@@ -1,0 +1,140 @@
+package com.ghosttap.termux
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+/**
+ * Android-side client for the Termux-hosted authoritative VNIC RPC endpoint.
+ *
+ * This transport never executes Android work itself. The caller supplies a
+ * typed provider handler and returns its result through completeRequest(),
+ * keeping native handles and permission checks in their owning Android
+ * providers.
+ */
+class TermuxVnicHostClient(
+    private val token: String,
+    private val port: Int = DEFAULT_PORT,
+    private val http: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(2, TimeUnit.SECONDS)
+        .readTimeout(4, TimeUnit.SECONDS)
+        .writeTimeout(4, TimeUnit.SECONDS)
+        .callTimeout(6, TimeUnit.SECONDS)
+        .build()
+) {
+    companion object {
+        const val API_VERSION = 1
+        const val DEFAULT_PORT = 18765
+        private val JSON = "application/json; charset=utf-8".toMediaType()
+    }
+
+    val sessionId: String = UUID.randomUUID().toString()
+    private val baseUrl = "http://127.0.0.1:$port"
+
+    data class ProviderRequest(
+        val requestId: String,
+        val providerId: String,
+        val capabilityId: String,
+        val arguments: Map<String, String>,
+        val deadlineAtMs: Long
+    )
+
+    data class ProviderResult(
+        val ok: Boolean,
+        val evidence: String,
+        val output: String = "",
+        val error: String = ""
+    )
+
+    suspend fun attach(providerIds: Set<String>): JSONObject = post(
+        "/v1/android/attach",
+        JSONObject()
+            .put("apiVersion", API_VERSION)
+            .put("sessionId", sessionId)
+            .put("providers", JSONArray(providerIds.toList()))
+    )
+
+    suspend fun heartbeat(): Boolean {
+        val response = post(
+            "/v1/android/heartbeat",
+            JSONObject().put("sessionId", sessionId)
+        )
+        return response.optBoolean("accepted", false)
+    }
+
+    suspend fun nextRequests(limit: Int = 8): List<ProviderRequest> {
+        val response = post(
+            "/v1/android/requests/next",
+            JSONObject().put("sessionId", sessionId).put("limit", limit)
+        )
+        val requests = response.optJSONArray("requests") ?: JSONArray()
+        return buildList {
+            for (index in 0 until requests.length()) {
+                val item = requests.optJSONObject(index) ?: continue
+                val args = item.optJSONObject("arguments") ?: JSONObject()
+                val arguments = buildMap {
+                    val keys = args.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        put(key, args.optString(key))
+                    }
+                }
+                add(
+                    ProviderRequest(
+                        requestId = item.optString("requestId"),
+                        providerId = item.optString("providerId"),
+                        capabilityId = item.optString("capabilityId"),
+                        arguments = arguments,
+                        deadlineAtMs = item.optLong("deadlineAtMs")
+                    )
+                )
+            }
+        }
+    }
+
+    suspend fun completeRequest(requestId: String, result: ProviderResult): Boolean {
+        val response = post(
+            "/v1/android/results",
+            JSONObject()
+                .put("sessionId", sessionId)
+                .put("requestId", requestId)
+                .put("ok", result.ok)
+                .put("evidence", result.evidence)
+                .put("output", result.output)
+                .put("error", result.error)
+        )
+        return response.optBoolean("accepted", false)
+    }
+
+    suspend fun status(): JSONObject = get("/v1/android/status")
+
+    private suspend fun post(path: String, payload: JSONObject): JSONObject =
+        request(path, payload.toString())
+
+    private suspend fun get(path: String): JSONObject = request(path, null)
+
+    private suspend fun request(path: String, body: String?): JSONObject = withContext(Dispatchers.IO) {
+        require(token.length >= 32) { "VNIC host token must contain at least 32 characters." }
+        val builder = Request.Builder()
+            .url("$baseUrl$path")
+            .header("Authorization", "Bearer $token")
+            .header("Accept", "application/json")
+        if (body == null) builder.get()
+        else builder.post(body.toRequestBody(JSON))
+        http.newCall(builder.build()).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException("Termux VNIC host returned HTTP ${response.code}: ${raw.take(500)}")
+            }
+            JSONObject(raw)
+        }
+    }
+}
