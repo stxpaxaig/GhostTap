@@ -66,6 +66,7 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
 
     private val appContext = application.applicationContext
     private val client = TermuxClient(appContext)
+    private val vnicHostInstaller = com.ghosttap.termux.TermuxVnicHostInstaller(appContext, client)
     private val exchange = TermuxExchange(appContext)
     private val historyStore = TermuxHistoryStore(appContext)
     private val execution = TermuxExecutionManager()
@@ -315,7 +316,26 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
                 )
                 return@launch
             }
-            setStatus("Termux is installed. Checking its live toolchain directly…")
+            setStatus("Termux is installed. Starting the Termux-hosted VNIC core…")
+            val hostStart = runCatching { vnicHostInstaller.installAndStart() }
+                .getOrElse { com.ghosttap.termux.TermuxVnicHostInstaller.InstallResult(false, it.message ?: "Host startup failed.") }
+            if (hostStart.ok) {
+                val hostClient = com.ghosttap.termux.TermuxVnicHostClient(hostStart.token)
+                val hostResponded = withTimeoutOrNull(8_000L) {
+                    repeat(8) {
+                        val response = runCatching { hostClient.status() }.getOrNull()
+                        if (response != null) return@withTimeoutOrNull true
+                        kotlinx.coroutines.delay(500L)
+                    }
+                    false
+                } ?: false
+                setStatus(
+                    if (hostResponded) "Termux VNIC host is running and answering its authenticated local API. Android provider attachment is the next bridge stage."
+                    else "Termux host launch was requested, but its authenticated health endpoint has not answered yet. Check the Termux host log."
+                )
+            } else {
+                setStatus("Termux VNIC host is not running yet: ${hostStart.summary}")
+            }
             runProbe()
         }
     }
