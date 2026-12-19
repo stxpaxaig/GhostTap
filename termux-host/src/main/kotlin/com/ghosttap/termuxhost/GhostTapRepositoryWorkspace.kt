@@ -39,10 +39,12 @@ class GhostTapRepositoryWorkspace(
     @Volatile private var commitCount = 0L
     @Volatile private var checkoutDirty = false
     @Volatile private var syncRunning = false
+    @Volatile private var backgroundSyncStarted = false
 
     fun startBackgroundSync() {
         synchronized(lock) {
-            if (syncRunning) return
+            if (backgroundSyncStarted) return
+            backgroundSyncStarted = true
             syncRunning = true
         }
         executor.submit {
