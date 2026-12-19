@@ -1,7 +1,7 @@
 package com.ghosttap.termuxhost
 
-import com.ghosttap.core.VnicExecutionOutcome
-import com.ghosttap.core.VnicExecutionState
+import com.ghosttap.core.vnic.VnicExecutionOutcome
+import com.ghosttap.core.vnic.VnicExecutionState
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
