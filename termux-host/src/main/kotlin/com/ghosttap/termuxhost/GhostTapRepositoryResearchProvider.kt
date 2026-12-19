@@ -38,13 +38,15 @@ class GhostTapRepositoryResearchProvider(
             .toList()
         if (terms.isEmpty()) return@withContext emptyList()
 
-        val refs = runGit(mirror, listOf(
-            "for-each-ref", "--format=%(refname)",
+        val refRows = runGit(mirror, listOf(
+            "for-each-ref", "--format=%(refname) %(objectname)",
             "refs/remotes/origin/"
         )).lineSequence()
-            .map { it.trim() }
-            .filter { it.isNotBlank() && !it.endsWith("/HEAD") }
+            .map { it.trim().split(Regex("\\s+"), limit = 2) }
+            .filter { it.size == 2 && it[0].isNotBlank() && !it[0].endsWith("/HEAD") }
             .toList()
+        val refs = refRows.map { it[0] }
+        val commitByRef = refRows.associate { it[0] to it[1] }
         if (refs.isEmpty()) return@withContext emptyList()
 
         val expression = terms.joinToString("|") { Regex.escape(it) }
@@ -73,7 +75,12 @@ class GhostTapRepositoryResearchProvider(
             if (sourceText.isBlank()) return@mapNotNull null
             val matched = terms.count { sourceText.contains(it, ignoreCase = true) }
             val refLabel = ref.removePrefix("refs/remotes/origin/")
-            val canonicalPath = "https://github.com/stxpaxaig/GhostTap/blob/${refLabel}/${path}#L${lineNumber}"
+            val commit = commitByRef[ref].orEmpty()
+            val canonicalPath = if (commit.isNotBlank()) {
+                "https://github.com/stxpaxaig/GhostTap/blob/${commit}/${path}#L${lineNumber}"
+            } else {
+                "https://github.com/stxpaxaig/GhostTap"
+            }
             VnicFinding(
                 query = query,
                 title = "${path} — ${refLabel}:L${lineNumber}",
