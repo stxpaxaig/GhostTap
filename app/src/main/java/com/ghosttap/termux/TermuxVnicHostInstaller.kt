@@ -75,7 +75,108 @@ class TermuxVnicHostInstaller(
         }
         val command = """
             set -eu
-            ARCHIVE="${'
+            ARCHIVE="${'            ROOT="${'$'}HOME/.ghosttap/vnic-host"
+            [ -r "${'$'}ARCHIVE" ] || { echo "HOST_INSTALL_BLOCKED: Termux shared Downloads is not available. Run termux-setup-storage in Termux and allow access, then retry."; exit 21; }
+            command -v java >/dev/null 2>&1 || { echo "HOST_JAVA_MISSING: Install OpenJDK 17 in Termux before starting the VNIC host."; exit 22; }
+            mkdir -p "${'$'}ROOT"
+            tar -xzf "${'$'}ARCHIVE" -C "${'$'}ROOT"
+            chmod +x "${'$'}ROOT/bin/termux-host"
+            PIDFILE="${'$'}HOME/.ghosttap/vnic-host.pid"
+            if [ -f "${'$'}PIDFILE" ] && kill -0 "$(cat "${'$'}PIDFILE")" 2>/dev/null; then
+              echo "HOST_ALREADY_RUNNING pid=$(cat "${'$'}PIDFILE")"
+            else
+              nohup env GHOSTTAP_VNIC_TOKEN=$token GHOSTTAP_VNIC_PORT=$DEFAULT_PORT GHOSTTAP_VNIC_STATE_DIR="${'$'}HOME/.ghosttap/vnic-state" "${'$'}ROOT/bin/termux-host" >> "${'$'}HOME/.ghosttap/vnic-host.log" 2>&1 < /dev/null &
+              echo "$!" > "${'$'}PIDFILE"
+              echo "HOST_START_REQUESTED pid=${'$'}!"
+            fi
+        """.trimIndent()
+
+        val outcome = runCommand(command)
+        if (!outcome.ok) {
+            return InstallResult(
+                false,
+                outcome.problem.ifBlank { outcome.stderr.ifBlank { outcome.stdout }.ifBlank { "Termux did not start the VNIC host." } }
+            )
+        }
+        return InstallResult(
+            true,
+            "Termux VNIC host distribution installed and launch requested. A live health response still needs to be verified.",
+            token
+        )
+    }
+
+    private suspend fun runCommand(command: String): TermuxClient.RunOutcome =
+        suspendCancellableCoroutine { continuation ->
+            termux.runShellCommand(command, timeoutMs = 45_000L) { outcome ->
+                if (continuation.isActive) continuation.resume(outcome)
+            }
+        }
+
+    private fun newToken(): String {
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+    }
+
+    companion object {
+        const val DEFAULT_PORT = 18765
+        private const val ASSET_NAME = "ghosttap-termux-vnic-host.tar.gz"
+        private const val ARCHIVE_NAME = "ghosttap-termux-vnic-host.tar.gz"
+        private const val KEY_TOKEN = "host_token"
+    }
+}
+}HOME/storage/downloads/GhostTap/$ARCHIVE_NAME"
+            ROOT="${'$'}HOME/.ghosttap/vnic-host"
+            [ -r "${'$'}ARCHIVE" ] || { echo "HOST_INSTALL_BLOCKED: Termux shared Downloads is not available. Run termux-setup-storage in Termux and allow access, then retry."; exit 21; }
+            command -v java >/dev/null 2>&1 || { echo "HOST_JAVA_MISSING: Install OpenJDK 17 in Termux before starting the VNIC host."; exit 22; }
+            mkdir -p "${'$'}ROOT"
+            tar -xzf "${'$'}ARCHIVE" -C "${'$'}ROOT"
+            chmod +x "${'$'}ROOT/bin/termux-host"
+            PIDFILE="${'$'}HOME/.ghosttap/vnic-host.pid"
+            if [ -f "${'$'}PIDFILE" ] && kill -0 "$(cat "${'$'}PIDFILE")" 2>/dev/null; then
+              echo "HOST_ALREADY_RUNNING pid=$(cat "${'$'}PIDFILE")"
+            else
+              nohup env GHOSTTAP_VNIC_TOKEN=$token GHOSTTAP_VNIC_PORT=$DEFAULT_PORT GHOSTTAP_VNIC_STATE_DIR="${'$'}HOME/.ghosttap/vnic-state" "${'$'}ROOT/bin/termux-host" >> "${'$'}HOME/.ghosttap/vnic-host.log" 2>&1 < /dev/null &
+              echo "$!" > "${'$'}PIDFILE"
+              echo "HOST_START_REQUESTED pid=${'$'}!"
+            fi
+        """.trimIndent()
+
+        val outcome = runCommand(command)
+        if (!outcome.ok) {
+            return InstallResult(
+                false,
+                outcome.problem.ifBlank { outcome.stderr.ifBlank { outcome.stdout }.ifBlank { "Termux did not start the VNIC host." } }
+            )
+        }
+        return InstallResult(
+            true,
+            "Termux VNIC host distribution installed and launch requested. A live health response still needs to be verified.",
+            token
+        )
+    }
+
+    private suspend fun runCommand(command: String): TermuxClient.RunOutcome =
+        suspendCancellableCoroutine { continuation ->
+            termux.runShellCommand(command, timeoutMs = 45_000L) { outcome ->
+                if (continuation.isActive) continuation.resume(outcome)
+            }
+        }
+
+    private fun newToken(): String {
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+    }
+
+    companion object {
+        const val DEFAULT_PORT = 18765
+        private const val ASSET_NAME = "ghosttap-termux-vnic-host.tar.gz"
+        private const val ARCHIVE_NAME = "ghosttap-termux-vnic-host.tar.gz"
+        private const val KEY_TOKEN = "host_token"
+    }
+}
+}HOME/storage/downloads/GhostTap/${ARCHIVE_NAME}"
             ROOT="${'$'}HOME/.ghosttap/vnic-host"
             [ -r "${'$'}ARCHIVE" ] || { echo "HOST_INSTALL_BLOCKED: Termux shared Downloads is not available. Run termux-setup-storage in Termux and allow access, then retry."; exit 21; }
             command -v java >/dev/null 2>&1 || { echo "HOST_JAVA_MISSING: Install OpenJDK 17 in Termux before starting the VNIC host."; exit 22; }
