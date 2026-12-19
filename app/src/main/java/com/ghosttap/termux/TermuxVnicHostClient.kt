@@ -1,5 +1,6 @@
 package com.ghosttap.termux
 
+import com.ghosttap.core.CapabilityRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -53,6 +54,44 @@ class TermuxVnicHostClient(
         val output: String = "",
         val error: String = ""
     )
+
+    /** Synchronize the canonical Android capability descriptors; executable lambdas never leave Android. */
+    suspend fun syncCapabilities(): JSONObject {
+        val descriptors = JSONArray()
+        CapabilityRegistry.all().forEach { capability ->
+            val contract = capability.composition
+            val contractJson = JSONObject()
+                .put("sourceId", contract.sourceId)
+                .put("providerId", contract.providerId)
+                .put("environment", contract.environment)
+                .put("protocols", JSONArray(contract.protocols.toList()))
+                .put("requiresProtocols", JSONArray(contract.requiresProtocols.toList()))
+                .put("targetKinds", JSONArray(contract.targetKinds.toList()))
+                .put("inputTypes", JSONObject(contract.inputTypes))
+                .put("outputTypes", JSONObject(contract.outputTypes))
+                .put("dependsOn", JSONArray(contract.dependsOn.toList()))
+                .put("requiresPermissions", JSONArray(contract.requiresPermissions.toList()))
+                .put("requiresHardware", JSONArray(contract.requiresHardware.toList()))
+                .put("requiresPackages", JSONArray(contract.requiresPackages.toList()))
+                .put("targetAffinity", contract.targetAffinity)
+                .put("composable", contract.composable)
+                .put("evidenceGrade", contract.evidenceGrade)
+            descriptors.put(
+                JSONObject()
+                    .put("id", capability.id)
+                    .put("title", capability.title)
+                    .put("detail", capability.detail)
+                    .put("riskLevel", capability.riskLevel)
+                    .put("verified", capability.verified)
+                    .put("category", capability.category)
+                    .put("inputs", JSONArray(capability.inputs))
+                    .put("outputs", JSONArray(capability.outputs))
+                    .put("preconditions", JSONArray(capability.preconditions))
+                    .put("contract", contractJson)
+            )
+        }
+        return post("/v1/capabilities", JSONObject().put("capabilities", descriptors))
+    }
 
     suspend fun attach(providerIds: Set<String>): JSONObject = post(
         "/v1/android/attach",
