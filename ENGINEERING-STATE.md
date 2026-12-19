@@ -731,3 +731,13 @@ The queue is sequential: multiple requests can be tabled, while one worker execu
 **Not yet complete or verified:** the Android provider polling/dispatch worker is not yet wired to the canonical `OperationRunner`; provider attachment therefore is not yet active. Cancellation propagation and session recovery beyond heartbeat lease expiry remain to be implemented. The APK/host distribution has not yet been built or tested on-device; no workflow run or CI status was returned for these commits. Termux shared-storage access and Java runtime availability must be verified on the phone. Do not report the bridge as connected or production-ready until those checks pass.
 
 **Preserved:** no Android permission changes; no ESP32-C6 startup changes; no edits to the user's Termux settings; no legacy VirtualESP32/MUSE backtracking. All changes are on `main`.
+
+### Follow-up implementation update — Android provider attachment added
+
+- Added `TermuxVnicProviderWorker`: synchronizes the canonical Android capability descriptors to the host, attaches the provider session, maintains a 5-second heartbeat, polls typed requests, and dispatches them only through the existing `CapabilityRegistry` run lambdas (which retain their `OperationRunner` path).
+- Added bounded concurrent dispatch (up to eight in-flight Android provider operations) rather than a single sequential worker.
+- Bound queued requests to their authenticated session so a replacement Android session cannot inherit stale queued work.
+- Wired the worker to start after the bundled host returns an authenticated local response; the worker is cancelled when the Termux ViewModel is cleared.
+- Updated host launch preflight to report missing Java rather than silently claiming startup.
+
+**Remaining:** task submission from Ghost Tap's user-facing VNIC still needs to be routed to the Termux host's `/v1/tasks` endpoint so Termux becomes authoritative for task planning/execution rather than merely hosting the provider bridge. Explicit remote cancellation propagation is also outstanding. Build/CI and phone validation remain unverified; no successful build or live CONNECTED state is claimed.
