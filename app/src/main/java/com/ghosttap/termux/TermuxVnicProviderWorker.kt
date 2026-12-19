@@ -46,17 +46,23 @@ class TermuxVnicProviderWorker(
                 onState("CONNECTED: Android provider session attached to Termux VNIC (${providerIds.size} provider families).")
 
                 coroutineScope {
+                    val heartbeatLost = AtomicBoolean(false)
                     val heartbeat = launch {
                         while (isActive && !stopping.get()) {
                             delay(5_000L)
-                            if (!client.heartbeat()) {
-                                throw IllegalStateException("Termux host rejected the Android provider heartbeat.")
+                            val healthy = runCatching { client.heartbeat() }.getOrDefault(false)
+                            if (!healthy) {
+                                heartbeatLost.set(true)
+                                break
                             }
                         }
                     }
                     try {
                         val concurrency = Semaphore(8)
                         while (isActive && !stopping.get()) {
+                            if (heartbeatLost.get()) {
+                                throw IllegalStateException("Termux host rejected or lost the Android provider heartbeat.")
+                            }
                             val requests = client.nextRequests()
                             if (requests.isEmpty()) {
                                 delay(250L)
