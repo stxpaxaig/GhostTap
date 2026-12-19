@@ -16,4 +16,5 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
     implementation("org.json:json:20240303")
     implementation("com.h2database:h2:2.2.224")
+    testImplementation("junit:junit:4.13.2")
 }

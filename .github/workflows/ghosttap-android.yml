@@ -249,7 +249,7 @@ jobs:
       - name: Compile and run JVM unit tests
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace :vnic-core:test :app:testDebugUnitTest
+          ./gradlew --no-daemon --stacktrace :vnic-core:test :termux-host:test :app:testDebugUnitTest
 
       - name: Upload JVM test reports
         if: always()
