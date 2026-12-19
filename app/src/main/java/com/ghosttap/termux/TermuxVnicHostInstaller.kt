@@ -75,7 +75,7 @@ class TermuxVnicHostInstaller(
         }
         val command = """
             set -eu
-            ARCHIVE="${'            [ -r "${'$'}ARCHIVE" ] || { echo "HOST_INSTALL_BLOCKED: Termux shared Downloads is not available. Run termux-setup-storage in Termux and allow access, then retry."; exit 21; }
+            ARCHIVE=~/storage/downloads/GhostTap/ghosttap-termux-vnic-host.tar.gz
             command -v java >/dev/null 2>&1 || { echo "HOST_JAVA_MISSING: Install OpenJDK 17 in Termux before starting the VNIC host."; exit 22; }
             mkdir -p "${'$'}ROOT"
             tar -xzf "${'$'}ARCHIVE" -C "${'$'}ROOT"
