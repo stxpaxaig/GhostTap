@@ -80,3 +80,31 @@ The current canonical state is build #1057 on GhostTap application-source checkp
 The architecture remains one GhostTap command center and one operation/intelligence core. Classic ESP32 QEMU and ESP32-C6 are both embedded in the GhostTap APK, isolated in separate processes and started on demand. The standalone VirtualESP32 APK is not required. Shizuku shell execution and the corrected Wi-Fi UNKNOWN-security flow are now part of mainline. Termux remains an external execution host with its Android RUN_COMMAND authorization.
 
 The complete source disposition—including iNTERCEPT, ESP32sim, VirtualESP32, Termux-IRBlaster, FlipperZeroEmu, TermuxFlipper, Unleashed firmware, Levoit and the UART PCB archives—is maintained in [UNIFIED-ENGINE-SOURCE-MATRIX.md](UNIFIED-ENGINE-SOURCE-MATRIX.md). This ledger does not claim every external source is fully ported; partial and pending items are called out there.
+
+
+## 11. Repository-history intelligence and source reconciliation — 2026-12-19
+
+### Termux repository workspace and VNIC research connection
+
+- `termux-host/.../GhostTapRepositoryWorkspace.kt` maintains a full Git mirror at `~/.ghosttap/repository-intelligence/GhostTap.git`, including fetched branch refs, tags, pull-request head refs and reachable commit history. A separate writable checkout is maintained for local engineering edits. Its push URL is disabled and the host does not create commits or push source changes.
+- The workspace performs a startup sync and now schedules another fetch every 15 minutes while the host process remains alive. Sync state, current main SHA, branch/PR ref counts, reachable commit count, local dirty state and push-disabled status are exposed by the repository status API.
+- `GhostTapRepositoryResearchProvider` is connected directly to the Termux-hosted `VnicCore` through `VnicResearcher`. It searches text source and documentation across the mirrored main, branch and pull-request refs and returns the originating ref, file, line, snippet and canonical GitHub location. These are source-reference findings (`verified=false`), not proof of runtime behavior and never executable commands.
+- This is an implemented first source-intelligence path, not completion of the full host architecture. External repositories, local uncommitted checkout edits, binaries, GitHub review/workflow metadata and all upstream source-ledger entries are not yet unified into the VNIC's retrieval model.
+
+### Side-branch and pull-request disposition
+
+- The repository mirror retains all 22 current branches and all fetched pull-request head refs. Thirteen pull requests are merged; their source changes are already represented in mainline history and must not be reapplied blindly.
+- `ghosttap/unified-intelligence` is behind main with no branch-only commits.
+- `ghosttap/engine-integration-2026-11-23` and `ghosttap/upgrade-native-lab-2026-11-21` contain old divergent UI/registry edits and an Aircrack-ng preflight implementation. The current mainline already contains the read-only Aircrack readiness operation in `OperationAreaTermux.kt`; importing the branch copy would duplicate it.
+- `ghosttap/emv-authorization-ui-v1` contains an older EMV workspace variant and a presentation-only Capability Atlas screen. Main already has its own current `EmvLabScreen.kt`; the stale screen and old UI wiring were not copied over the current implementation.
+- Pull request #3 (`recovery/preserve-first-ui-emv`) remains an open draft. Its historical EMV workspace and home-dashboard styling changes are retained in the mirror. Main already contains an EMV workspace; the remaining draft is not silently merged because its own verification note explicitly leaves it pending phone UI validation. No feature-bearing branch has been deleted.
+
+### Android platform inventory archives reviewed
+
+The three Library archives `potential ghost auth.zip`, `potential ghost auth 2.zip` and `potential ghost auth 3.zip` were inspected in archive order. Each contains a single text inventory/notice file (the payloads are approximately 100 KB, 17 KB and 100 KB respectively), not the listed Android binaries or their implementation source:
+
+- `potential ghost auth.zip`: package/file inventory for `com.google.android.media.swcodec`, including media codec libraries, service configuration and dependency/license notices.
+- `potential ghost auth 2.zip`: `NetworkStackGoogle` package/dependency inventory. It names `etc/permissions/NetworkStackGoogle.xml`, but does not include that XML's contents; it therefore does not establish which privileged permissions or grants are present.
+- `potential ghost auth 3.zip`: `com.google.android.neuralnetworks` / Android Neural Networks API APEX inventory, including a listed `libneuralnetworks.so` and open-source license notices; it does not include the binary or the NNAPI implementation source.
+
+These archives are platform build inventories and license notices, not authorization grants, app source trees or executable Ghost Tap capabilities. They are retained as Android platform reference evidence only. Do not infer that a package name, permission XML filename, APEX membership or license notice grants Ghost Tap or Termux privileged Android access. The actual manifest/XML, installed package state, Android permission state and relevant platform APIs must be examined separately before making such a determination.
