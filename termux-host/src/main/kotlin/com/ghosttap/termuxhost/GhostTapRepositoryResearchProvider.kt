@@ -50,10 +50,11 @@ class GhostTapRepositoryResearchProvider(
         val expression = terms.joinToString("|") { Regex.escape(it) }
         val args = mutableListOf(
             "grep", "-n", "-I", "-i", "-E",
-            "--max-count=8", "--",
+            "--max-count=8",
             expression
         )
         args += refs
+        args += "--"
         args += listOf(
             "*.md", "*.kt", "*.kts", "*.java", "*.py", "*.xml",
             "*.json", "*.yaml", "*.yml", "*.toml", "*.txt",
