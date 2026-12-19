@@ -31,9 +31,6 @@ class GhostTapRepositoryResearchProviderTest {
 
             git(work, "remote", "add", "origin", remote.toString())
             git(work, "push", "-u", "origin", "main")
-            git(work, "tag", "release-legacy")
-            git(work, "push", "origin", "--tags")
-
             Files.writeString(source, "// generic controller protocol\n")
             git(work, "add", ".")
             git(work, "commit", "-m", "Replace legacy source wording")
@@ -56,6 +53,11 @@ class GhostTapRepositoryResearchProviderTest {
                     historical.any { it.url.contains("commit/$historicalCommit/") }
                 )
                 assertTrue(historical.none { it.verified })
+
+                git(work, "tag", "release-legacy", historicalCommit)
+                git(work, "push", "origin", "--tags")
+                val tagSync = workspace.sync()
+                assertEquals("READY", tagSync.optString("state"))
 
                 val tagged = provider.search("TAG_ONLY", VnicResearchConfig())
                 assertTrue(

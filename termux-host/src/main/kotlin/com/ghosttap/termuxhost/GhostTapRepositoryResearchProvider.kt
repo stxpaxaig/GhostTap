@@ -223,7 +223,7 @@ class GhostTapRepositoryResearchProvider(
                 while (true) {
                     val line = reader.readLine() ?: break
                     if (output.length < MAX_OUTPUT_CHARS) {
-                        output.append(line).append('\\n')
+                        output.append(line).append('\n')
                     }
                 }
                 output.toString()
