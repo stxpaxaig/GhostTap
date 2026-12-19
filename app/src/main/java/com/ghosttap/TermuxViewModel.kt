@@ -70,6 +70,7 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
     private val exchange = TermuxExchange(appContext)
     private val historyStore = TermuxHistoryStore(appContext)
     private val execution = TermuxExecutionManager()
+    private var vnicProviderWorkerJob: kotlinx.coroutines.Job? = null
 
     private val bridge = TermuxBridge(
         onMessage = { message -> onBridgeMessage(message) },
@@ -329,10 +330,15 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
                     }
                     false
                 } ?: false
-                setStatus(
-                    if (hostResponded) "Termux VNIC host is running and answering its authenticated local API. Android provider attachment is the next bridge stage."
-                    else "Termux host launch was requested, but its authenticated health endpoint has not answered yet. Check the Termux host log."
-                )
+                if (hostResponded) {
+                    vnicProviderWorkerJob?.cancel()
+                    val worker = com.ghosttap.termux.TermuxVnicProviderWorker(hostClient) { line ->
+                        setStatus(line)
+                    }
+                    vnicProviderWorkerJob = worker.start(viewModelScope)
+                } else {
+                    setStatus("Termux host launch was requested, but its authenticated health endpoint has not answered yet. Check the Termux host log.")
+                }
             } else {
                 setStatus("Termux VNIC host is not running yet: ${hostStart.summary}")
             }
@@ -1112,6 +1118,7 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     override fun onCleared() {
+        vnicProviderWorkerJob?.cancel()
         runCatching { bridge.close() }
         runCatching { client.close() }
         super.onCleared()
