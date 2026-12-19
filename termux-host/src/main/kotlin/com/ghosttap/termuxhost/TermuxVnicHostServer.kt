@@ -39,7 +39,18 @@ class TermuxVnicHostServer(
     }
 
     private val memory = JdbcVnicMemoryStore(stateDirectory.resolve("vnic-memory"))
-    private val core = VnicCore(memory = memory, evidenceSink = VnicEvidenceSink.NONE)
+    private val repositoryResearch = GhostTapRepositoryResearchProvider(repositoryWorkspace)
+    private val core = VnicCore(
+        memory = memory,
+        researcher = VnicResearcher(
+            providersOverride = listOf(
+                repositoryResearch,
+                DuckDuckGoProvider(),
+                WikipediaProvider()
+            )
+        ),
+        evidenceSink = VnicEvidenceSink.NONE
+    )
     private val capabilities = LinkedHashMap<String, VnicCapabilityInfo>()
     private val lock = Any()
     private val server = HttpServer.create(
