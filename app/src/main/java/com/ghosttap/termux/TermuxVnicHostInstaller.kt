@@ -75,20 +75,20 @@ class TermuxVnicHostInstaller(
         }
         val command = """
             set -eu
-            ARCHIVE="$HOME/storage/downloads/GhostTap/$ARCHIVE_NAME"
-            ROOT="$HOME/.ghosttap/vnic-host"
+            ARCHIVE="${'$'}HOME/storage/downloads/GhostTap/${'$'}ARCHIVE_NAME"
+            ROOT="${'$'}HOME/.ghosttap/vnic-host"
             [ -r "$ARCHIVE" ] || { echo "HOST_INSTALL_BLOCKED: Termux shared Downloads is not available. Run termux-setup-storage in Termux and allow access, then retry."; exit 21; }
             command -v java >/dev/null 2>&1 || { echo "HOST_JAVA_MISSING: Install OpenJDK 17 in Termux before starting the VNIC host."; exit 22; }
-            mkdir -p "$ROOT"
-            tar -xzf "$ARCHIVE" -C "$ROOT"
-            chmod +x "$ROOT/bin/termux-host"
-            PIDFILE="$HOME/.ghosttap/vnic-host.pid"
-            if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
-              echo "HOST_ALREADY_RUNNING pid=$(cat "$PIDFILE")"
+            mkdir -p "${'$'}ROOT"
+            tar -xzf "$ARCHIVE" -C "${'$'}ROOT"
+            chmod +x "${'$'}ROOT/bin/termux-host"
+            PIDFILE="${'$'}HOME/.ghosttap/vnic-host.pid"
+            if [ -f "${'$'}PIDFILE" ] && kill -0 "$(cat "${'$'}PIDFILE")" 2>/dev/null; then
+              echo "HOST_ALREADY_RUNNING pid=$(cat "${'$'}PIDFILE")"
             else
-              nohup env GHOSTTAP_VNIC_TOKEN=$token GHOSTTAP_VNIC_PORT=$DEFAULT_PORT GHOSTTAP_VNIC_STATE_DIR="$HOME/.ghosttap/vnic-state" "$ROOT/bin/termux-host" >> "$HOME/.ghosttap/vnic-host.log" 2>&1 < /dev/null &
-              echo "$!" > "$PIDFILE"
-              echo "HOST_START_REQUESTED pid=$!"
+              nohup env GHOSTTAP_VNIC_TOKEN=$token GHOSTTAP_VNIC_PORT=$DEFAULT_PORT GHOSTTAP_VNIC_STATE_DIR="${'$'}HOME/.ghosttap/vnic-state" "${'$'}ROOT/bin/termux-host" >> "${'$'}HOME/.ghosttap/vnic-host.log" 2>&1 < /dev/null &
+              echo "$!" > "${'$'}PIDFILE"
+              echo "HOST_START_REQUESTED pid=${'$'}!"
             fi
         """.trimIndent()
 
