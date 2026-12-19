@@ -80,10 +80,17 @@ fun vnicDetectBringUpTargets(
     text: String,
     findings: List<VnicFinding> = emptyList()
 ): List<VnicBringUpTarget> {
-    // Search results are research leads, not proof that a device exists at
-    // the address in a page or URL. Only objective-supplied identifiers or
-    // independently verified findings may trigger a direct connection.
-    val actionableFindings = findings.filter { it.verified }
+    // Technical source/specification evidence is valid engineering knowledge
+    // and must inform protocol/adapter selection. It does NOT establish that a
+    // particular physical target currently exists at an address. Only target-
+    // scoped observations or operation evidence can supply a direct target ID.
+    val actionableFindings = findings.filter {
+        it.verified && it.verificationScope in setOf(
+            VnicVerificationScope.TARGET_OBSERVED,
+            VnicVerificationScope.OPERATION_EXECUTED,
+            VnicVerificationScope.INDEPENDENTLY_VERIFIED
+        )
+    }
     val evidence = (text + " " + actionableFindings.joinToString(" ") { "${it.title} ${it.snippet} ${it.url}" })
     val hay = evidence.lowercase()
     val ipv4 = Regex("""(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])""")

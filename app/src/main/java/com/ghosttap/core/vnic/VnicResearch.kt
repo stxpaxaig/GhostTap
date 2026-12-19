@@ -18,9 +18,12 @@ import java.net.URLEncoder
  * - 0.75 — the page was fetched and text extracted from it
  * - 0.90 — the same fact was corroborated by 2+ independent domains
  *
- * `verified` is ALWAYS false at the research level. A web finding is a lead
- * until on-device evidence corroborates it — only the execution bridge can
- * mark something verified, and only from a real device response.
+ * Verification is explicitly scoped. A retrieved source snapshot can be
+ * verified as authentic source content; an authoritative specification can
+ * verify technical protocol semantics; fixture/simulator evidence verifies
+ * only that test environment. Target observation and operation execution are
+ * separate scopes. Never downgrade verified engineering knowledge merely
+ * because physical hardware has not yet been exercised.
  *
  * Providers are tried free-first. Keyed providers exist as explicit adapters
  * ([BraveSearchProvider], [SerperProvider]) and are used ONLY when their
@@ -31,6 +34,23 @@ import java.net.URLEncoder
  * [MAX_FETCHES_PER_QUERY] page fetches per query, connect timeout 8s, read
  * timeout 12s, User-Agent identifies the app.
  */
+/**
+ * What exactly has been verified about a finding. This prevents the former
+ * single Boolean from conflating verified source/specification truth with
+ * proof that a particular physical target is currently present or connected.
+ */
+enum class VnicVerificationScope {
+    NONE,
+    SOURCE_CONTENT,
+    AUTHORITATIVE_SPECIFICATION,
+    IMPLEMENTATION_SOURCE,
+    FIXTURE_TESTED,
+    SIMULATED,
+    TARGET_OBSERVED,
+    OPERATION_EXECUTED,
+    INDEPENDENTLY_VERIFIED
+}
+
 data class VnicFinding(
     val query: String,
     val title: String,
@@ -40,7 +60,14 @@ data class VnicFinding(
     val confidence: Double,
     val evidence: String = "",
     val fetchedAt: Long = System.currentTimeMillis(),
-    val verified: Boolean = false
+    /** True means the claim is verified at [verificationScope], not at every scope. */
+    val verified: Boolean = false,
+    /**
+     * Existing callers that set verified=true retain the prior target-observation
+     * interpretation. Source providers must set SOURCE_CONTENT explicitly.
+     */
+    val verificationScope: VnicVerificationScope =
+        if (verified) VnicVerificationScope.TARGET_OBSERVED else VnicVerificationScope.NONE
 )
 
 data class VnicFetchedPage(

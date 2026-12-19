@@ -52,7 +52,11 @@ class GhostTapRepositoryResearchProviderTest {
                     "Historical source should remain searchable after removal from main.",
                     historical.any { it.url.contains("commit/$historicalCommit/") }
                 )
-                assertTrue(historical.none { it.verified })
+                assertTrue("Exact Git source snapshots must be marked verified at source scope.", historical.all { it.verified })
+                assertTrue(historical.all {
+                    it.verificationScope ==
+                        com.ghosttap.core.vnic.VnicVerificationScope.SOURCE_CONTENT
+                })
 
                 git(work, "tag", "release-legacy", historicalCommit)
                 git(work, "push", "origin", "--tags")
@@ -64,6 +68,9 @@ class GhostTapRepositoryResearchProviderTest {
                     "Tag refs should be searched as independent source snapshots.",
                     tagged.any { it.url.contains("tag/release-legacy/") }
                 )
+                assertTrue(tagged.filter { it.url.contains("tag/release-legacy/") }
+                    .all { it.verified && it.verificationScope ==
+                        com.ghosttap.core.vnic.VnicVerificationScope.SOURCE_CONTENT })
             } finally {
                 workspace.close()
             }

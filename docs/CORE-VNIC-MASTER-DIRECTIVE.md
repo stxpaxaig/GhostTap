@@ -94,9 +94,9 @@ For every source/provider, maintain one traceable row containing:
 - lifecycle state transitions and cleanup/recovery behavior;
 - evidence route into VNIC/world memory;
 - tests (unit, integration, simulator, device);
-- exact highest verified evidence level: reference, source-implemented, fixture-tested, adapter-connected, simulated, physical-connected, operation-executed, independently-verified.
+- exact highest verified evidence level and scope: reference, source-content-verified, authoritative-specification-verified, implementation-source-verified, fixture-tested, adapter-connected, simulated, target-observed, physical-connected, operation-executed, independently-verified.
 
-A catalog entry, source link, successful compile, simulator response, or provider READY state is never sufficient to claim physical execution.
+Do not collapse evidence scopes. Authentic source content can be verified as source content; an authoritative specification can establish technical protocol semantics; reference implementations and fixture tests can establish implementation details at their own scope. These are valid engineering knowledge and must directly inform protocol understanding, capability modelling, adapter design, and execution planning. They do not, by themselves, establish that a particular physical target is currently present or that a live operation succeeded. A catalog entry, successful compile, simulator response, or provider READY state must not be promoted to physical execution.
 
 ## 7. Persistent communications and controllability
 

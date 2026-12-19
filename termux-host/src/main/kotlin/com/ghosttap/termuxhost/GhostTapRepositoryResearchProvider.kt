@@ -145,8 +145,9 @@ class GhostTapRepositoryResearchProvider(
                 snippet = sourceText,
                 source = name,
                 confidence = (0.72 + (matched * 0.03)).coerceAtMost(0.90),
-                evidence = "Retrieved from local Git mirror ref=$ref at commit=$commit; path=$path; line=$lineNumber; canonical=$canonicalBase/$path#L$lineNumber. Source text is reference evidence, not runtime verification.",
-                verified = false
+                evidence = "Verified exact repository source snapshot: ref=$ref; commit=$commit; path=$path; line=$lineNumber; canonical=$canonicalBase/$path#L$lineNumber. This establishes the source content and provenance; technical claims inherit the authority of the originating source and are not a live observation of a target.",
+                verified = true,
+                verificationScope = com.ghosttap.core.vnic.VnicVerificationScope.SOURCE_CONTENT
             )
         }.distinctBy { it.url }.take(3).toList()
     }
@@ -200,8 +201,9 @@ class GhostTapRepositoryResearchProvider(
                         snippet = sourceText,
                         source = name,
                         confidence = (0.68 + (matched * 0.02)).coerceAtMost(0.86),
-                        evidence = "Retrieved from historical commit=$sha; path=$path; line=$lineNumber; canonical=$canonical. This may be superseded source and is not runtime verification.",
-                        verified = false
+                        evidence = "Verified exact historical repository source snapshot: commit=$sha; path=$path; line=$lineNumber; canonical=$canonical. The source content and provenance are verified; this historical revision may be superseded and does not establish a currently present physical target.",
+                        verified = true,
+                        verificationScope = com.ghosttap.core.vnic.VnicVerificationScope.SOURCE_CONTENT
                     )
                 }
         }
