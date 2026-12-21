@@ -121,11 +121,15 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace :termux-host:installDist
           test -x termux-host/build/install/termux-host/bin/termux-host
+          mkdir -p app/src/main/assets
+          tar -czf app/src/main/assets/ghosttap-termux-vnic-host.tar.gz -C termux-host/build/install/termux-host .
+          test -s app/src/main/assets/ghosttap-termux-vnic-host.tar.gz
+          tar -tzf app/src/main/assets/ghosttap-termux-vnic-host.tar.gz | grep -Fq "bin/termux-host"
+          tar -tzf app/src/main/assets/ghosttap-termux-vnic-host.tar.gz | grep -Fq "lib/termux-host.jar"
 
       - name: Build Ghost Tap debug APK
         run: |
           chmod +x ./gradlew
-          # app/build.gradle.kts owns the single generated APK asset archive.
           ./gradlew --no-daemon --stacktrace --rerun-tasks :app:assembleDebug
 
       - name: Upload Termux VNIC host distribution
