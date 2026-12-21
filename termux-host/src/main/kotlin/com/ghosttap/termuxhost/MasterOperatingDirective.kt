@@ -27,7 +27,7 @@ data class MasterOperatingDirective private constructor(
         .put("loadedBeforeHostStart", true)
 
     companion object {
-        const val EXPECTED_SHA256 = "3601be38786f941e5284882cca3db70e2fc39b827946a301982ed67982ff1f94"
+        const val EXPECTED_SHA256 = "c4d9f2e126a250a02278536af91c5e66ba783efd8ac4848ff13c7e2a0ccf26ce"
         private const val REQUIRED_HEADING = "TERMUX MASTER OPERATING DIRECTIVE"
 
         fun load(home: Path): MasterOperatingDirective {
