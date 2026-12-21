@@ -128,6 +128,7 @@ jobs:
           grep -Fq "bin/termux-host" /tmp/ghosttap-vnic-host-files.txt
           grep -Fq "lib/termux-host.jar" /tmp/ghosttap-vnic-host-files.txt
 
+      # Package the staged VNIC host archive from the generated Android asset source set.
       - name: Build Ghost Tap debug APK
         run: |
           chmod +x ./gradlew
