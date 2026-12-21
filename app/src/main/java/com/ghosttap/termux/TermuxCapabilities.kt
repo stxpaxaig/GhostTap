@@ -92,6 +92,53 @@ data class TermuxCapability(
     val enabled: Boolean = true
 )
 
+
+data class TermuxInventory(
+    val executables: List<Pair<String, String>>,
+    val packages: List<String>,
+    val runtimes: Map<String, String>
+) {
+    val executableNames: Set<String> get() = executables.map { it.first }.toSet()
+}
+
+/** Read-only, helper-free Termux inventory. Emits versioned TSV records. */
+fun buildTermuxInventoryCommand(): String {
+    val d = "$"
+    return "printf 'GTINV1\\n'; " +
+        "compgen -c | LC_ALL=C sort -u | while IFS= read -r name; do " +
+        "path=\$(type -P \"" + d + "name\" 2>/dev/null || true); " +
+        "if [ -n \"" + d + "path\" ]; then printf 'BIN\\t%s\\t%s\\n' \"" + d + "name\" \"" + d + "path\"; fi; " +
+        "done; " +
+        "dpkg-query -W -f='PKG\\t\${binary:Package}\\n' 2>/dev/null || true; " +
+        "for runtime in python3 node ruby php java clang gcc; do " +
+        "path=\$(type -P \"" + d + "runtime\" 2>/dev/null || true); " +
+        "if [ -n \"" + d + "path\" ]; then " +
+        "version=\$(\"" + d + "path\" --version 2>&1 | head -n 1 | tr '\\t\\r\\n' '   '); " +
+        "printf 'RT\\t%s\\t%s\\n' \"" + d + "runtime\" \"" + d + "version\"; fi; " +
+        "done"
+}
+
+/** Parses the bounded GTINV1 TSV inventory; unknown tools are retained. */
+fun parseTermuxInventory(raw: String): TermuxInventory? {
+    if (raw.length > 2_000_000) return null
+    val lines = raw.lineSequence().toList()
+    if (lines.firstOrNull()?.trim() != "GTINV1") return null
+    val executables = linkedSetOf<Pair<String, String>>()
+    val packages = linkedSetOf<String>()
+    val runtimes = linkedMapOf<String, String>()
+    lines.drop(1).forEach { line ->
+        val fields = line.split('\\t', limit = 3)
+        when (fields.firstOrNull()) {
+            "BIN" -> if (fields.size == 3 && fields[1].isNotBlank() && fields[2].startsWith("/")) {
+                executables.add(fields[1] to fields[2])
+            }
+            "PKG" -> if (fields.size == 2 && fields[1].isNotBlank()) packages.add(fields[1])
+            "RT" -> if (fields.size == 3 && fields[1].isNotBlank()) runtimes[fields[1]] = fields[2].take(300)
+        }
+    }
+    return TermuxInventory(executables.toList(), packages.toList(), runtimes)
+}
+
 object TermuxRegistry {
 
     /** The probe script id — the only internal script that checks tools. */
