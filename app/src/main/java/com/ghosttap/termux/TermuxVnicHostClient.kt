@@ -34,6 +34,7 @@ class TermuxVnicHostClient(
     companion object {
         const val API_VERSION = 1
         const val DEFAULT_PORT = 18765
+        const val MASTER_DIRECTIVE_SHA256 = "3601be38786f941e5284882cca3db70e2fc39b827946a301982ed67982ff1f94"
         private val JSON = "application/json; charset=utf-8".toMediaType()
     }
 
@@ -54,6 +55,16 @@ class TermuxVnicHostClient(
         val output: String = "",
         val error: String = ""
     )
+
+    /** Verify the Termux host loaded the exact operator-approved master directive before attaching providers. */
+    suspend fun directiveStatus(): JSONObject = get("/v1/directive/status").also { response ->
+        require(response.optString("state") == "LOADED_AND_VALIDATED") {
+            "Termux host has not validated the master operating directive."
+        }
+        require(response.optString("sha256") == MASTER_DIRECTIVE_SHA256) {
+            "Termux host master directive fingerprint does not match the approved directive."
+        }
+    }
 
     /** Synchronize the canonical Android capability descriptors; executable lambdas never leave Android. */
     suspend fun syncCapabilities(): JSONObject {
