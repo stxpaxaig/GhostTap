@@ -40,6 +40,8 @@ import com.ghosttap.termux.ScriptOrigin
 import com.ghosttap.termux.parseLibraryJson
 import com.ghosttap.termux.parseProbeToolsJson
 import com.ghosttap.termux.buildTermuxProbeCommand
+import com.ghosttap.termux.buildTermuxInventoryCommand
+import com.ghosttap.termux.parseTermuxInventory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -113,6 +115,14 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
     var statusLine by mutableStateOf("Checking Termux…")
         private set
     var capabilities by mutableStateOf<List<TermuxCapability>>(TermuxRegistry.defaultCapabilities())
+        private set
+    var inventoryExecutables by mutableStateOf<List<Pair<String, String>>>(emptyList())
+        private set
+    var inventoryPackages by mutableStateOf<List<String>>(emptyList())
+        private set
+    var inventoryRuntimes by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+    var inventoryVerified by mutableStateOf(false)
         private set
     var runs by mutableStateOf<List<TermuxRun>>(emptyList())
         private set
@@ -824,24 +834,30 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
 
     // ----- Capabilities -----
 
-    /** Runs a helper-free live probe through Termux RUN_COMMAND. */
+    /** Runs a dynamic, read-only inventory through native Termux RUN_COMMAND. */
     fun runProbe() {
-        val toolNames = TermuxRegistry.defaultCapabilities().flatMap { it.probeTools }.distinct()
-        val command = buildTermuxProbeCommand(toolNames)
-        runFreeCommand(command, timeoutMs = 45_000L) { run ->
-            val raw = run.stdout.trim()
-            val parsed = parseProbeToolsJson(raw)
+        runFreeCommand(buildTermuxInventoryCommand(), timeoutMs = 90_000L) { run ->
+            val inventory = parseTermuxInventory(run.stdout)
             viewModelScope.launch(Dispatchers.Main) {
-                if (run.state == TermuxRunState.DONE && parsed != null) {
+                if (run.state == TermuxRunState.DONE && inventory != null) {
+                    inventoryExecutables = inventory.executables
+                    inventoryPackages = inventory.packages
+                    inventoryRuntimes = inventory.runtimes
+                    inventoryVerified = true
+                    val knownTools = TermuxRegistry.defaultCapabilities().flatMap { it.probeTools }.distinct()
+                    // Preserve every legacy family ID and its YES/NO semantics.
+                    val legacyJson = knownTools.joinToString(",", "{", "}") { name ->
+                        "\"" + name + "\":" + (name in inventory.executableNames).toString()
+                    }
                     val enabled = settings.capabilityEnabled
-                    capabilities = TermuxRegistry.applyProbeResult(capabilities, raw)
+                    capabilities = TermuxRegistry.applyProbeResult(capabilities, legacyJson)
                         .map { it.copy(enabled = enabled[it.id] ?: true) }
                     statusLine = capabilitySummary()
                     runCatching {
                         ProviderRuntimeRegistry.transition(
                             "android.peer.termux",
                             ProviderRuntimeState.READY,
-                            "Live Termux probe completed: ${capabilities.count { it.state == TermuxCapabilityState.YES && it.enabled }} enabled capabilities."
+                            "Read-only Termux inventory completed: ${inventory.executables.size} executable entries, ${inventory.packages.size} installed packages; ${capabilities.count { it.state == TermuxCapabilityState.YES && it.enabled }} legacy families mapped as present."
                         )
                         val irReady = capabilities.any {
                             it.id == "termux-api" && it.state == TermuxCapabilityState.YES && it.enabled
@@ -849,16 +865,17 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
                         ProviderRuntimeRegistry.transition(
                             "android.infrared.consumer-ir",
                             if (irReady) ProviderRuntimeState.INITIALIZED else ProviderRuntimeState.DEGRADED,
-                            if (irReady) "Termux:API is confirmed; physical Consumer IR emitter and frequency range are checked before each transmit."
-                            else "Termux:API was not confirmed by the live probe; no physical IR transmission is available."
+                            if (irReady) "Termux:API command presence is confirmed; physical Consumer IR emitter and frequency range are checked before each transmit."
+                            else "Termux:API command presence was not confirmed; physical IR transmission is not established."
                         )
                     }
                     viewModelScope.launch(Dispatchers.IO) {
-                        runCatching { historyStore.saveProbe(raw) }
+                        runCatching { historyStore.saveProbe(legacyJson) }
                     }
                 } else {
+                    inventoryVerified = false
                     capabilities = capabilities.map { it.copy(state = TermuxCapabilityState.COULD_NOT_CHECK) }
-                    statusLine = run.summary.ifBlank { "Termux capability probe did not return verifiable JSON." }
+                    statusLine = run.summary.ifBlank { "Termux inventory did not return a valid GTINV1 response." }
                     runCatching {
                         ProviderRuntimeRegistry.transition(
                             "android.peer.termux",
@@ -868,7 +885,7 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
                         ProviderRuntimeRegistry.transition(
                             "android.infrared.consumer-ir",
                             ProviderRuntimeState.DEGRADED,
-                            "Termux:API capability probe did not complete; Consumer IR availability is not established."
+                            "Termux inventory did not complete; Consumer IR availability is not established."
                         )
                     }
                 }
@@ -910,10 +927,9 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
             known.isEmpty() ->
                 "Termux answered, but none of the usual tools were found."
             else -> buildString {
-                append("Termux can do ${known.size} of ${capabilities.size} things: ")
-                append(known.joinToString(", ") { it.title.lowercase() })
-                append(".")
-                if (unknown > 0) append(" $unknown still unchecked.")
+                append("LIVE INVENTORY: ${inventoryExecutables.size} executable entries and ${inventoryPackages.size} installed packages. ")
+                append("${known.size} of ${capabilities.size} legacy capability families have matching tools present; this family count is not the total capability count.")
+                if (unknown > 0) append(" $unknown families still unchecked.")
             }
         }
     }
