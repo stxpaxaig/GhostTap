@@ -118,6 +118,7 @@ jobs:
       - name: Stage Termux VNIC host as an APK source asset
         run: |
           set -euo pipefail
+          chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace :termux-host:installDist
           mkdir -p app/src/main/assets
           tar -czf app/src/main/assets/ghosttap-termux-vnic-host.tar.gz \
