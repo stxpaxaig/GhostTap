@@ -71,6 +71,19 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
     private val historyStore = TermuxHistoryStore(appContext)
     private val execution = TermuxExecutionManager()
     private var vnicProviderWorkerJob: kotlinx.coroutines.Job? = null
+    @Volatile private var activeVnicHostClient: com.ghosttap.termux.TermuxVnicHostClient? = null
+
+    // Evidence-backed diagnostics; local listener health is not VNIC health.
+    var localBridgeDiagnostic by mutableStateOf("NOT TESTED")
+        private set
+    var hostDiagnostic by mutableStateOf("NOT CHECKED")
+        private set
+    var directiveDiagnostic by mutableStateOf("NOT CHECKED")
+        private set
+    var providerDiagnostic by mutableStateOf("NOT ATTACHED")
+        private set
+    var lastBridgeDiagnosticAt by mutableStateOf("—")
+        private set
 
     private val bridge = TermuxBridge(
         onMessage = { message -> onBridgeMessage(message) },
@@ -322,6 +335,7 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
                 .getOrElse { com.ghosttap.termux.TermuxVnicHostInstaller.InstallResult(false, it.message ?: "Host startup failed.") }
             if (hostStart.ok) {
                 val hostClient = com.ghosttap.termux.TermuxVnicHostClient(hostStart.token)
+                activeVnicHostClient = hostClient
                 val hostResponded = withTimeoutOrNull(8_000L) {
                     repeat(8) {
                         val response = runCatching { hostClient.status() }.getOrNull()
@@ -332,14 +346,20 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
                 } ?: false
                 if (hostResponded) {
                     vnicProviderWorkerJob?.cancel()
+                    hostDiagnostic = "AUTHENTICATED HOST STATUS RESPONDED"
                     val worker = com.ghosttap.termux.TermuxVnicProviderWorker(hostClient) { line ->
-                        setStatus(line)
+                        viewModelScope.launch(Dispatchers.Main) {
+                            providerDiagnostic = line
+                            statusLine = line
+                        }
                     }
                     vnicProviderWorkerJob = worker.start(viewModelScope)
                 } else {
+                    hostDiagnostic = "NO AUTHENTICATED RESPONSE — host process start is not proof of health"
                     setStatus("Termux host launch was requested, but its authenticated health endpoint has not answered yet. Check the Termux host log.")
                 }
             } else {
+                hostDiagnostic = "START FAILED: ${hostStart.summary}"
                 setStatus("Termux VNIC host is not running yet: ${hostStart.summary}")
             }
             runProbe()
@@ -426,6 +446,56 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
             if (ok) "The link is up and answered — Ghost Tap is listening on this phone only."
             else "The link started but didn't answer. Try again."
         )
+    }
+
+
+    /**
+     * Layered diagnostic: local listener, authenticated Termux host,
+     * and directive validation. Provider attachment/heartbeat is reported
+     * independently by the persistent worker.
+     */
+    fun runFullBridgeCheck() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+                .format(java.util.Date())
+            val local = bridgeHealthCheck()
+            withContext(Dispatchers.Main) {
+                localBridgeDiagnostic = if (local.ok) "PASS — ${local.summary}" else "FAIL — ${local.summary}"
+                lastBridgeDiagnosticAt = stamp
+            }
+
+            val host = activeVnicHostClient
+            if (host == null) {
+                withContext(Dispatchers.Main) {
+                    hostDiagnostic = "NOT CONNECTED — no authenticated Termux host client in this app session"
+                    directiveDiagnostic = "NOT CHECKED — host unavailable"
+                }
+                return@launch
+            }
+
+            try {
+                val status = host.status()
+                withContext(Dispatchers.Main) {
+                    hostDiagnostic = "PASS — authenticated /v1/android/status responded: ${status.toString().take(700)}"
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    hostDiagnostic = "FAIL — ${e.message ?: e.javaClass.simpleName}"
+                }
+                return@launch
+            }
+
+            try {
+                val directive = host.directiveStatus()
+                withContext(Dispatchers.Main) {
+                    directiveDiagnostic = "PASS — ${directive.optString("state")} · SHA-256 ${directive.optString("sha256")}"
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    directiveDiagnostic = "FAIL — ${e.message ?: e.javaClass.simpleName}"
+                }
+            }
+        }
     }
 
     /** Same as discoverTermux — the screen's "Check again" button. */
