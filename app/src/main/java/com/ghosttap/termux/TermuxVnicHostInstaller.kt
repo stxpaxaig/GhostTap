@@ -62,42 +62,42 @@ class TermuxVnicHostInstaller(
 
         val command = """
             set -eu
-            ARCHIVE="${'$'HOME/storage/downloads/GhostTap/$ARCHIVE_NAME"
-            ROOT="${'$'HOME/.ghosttap/vnic-host"
-            STATE="${'$'HOME/.ghosttap/vnic-state"
-            PIDFILE="${'$'HOME/.ghosttap/vnic-host.pid"
-            LOGFILE="${'$'HOME/.ghosttap/vnic-host.log"
-            [ -r "${'$'ARCHIVE" ] || { echo "HOST_INSTALL_BLOCKED: Archive missing at ${'$'ARCHIVE. Check Termux shared Downloads access."; exit 21; }
+            ARCHIVE="${'$'}HOME/storage/downloads/GhostTap/$ARCHIVE_NAME"
+            ROOT="${'$'}HOME/.ghosttap/vnic-host"
+            STATE="${'$'}HOME/.ghosttap/vnic-state"
+            PIDFILE="${'$'}HOME/.ghosttap/vnic-host.pid"
+            LOGFILE="${'$'}HOME/.ghosttap/vnic-host.log"
+            [ -r "${'$'}ARCHIVE" ] || { echo "HOST_INSTALL_BLOCKED: Archive missing at ${'$'}ARCHIVE. Check Termux shared Downloads access."; exit 21; }
             command -v java >/dev/null 2>&1 || { echo "HOST_JAVA_MISSING: OpenJDK is not installed in Termux."; exit 22; }
             command -v sha256sum >/dev/null 2>&1 || { echo "HOST_SHA256_MISSING: sha256sum is required to verify the installed host archive."; exit 25; }
-            mkdir -p "${'$'ROOT" "${'$'STATE"
-            tar -xzf "${'$'ARCHIVE" -C "${'$'ROOT"
-            [ -x "${'$'ROOT/bin/termux-host" ] || chmod +x "${'$'ROOT/bin/termux-host"
-            [ -f "${'$'ROOT/lib/termux-host.jar" ] || { echo "HOST_ARCHIVE_INVALID: Expected host launcher/JAR not found after extraction."; exit 23; }
-            ARCHIVE_SHA="$(sha256sum "${'$'ARCHIVE" | awk '{print ${'$'1}'} )"
-            STAMP="${'$'ROOT/.archive.sha256"
-            if [ -f "${'$'PIDFILE" ] && kill -0 "$(cat "${'$'PIDFILE")" 2>/dev/null && [ -f "${'$'STAMP" ] && [ "$(cat "${'$'STAMP")" = "${'$'ARCHIVE_SHA" ]; then
-              echo "HOST_ALREADY_RUNNING pid=$(cat "${'$'PIDFILE") archive=${'$'ARCHIVE_SHA"
+            mkdir -p "${'$'}ROOT" "${'$'}STATE"
+            tar -xzf "${'$'}ARCHIVE" -C "${'$'}ROOT"
+            [ -x "${'$'}ROOT/bin/termux-host" ] || chmod +x "${'$'}ROOT/bin/termux-host"
+            [ -f "${'$'}ROOT/lib/termux-host.jar" ] || { echo "HOST_ARCHIVE_INVALID: Expected host launcher/JAR not found after extraction."; exit 23; }
+            ARCHIVE_SHA="$(sha256sum "${'$'}ARCHIVE" | awk '{print ${'$'}1}')"
+            STAMP="${'$'}ROOT/.archive.sha256"
+            if [ -f "${'$'}PIDFILE" ] && kill -0 "$(cat "${'$'}PIDFILE")" 2>/dev/null && [ -f "${'$'}STAMP" ] && [ "$(cat "${'$'}STAMP")" = "${'$'}ARCHIVE_SHA" ]; then
+              echo "HOST_ALREADY_RUNNING pid=$(cat "${'$'}PIDFILE") archive=${'$'}ARCHIVE_SHA"
             else
-              if [ -f "${'$'PIDFILE" ] && kill -0 "$(cat "${'$'PIDFILE")" 2>/dev/null; then
-                OLD_PID="$(cat "${'$'PIDFILE")"
-                kill "${'$'OLD_PID" 2>/dev/null || true
+              if [ -f "${'$'}PIDFILE" ] && kill -0 "$(cat "${'$'}PIDFILE")" 2>/dev/null; then
+                OLD_PID="$(cat "${'$'}PIDFILE")"
+                kill "${'$'}OLD_PID" 2>/dev/null || true
                 for attempt in $(seq 1 20); do
-                  kill -0 "${'$'OLD_PID" 2>/dev/null || break
+                  kill -0 "${'$'}OLD_PID" 2>/dev/null || break
                   sleep 0.25
                 done
-                kill -9 "${'$'OLD_PID" 2>/dev/null || true
+                kill -9 "${'$'}OLD_PID" 2>/dev/null || true
               fi
-              rm -f "${'$'PIDFILE"
-              nohup env GHOSTTAP_VNIC_TOKEN=$token GHOSTTAP_VNIC_PORT=$DEFAULT_PORT GHOSTTAP_VNIC_STATE_DIR="${'$'STATE" "${'$'ROOT/bin/termux-host" >> "${'$'LOGFILE" 2>&1 < /dev/null &
-              HOST_PID="${'$'!"
-              echo "${'$'HOST_PID" > "${'$'PIDFILE"
+              rm -f "${'$'}PIDFILE"
+              nohup env GHOSTTAP_VNIC_TOKEN=$token GHOSTTAP_VNIC_PORT=$DEFAULT_PORT GHOSTTAP_VNIC_STATE_DIR="${'$'}STATE" "${'$'}ROOT/bin/termux-host" >> "${'$'}LOGFILE" 2>&1 < /dev/null &
+              HOST_PID="${'$'}!"
+              echo "${'$'}HOST_PID" > "${'$'}PIDFILE"
               sleep 1
-              if kill -0 "${'$'HOST_PID" 2>/dev/null; then
-                printf '%s' "${'$'ARCHIVE_SHA" > "${'$'STAMP"
-                echo "HOST_START_REQUESTED pid=${'$'HOST_PID archive=${'$'ARCHIVE_SHA"
+              if kill -0 "${'$'}HOST_PID" 2>/dev/null; then
+                printf '%s' "${'$'}ARCHIVE_SHA" > "${'$'}STAMP"
+                echo "HOST_START_REQUESTED pid=${'$'}HOST_PID archive=${'$'}ARCHIVE_SHA"
               else
-                echo "HOST_EXITED: Host process stopped during startup; inspect ${'$'LOGFILE."
+                echo "HOST_EXITED: Host process stopped during startup; inspect ${'$'}LOGFILE."
                 exit 24
               fi
             fi
