@@ -1,6 +1,3 @@
-import org.gradle.api.tasks.bundling.Compression
-import org.gradle.api.tasks.bundling.Tar
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -58,28 +55,6 @@ android {
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
-    }
-}
-
-// Generate the VNIC host archive as a declared Gradle output and register its
-// directory as an Android asset source.
-val stageTermuxVnicHostAssets by tasks.registering(Tar::class) {
-    dependsOn(":termux-host:installDist")
-    archiveFileName.set("ghosttap-termux-vnic-host.tar.gz")
-    compression = Compression.GZIP
-    destinationDirectory.set(layout.buildDirectory.dir("generated/ghosttapVnicAssets"))
-    from(project(":termux-host").layout.buildDirectory.dir("install/termux-host"))
-}
-
-android.sourceSets.getByName("main").assets.srcDir(
-    stageTermuxVnicHostAssets.flatMap { it.destinationDirectory }
-)
-
-// Android variant tasks are registered after project configuration. Configure
-// matching tasks lazily so this dependency applies without querying a task too early.
-tasks.configureEach {
-    if (name == "mergeDebugAssets") {
-        dependsOn(stageTermuxVnicHostAssets)
     }
 }
 
