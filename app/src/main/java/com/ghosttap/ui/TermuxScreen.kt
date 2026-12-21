@@ -142,12 +142,12 @@ fun TermuxScreen(
             }
             if (viewModel.inventoryExecutables.isNotEmpty()) {
                 Text("DETECTED EXECUTABLES (first 80):", color = Accent, fontFamily = FontFamily.Monospace)
-                Text(viewModel.inventoryExecutables.take(80).joinToString("\\n") { "${it.first}  ${it.second}" },
+                Text(viewModel.inventoryExecutables.take(80).joinToString("\n") { "${it.first}  ${it.second}" },
                     color = Dim, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             }
             if (viewModel.inventoryPackages.isNotEmpty()) {
                 Text("INSTALLED PACKAGES (first 80):", color = Accent, fontFamily = FontFamily.Monospace)
-                Text(viewModel.inventoryPackages.take(80).joinToString("\\n"),
+                Text(viewModel.inventoryPackages.take(80).joinToString("\n"),
                     color = Dim, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             }
             Text(
