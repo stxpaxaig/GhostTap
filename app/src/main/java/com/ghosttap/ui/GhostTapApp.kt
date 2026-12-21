@@ -738,6 +738,17 @@ fun GhostTapApp(
                         onClearCommand = { clearDoItCommand() },
                         showTermuxSetup = termuxSetupNeeded,
                         onTermuxSetup = { setupTermuxFromStatusLine() },
+                        termuxInstalled = termuxViewModel.termuxInstalled,
+                        termuxPermission = termuxViewModel.hasRunPermission,
+                        termuxBridge = termuxViewModel.bridgeRunning,
+                        termuxHostState = termuxViewModel.hostDiagnostic,
+                        termuxProviderState = termuxViewModel.providerDiagnostic,
+                        shizukuInstalled = shizukuViewModel.managerInstalled,
+                        shizukuBinder = shizukuViewModel.binderConnected,
+                        shizukuPermission = shizukuViewModel.permissionGranted,
+                        shizukuService = shizukuViewModel.serviceConnected,
+                        shizukuPrivilege = shizukuViewModel.privilege,
+
                         onConnect = viewModel::connectBle,
                         // ZERO-CONFIG FIX (2026-11-06): a disconnect
                         // tapped on the home row is the user's call —
@@ -1315,6 +1326,97 @@ private fun GhostControlTile(
     }
 }
 
+@Composable
+private fun SystemFabricPanel(
+    termuxInstalled: Boolean,
+    termuxPermission: Boolean,
+    termuxBridge: Boolean,
+    termuxHostState: String,
+    termuxProviderState: String,
+    shizukuInstalled: Boolean,
+    shizukuBinder: Boolean,
+    shizukuPermission: Boolean,
+    shizukuService: Boolean,
+    shizukuPrivilege: String,
+    bluetoothEnabled: Boolean,
+    onOpenTermux: () -> Unit,
+    onOpenAndroid: () -> Unit
+) {
+    val termuxState = when {
+        !termuxInstalled -> "NOT INSTALLED"
+        !termuxPermission -> "PERMISSION NEEDED"
+        termuxHostState.startsWith("PASS") -> "HOST RESPONDING"
+        termuxBridge -> "LOCAL BRIDGE ONLY"
+        else -> "STARTING / CHECK REQUIRED"
+    }
+    val androidState = when {
+        !shizukuInstalled -> "SHIZUKU NOT INSTALLED"
+        !shizukuBinder -> "SERVICE NOT CONNECTED"
+        !shizukuPermission -> "PERMISSION NEEDED"
+        shizukuService -> "PRIVILEGED SERVICE READY"
+        else -> "BINDER CONNECTED"
+    }
+    Column(
+        Modifier.fillMaxWidth()
+            .background(Color(0xFF091510), RoundedCornerShape(16.dp))
+            .border(1.dp, Accent.copy(alpha = 0.42f), RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("GHOST TAP SYSTEM FABRIC", color = Accent,
+                    fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleMedium)
+                Text("One operating interface · native Android + Termux host",
+                    color = Dim, style = MaterialTheme.typography.bodySmall)
+            }
+            Text("LIVE", color = Accent, fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.labelSmall)
+        }
+        Column(
+            Modifier.fillMaxWidth().background(Color(0xFF101A15), RoundedCornerShape(11.dp))
+                .clickable(onClick = onOpenTermux).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("TERMUX · VNIC EXECUTION HOST", color = Color.White,
+                    fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelLarge)
+                Text(termuxState, color = if (termuxState == "HOST RESPONDING") Accent else Cyan,
+                    fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+            }
+            Text("App ${if (termuxInstalled) "present" else "missing"}  ·  RUN_COMMAND ${if (termuxPermission) "granted" else "not granted"}  ·  local bridge ${if (termuxBridge) "running" else "stopped"}",
+                color = Dim, style = MaterialTheme.typography.bodySmall)
+            Text("Host: $termuxHostState", color = Dim, style = MaterialTheme.typography.bodySmall,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("Android provider: $termuxProviderState", color = Dim,
+                style = MaterialTheme.typography.bodySmall, maxLines = 2,
+                overflow = TextOverflow.Ellipsis)
+            Text("OPEN TERMUX / HOST CONTROLS  →", color = Accent,
+                fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+        }
+        Column(
+            Modifier.fillMaxWidth().background(Color(0xFF101A15), RoundedCornerShape(11.dp))
+                .clickable(onClick = onOpenAndroid).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("ANDROID · NATIVE ACCESS LAYER", color = Color.White,
+                    fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelLarge)
+                Text(androidState, color = if (shizukuService) Accent else Cyan,
+                    fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+            }
+            Text("Bluetooth ${if (bluetoothEnabled) "on" else "off"}  ·  Shizuku ${if (shizukuInstalled) "present" else "missing"}  ·  Binder ${if (shizukuBinder) "connected" else "disconnected"}",
+                color = Dim, style = MaterialTheme.typography.bodySmall)
+            Text("Permission ${if (shizukuPermission) "granted" else "not granted"}  ·  Service ${if (shizukuService) "connected" else "not connected"}  ·  Privilege $shizukuPrivilege",
+                color = Dim, style = MaterialTheme.typography.bodySmall)
+            Text("OPEN ANDROID ACCESS CONTROLS  →", color = Accent,
+                fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HomeScreen(
@@ -1375,6 +1477,16 @@ private fun HomeScreen(
     // when Termux is ready.
     showTermuxSetup: Boolean = false,
     onTermuxSetup: (() -> Unit)? = null,
+    termuxInstalled: Boolean = false,
+    termuxPermission: Boolean = false,
+    termuxBridge: Boolean = false,
+    termuxHostState: String = "NOT CHECKED",
+    termuxProviderState: String = "NOT ATTACHED",
+    shizukuInstalled: Boolean = false,
+    shizukuBinder: Boolean = false,
+    shizukuPermission: Boolean = false,
+    shizukuService: Boolean = false,
+    shizukuPrivilege: String = "UNKNOWN",
     onConnect: (String) -> Unit,
     onDisconnect: (String) -> Unit,
     // Package 5 (A-30) — the last software file picked, offered as one
@@ -1425,13 +1537,21 @@ private fun HomeScreen(
             }
         }
 
-        TerminalButton("TERMUX WORKSPACE · APP CONNECTION & COMMANDS") {
-            onOpenRoute?.invoke("termux")
-        }
-
-        TerminalButton("SHIZUKU / SUI · ANDROID PRIVILEGED BACKEND") {
-            onOpenRoute?.invoke("shizuku")
-        }
+        SystemFabricPanel(
+            termuxInstalled = termuxInstalled,
+            termuxPermission = termuxPermission,
+            termuxBridge = termuxBridge,
+            termuxHostState = termuxHostState,
+            termuxProviderState = termuxProviderState,
+            shizukuInstalled = shizukuInstalled,
+            shizukuBinder = shizukuBinder,
+            shizukuPermission = shizukuPermission,
+            shizukuService = shizukuService,
+            shizukuPrivilege = shizukuPrivilege,
+            bluetoothEnabled = btEnabled,
+            onOpenTermux = { onOpenRoute?.invoke("termux") },
+            onOpenAndroid = { onOpenRoute?.invoke("shizuku") }
+        )
 
         TaskWorkspacePanel(
             session = activeTaskSession,
