@@ -100,7 +100,8 @@ class TermuxVnicHostInstaller(
                 echo "HOST_EXITED: Host process stopped during startup; inspect ${'$'LOGFILE."
                 exit 24
               fi
-            fi        """.trimIndent()
+            fi
+        """.trimIndent()
 
         val outcome = runCatching { runCommand(command) }
             .getOrElse { return InstallResult(false, "Termux RUN_COMMAND failed while launching the VNIC host: ${it.message}") }
