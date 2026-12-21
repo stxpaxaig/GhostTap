@@ -126,10 +126,10 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.UUID
 
-internal val Bg = Color(0xFF050505)
-private val Panel = Color(0xFF101010)
-internal val Accent = Color(0xFF44FF99)
-internal val Dim = Color(0xFF7AFFC4)
+internal val Bg = Color(0xFF070C12)
+private val Panel = Color(0xFF101923)
+internal val Accent = Color(0xFF72E6C2)
+internal val Dim = Color(0xFFA9BAC8)
 
 @Composable
 fun GhostTapApp(
@@ -5442,10 +5442,10 @@ internal fun TerminalButton(text: String, onClick: () -> Unit, enabled: Boolean 
         enabled = enabled,
         // UI REDESIGN (2026-11-17) — one button style everywhere:
         // dark fill, neon-green edge, rounded corners.
-        border = BorderStroke(1.dp, Accent.copy(alpha = 0.45f)),
-        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, Color(0xFF365264)),
+        shape = RoundedCornerShape(9.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color(0xFF161616),
+            containerColor = Color(0xFF15232D),
             contentColor = Accent
         )
     ) {
@@ -5458,14 +5458,12 @@ internal fun PanelBox(title: String, content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Panel, RoundedCornerShape(8.dp))
-            // UI REDESIGN (2026-11-17) — one panel style everywhere:
-            // dark fill, faint neon-green edge.
-            .border(1.dp, Accent.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
-            .padding(10.dp)
+             .background(Panel, RoundedCornerShape(12.dp))
+            .border(1.dp, Color(0xFF2A3B49), RoundedCornerShape(12.dp))
+            .padding(14.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, color = Accent, fontFamily = FontFamily.Monospace, maxLines = 1)
+            Text(title.uppercase(), color = Accent, fontFamily = FontFamily.Monospace, maxLines = 1, style = MaterialTheme.typography.labelLarge)
         }
         Spacer(modifier = Modifier.height(6.dp))
         content()
