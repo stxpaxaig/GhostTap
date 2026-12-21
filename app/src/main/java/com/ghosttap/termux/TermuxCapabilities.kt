@@ -127,7 +127,7 @@ fun parseTermuxInventory(raw: String): TermuxInventory? {
     val packages = linkedSetOf<String>()
     val runtimes = linkedMapOf<String, String>()
     lines.drop(1).forEach { line ->
-        val fields = line.split('\\t', limit = 3)
+        val fields = line.split('\t', limit = 3)
         when (fields.firstOrNull()) {
             "BIN" -> if (fields.size == 3 && fields[1].isNotBlank() && fields[2].startsWith("/")) {
                 executables.add(fields[1] to fields[2])
