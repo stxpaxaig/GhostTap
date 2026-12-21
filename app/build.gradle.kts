@@ -72,7 +72,9 @@ tasks.register("verifyTermuxVnicHostAsset") {
         }
     }
 }
-tasks.named("preBuild").configure {
+// Only Android asset merging requires the generated host archive. Keeping this
+// check off preBuild allows JVM-only unit tests to run without packaging inputs.
+tasks.named("mergeDebugAssets").configure {
     dependsOn("verifyTermuxVnicHostAsset")
 }
 
