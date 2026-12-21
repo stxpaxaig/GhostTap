@@ -1,3 +1,6 @@
+import org.gradle.api.tasks.bundling.Compression
+import org.gradle.api.tasks.bundling.Tar
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -72,6 +75,28 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+}
+
+
+// Package the Termux VNIC host as a declared Gradle-generated Android asset.
+// This makes the archive an explicit input to mergeDebugAssets instead of
+// creating it outside Gradle immediately before the APK build.
+val packageTermuxVnicHostAsset by tasks.registering(Tar::class) {
+    dependsOn(":termux-host:installDist")
+    archiveFileName.set("ghosttap-termux-vnic-host.tar.gz")
+    compression = Compression.GZIP
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+    destinationDirectory.set(layout.buildDirectory.dir("generated/termuxHostAssets"))
+    from(project(":termux-host").layout.buildDirectory.dir("install/termux-host"))
+}
+
+android.sourceSets.getByName("main").assets.srcDir(
+    layout.buildDirectory.dir("generated/termuxHostAssets")
+)
+
+tasks.named("mergeDebugAssets").configure {
+    dependsOn(packageTermuxVnicHostAsset)
 }
 
 dependencies {
