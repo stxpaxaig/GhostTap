@@ -58,6 +58,19 @@ android {
     }
 }
 
+// The workflow creates this archive after building the Termux host. Copy it into
+// a dedicated generated Android asset source directory before asset merging.
+val stageTermuxVnicHostAsset = tasks.register<Copy>("stageTermuxVnicHostAsset") {
+    from(rootProject.file("app/src/main/assets/ghosttap-termux-vnic-host.tar.gz"))
+    into(layout.buildDirectory.dir("generated/ghosttapVnicAssets"))
+}
+android.sourceSets.getByName("main").assets.srcDir(
+    layout.buildDirectory.dir("generated/ghosttapVnicAssets")
+)
+tasks.named("preBuild").configure {
+    dependsOn(stageTermuxVnicHostAsset)
+}
+
 dependencies {
     implementation(project(":vnic-core"))
     val composeBom = platform("androidx.compose:compose-bom:2024.06.00")
