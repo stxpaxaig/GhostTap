@@ -115,11 +115,20 @@ jobs:
           cp app/src/main/assets/esp32-v3-rom-app.bin ../app/src/main/assets/
           test -s ../app/src/main/assets/virtualesp32-test-micropython-4mb.bin
 
+      - name: Stage Termux VNIC host as an APK source asset
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace :termux-host:installDist
+          mkdir -p app/src/main/assets
+          tar -czf app/src/main/assets/ghosttap-termux-vnic-host.tar.gz \
+            -C termux-host/build/install/termux-host .
+          test -s app/src/main/assets/ghosttap-termux-vnic-host.tar.gz
+
       - name: Build Ghost Tap debug APK
         run: |
           chmod +x ./gradlew
-          # app/build.gradle.kts declares the host archive as a generated
-          # Android asset and wires it into mergeDebugAssets.
+          # The verified host archive is staged directly in the app's
+          # source assets before Android's asset merge runs.
           ./gradlew --no-daemon --stacktrace --rerun-tasks :app:assembleDebug
 
       - name: Upload Termux VNIC host distribution
