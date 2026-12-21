@@ -79,8 +79,7 @@ android {
 
 
 // Package the Termux VNIC host as a declared Gradle-generated Android asset.
-// This makes the archive an explicit input to mergeDebugAssets instead of
-// creating it outside Gradle immediately before the APK build.
+// This makes the archive an explicit input to the Android asset merge.
 val packageTermuxVnicHostAsset by tasks.registering(Tar::class) {
     dependsOn(":termux-host:installDist")
     archiveFileName.set("ghosttap-termux-vnic-host.tar.gz")
@@ -95,8 +94,13 @@ android.sourceSets.getByName("main").assets.srcDir(
     layout.buildDirectory.dir("generated/termuxHostAssets")
 )
 
-tasks.named("mergeDebugAssets").configure {
-    dependsOn(packageTermuxVnicHostAsset)
+// Android variant tasks are created lazily by the Android Gradle Plugin.
+// Configure the matching task when it appears instead of looking it up
+// during project configuration, when mergeDebugAssets may not exist yet.
+tasks.configureEach {
+    if (name == "mergeDebugAssets") {
+        dependsOn(packageTermuxVnicHostAsset)
+    }
 }
 
 dependencies {
