@@ -113,6 +113,46 @@ class TermuxCapabilitiesTest {
         assertEquals(TermuxCapabilityState.YES, updated.first { it.id == "wireless-audit" }.state)
     }
     @Test
+    fun dynamicInventoryParserRetainsUnknownToolsPackagesAndRuntimeVersions() {
+        val parsed = parseTermuxInventory(
+            "GTINV1\\n" +
+                "BIN\\tnew-radio-tool\\t/data/data/com.termux/files/usr/bin/new-radio-tool\\n" +
+                "BIN\\tpython3\\t/data/data/com.termux/files/usr/bin/python3\\n" +
+                "BIN\\tpython3\\t/data/data/com.termux/files/usr/bin/python3\\n" +
+                "PKG\\tnew-radio-package\\n" +
+                "PKG\\tpython\\n" +
+                "RT\\tpython3\\tPython 3.12.1\\n"
+        )
+        assertNotNull(parsed)
+        assertEquals(2, parsed!!.executables.size)
+        assertTrue(parsed.executableNames.contains("new-radio-tool"))
+        assertEquals(listOf("new-radio-package", "python"), parsed.packages)
+        assertEquals("Python 3.12.1", parsed.runtimes["python3"])
+    }
+
+    @Test
+    fun dynamicInventoryParserRejectsBadHeadersAndUnsafePaths() {
+        assertNull(parseTermuxInventory("not an inventory"))
+        val parsed = parseTermuxInventory(
+            "GTINV1\\nBIN\\tbad\\trelative/path\\nPKG\\t\\nRT\\tnode\\tNode v22\\n"
+        )
+        assertNotNull(parsed)
+        assertTrue(parsed!!.executables.isEmpty())
+        assertTrue(parsed.packages.isEmpty())
+        assertEquals("Node v22", parsed.runtimes["node"])
+    }
+
+    @Test
+    fun dynamicInventoryCommandDoesNotRequireUsbOrHelperScripts() {
+        val command = buildTermuxInventoryCommand()
+        assertTrue(command.contains("compgen -c"))
+        assertTrue(command.contains("dpkg-query"))
+        assertTrue(command.contains("GTINV1"))
+        assertFalse(command.contains("ghosttap-probe.sh"))
+        assertFalse(command.contains("usb"))
+    }
+
+    @Test
     fun directProbeCommandIsHelperFreeAndOnlyEmbedsValidExecutableNames() {
         val command = buildTermuxProbeCommand(listOf("python3", "bash", "nmap", "bad;touch"))
         assertTrue(command.contains("for tool in python3 bash nmap"))
