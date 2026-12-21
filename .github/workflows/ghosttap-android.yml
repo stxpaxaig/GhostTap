@@ -125,7 +125,7 @@ jobs:
           # The host archive is generated immediately before the APK build.
           # Clean the app build outputs so AGP cannot reuse an asset snapshot
           # from before the archive existed in src/main/assets.
-          ./gradlew --no-daemon --stacktrace :app:clean :app:assembleDebug
+          ./gradlew --no-daemon --stacktrace --rerun-tasks :app:assembleDebug
 
       - name: Upload Termux VNIC host distribution
         if: success()
