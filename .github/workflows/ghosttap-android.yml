@@ -128,7 +128,7 @@ jobs:
           mkdir -p "$HOST_ASSET_DIR"
           tar -czf "$HOST_ASSET_DIR/ghosttap-termux-vnic-host.tar.gz" -C termux-host/build/install/termux-host .
           test -s "$HOST_ASSET_DIR/ghosttap-termux-vnic-host.tar.gz"
-          tar -tzf app/src/main/assets/ghosttap-termux-vnic-host.tar.gz > /tmp/ghosttap-vnic-host-files.txt
+          tar -tzf "$HOST_ASSET_DIR/ghosttap-termux-vnic-host.tar.gz" > /tmp/ghosttap-vnic-host-files.txt
           grep -Fq "bin/termux-host" /tmp/ghosttap-vnic-host-files.txt
           grep -Fq "lib/termux-host.jar" /tmp/ghosttap-vnic-host-files.txt
 
