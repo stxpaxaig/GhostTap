@@ -144,6 +144,7 @@ jobs:
           grep -Fq "lib/termux-host.jar" /tmp/ghosttap-host-archive-files.txt
           echo "APK contains the complete Termux VNIC host archive and expected launcher/JAR"
           mkdir -p /tmp/ghosttap-dex /tmp/ghosttap-libs
+          unzip -j "$APK" "classes*.dex" -d /tmp/ghosttap-dex >/dev/null
           DEXDUMP="$ANDROID_SDK_ROOT/build-tools/34.0.0/dexdump"
           "$DEXDUMP" -f /tmp/ghosttap-dex/classes*.dex > /tmp/ghosttap-dexdump.txt
           grep -Fq "Ldev/virtualesp32/C6SimulationService;" /tmp/ghosttap-dexdump.txt
