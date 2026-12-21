@@ -74,9 +74,30 @@ fun TermuxScreen(
                 TerminalButton("CHECK / CONNECT") { viewModel.checkAgain() }
                 TerminalButton("OPEN TERMUX") { viewModel.openTermux() }
             }
-            TerminalButton("TEST BRIDGE") {
+            TerminalButton("TEST LOCAL LISTENER ONLY") {
                 viewModel.testBridgeNow()
             }
+        }
+
+        PanelBox("LIVE BRIDGE DIAGNOSTICS") {
+            Text("A local ping does not prove the Termux host or Android provider is attached.",
+                color = Dim, fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall)
+            Text("LOCAL GHOST TAP LISTENER", color = Accent, fontFamily = FontFamily.Monospace)
+            Text(viewModel.localBridgeDiagnostic, color = Dim, fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall)
+            Text("TERMUX VNIC HOST / AUTHENTICATED STATUS", color = Accent, fontFamily = FontFamily.Monospace)
+            Text(viewModel.hostDiagnostic, color = Dim, fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall)
+            Text("MASTER DIRECTIVE VALIDATION", color = Accent, fontFamily = FontFamily.Monospace)
+            Text(viewModel.directiveDiagnostic, color = Dim, fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall)
+            Text("ANDROID PROVIDER SESSION / HEARTBEAT", color = Accent, fontFamily = FontFamily.Monospace)
+            Text(viewModel.providerDiagnostic, color = Dim, fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall)
+            Text("Last diagnostic: " + viewModel.lastBridgeDiagnosticAt, color = Dim,
+                fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+            TerminalButton("RUN FULL BRIDGE CHECK") { viewModel.runFullBridgeCheck() }
         }
 
         PanelBox("ANDROID SYSTEM ACCESS") {
