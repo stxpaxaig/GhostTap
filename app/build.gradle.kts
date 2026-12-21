@@ -60,9 +60,20 @@ android {
 
 // The workflow creates this archive after building the Termux host. Copy it into
 // a dedicated generated Android asset source directory before asset merging.
+val termuxVnicHostArchive = rootProject.file("app/src/main/assets/ghosttap-termux-vnic-host.tar.gz")
 val stageTermuxVnicHostAsset = tasks.register<Copy>("stageTermuxVnicHostAsset") {
-    from(rootProject.file("app/src/main/assets/ghosttap-termux-vnic-host.tar.gz"))
+    from(termuxVnicHostArchive)
     into(layout.buildDirectory.dir("generated/ghosttapVnicAssets"))
+    // The archive is generated into the default assets directory by CI. Move
+    // its packaged copy to the generated source set so Android sees one copy.
+    doLast {
+        check(layout.buildDirectory.file("generated/ghosttapVnicAssets/ghosttap-termux-vnic-host.tar.gz").get().asFile.isFile) {
+            "Termux VNIC host archive was not staged"
+        }
+        check(termuxVnicHostArchive.delete()) {
+            "Could not remove the duplicate source-set copy of the staged VNIC archive"
+        }
+    }
 }
 android.sourceSets.getByName("main").assets.srcDir(
     layout.buildDirectory.dir("generated/ghosttapVnicAssets")
