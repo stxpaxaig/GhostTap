@@ -115,13 +115,13 @@ class TermuxCapabilitiesTest {
     @Test
     fun dynamicInventoryParserRetainsUnknownToolsPackagesAndRuntimeVersions() {
         val parsed = parseTermuxInventory(
-            "GTINV1\\n" +
-                "BIN\\tnew-radio-tool\\t/data/data/com.termux/files/usr/bin/new-radio-tool\\n" +
-                "BIN\\tpython3\\t/data/data/com.termux/files/usr/bin/python3\\n" +
-                "BIN\\tpython3\\t/data/data/com.termux/files/usr/bin/python3\\n" +
-                "PKG\\tnew-radio-package\\n" +
-                "PKG\\tpython\\n" +
-                "RT\\tpython3\\tPython 3.12.1\\n"
+            "GTINV1\n" +
+                "BIN\tnew-radio-tool\t/data/data/com.termux/files/usr/bin/new-radio-tool\n" +
+                "BIN\tpython3\t/data/data/com.termux/files/usr/bin/python3\n" +
+                "BIN\tpython3\t/data/data/com.termux/files/usr/bin/python3\n" +
+                "PKG\tnew-radio-package\n" +
+                "PKG\tpython\n" +
+                "RT\tpython3\tPython 3.12.1\n"
         )
         assertNotNull(parsed)
         assertEquals(2, parsed!!.executables.size)
@@ -134,7 +134,7 @@ class TermuxCapabilitiesTest {
     fun dynamicInventoryParserRejectsBadHeadersAndUnsafePaths() {
         assertNull(parseTermuxInventory("not an inventory"))
         val parsed = parseTermuxInventory(
-            "GTINV1\\nBIN\\tbad\\trelative/path\\nPKG\\t\\nRT\\tnode\\tNode v22\\n"
+            "GTINV1\nBIN\tbad\trelative/path\nPKG\t\nRT\tnode\tNode v22\n"
         )
         assertNotNull(parsed)
         assertTrue(parsed!!.executables.isEmpty())
