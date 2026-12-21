@@ -29,7 +29,8 @@ class TermuxVnicHostServer(
     private val port: Int,
     private val token: String,
     stateDirectory: Path,
-    private val repositoryWorkspace: GhostTapRepositoryWorkspace
+    private val repositoryWorkspace: GhostTapRepositoryWorkspace,
+    private val masterDirective: MasterOperatingDirective
 ) : AutoCloseable {
     companion object {
         const val API_VERSION = 1
@@ -75,8 +76,15 @@ class TermuxVnicHostServer(
                         .put("runtime", "Termux JVM VNIC")
                         .put("core", "shared-vnic-core")
                         .put("providerBridge", androidProviderBridge.status().optString("state"))
+                        .put("masterDirective", masterDirective.statusJson())
                         .put("capabilityCount", synchronized(lock) { capabilities.size })
                 )
+            }
+        }
+        server.createContext("/v1/directive/status") { exchange ->
+            handle(exchange) {
+                requireMethod(exchange, "GET")
+                json(masterDirective.statusJson())
             }
         }
         server.createContext("/v1/handshake") { exchange ->
@@ -232,6 +240,7 @@ class TermuxVnicHostServer(
                             .put("missingEvidenceGrade", JSONArray(compositionAudit.missingEvidenceGrade)))
                         .put("memoryCounts", JSONObject(memoryCounts.mapKeys { it.key.name }))
                         .put("providerBridge", androidProviderBridge.status().optString("state"))
+                        .put("masterDirective", masterDirective.statusJson())
                 )
             }
         }
