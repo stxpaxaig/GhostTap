@@ -126,11 +126,32 @@ fun TermuxScreen(
             }
         }
 
-        PanelBox("CAPABILITIES — VERIFIED BY PROBE") {
+        PanelBox("LIVE TERMUX INVENTORY / CAPABILITY MAP") {
             Text(viewModel.capabilitySummary(), color = Dim,
                 fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             Text(
-                "TOOLS FOUND means a matching command or functional check answered. It does not prove compatible radio, USB hardware, Android permissions, drivers, or device access.",
+                if (viewModel.inventoryVerified) "INVENTORY VERIFIED · ${viewModel.inventoryExecutables.size} EXECUTABLES · ${viewModel.inventoryPackages.size} PACKAGES"
+                else "LIVE INVENTORY NOT YET VERIFIED",
+                color = Accent, fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall
+            )
+            if (viewModel.inventoryRuntimes.isNotEmpty()) {
+                Text("RUNTIMES: " + viewModel.inventoryRuntimes.entries.joinToString(" · ") { "${it.key} ${it.value}" },
+                    color = Dim, fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            if (viewModel.inventoryExecutables.isNotEmpty()) {
+                Text("DETECTED EXECUTABLES (first 80):", color = Accent, fontFamily = FontFamily.Monospace)
+                Text(viewModel.inventoryExecutables.take(80).joinToString("\\n") { "${it.first}  ${it.second}" },
+                    color = Dim, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+            }
+            if (viewModel.inventoryPackages.isNotEmpty()) {
+                Text("INSTALLED PACKAGES (first 80):", color = Accent, fontFamily = FontFamily.Monospace)
+                Text(viewModel.inventoryPackages.take(80).joinToString("\\n"),
+                    color = Dim, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+            }
+            Text(
+                "Detected executables and packages are inventory evidence, not proof that their functions, hardware, drivers, Android permissions, or connected devices are operational.",
                 color = Dim, fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.bodySmall
             )
