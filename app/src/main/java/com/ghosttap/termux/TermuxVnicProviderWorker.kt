@@ -37,7 +37,7 @@ class TermuxVnicProviderWorker(
         while (currentCoroutineContext().isActive && !stopping.get()) {
             try {
                 val directive = client.directiveStatus()
-                onState("DIRECTIVE VERIFIED: ${directive.optString(\"sha256\")}")
+                onState("DIRECTIVE VERIFIED: ${directive.optString("sha256")}")
                 val sync = client.syncCapabilities()
                 if (sync.optInt("accepted", -1) < 0) {
                     throw IllegalStateException("Termux host did not accept the canonical Android capability registry.")
