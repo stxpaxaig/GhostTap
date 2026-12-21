@@ -27,11 +27,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.ghosttap.core.TvCandidate
 
-private val ComposerSurface = Color(0xFF121C27)
-private val ComposerLine = Color(0xFF2A3B4A)
-private val ComposerAccent = Color(0xFF62D6C5)
-private val ComposerText = Color(0xFFEAF2F7)
-private val ComposerMuted = Color(0xFF9AAAB8)
+private val ComposerSurface = Color(0xFF101923)
+private val ComposerLine = Color(0xFF2A3B49)
+private val ComposerAccent = Color(0xFF72E6C2)
+private val ComposerText = Color(0xFFE5EEF4)
+private val ComposerMuted = Color(0xFFA9BAC8)
 
 @Composable
 fun CommandBox(
@@ -52,7 +52,7 @@ fun CommandBox(
     var detailsExpanded by remember { mutableStateOf(false) }
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = ComposerSurface),
         border = androidx.compose.foundation.BorderStroke(1.dp, ComposerLine)
     ) {
@@ -72,7 +72,7 @@ fun CommandBox(
             if (showTermuxSetup) {
                 Button(
                     onClick = { onTermuxSetup?.invoke() },
-                    colors = ButtonDefaults.buttonColors(containerColor = ComposerAccent, contentColor = Color(0xFF071512))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF19372F), contentColor = ComposerAccent)
                 ) { Text("Prepare command tools") }
                 Text("Termux needs its one-time helper setup before these commands can run.", color = ComposerMuted, style = MaterialTheme.typography.bodySmall)
             }
@@ -83,7 +83,7 @@ fun CommandBox(
                 placeholder = { Text("Example: connect to my LED sign and change its message") },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2,
-                shape = RoundedCornerShape(15.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = ComposerAccent,
                     unfocusedBorderColor = ComposerLine,
@@ -98,8 +98,8 @@ fun CommandBox(
                 onClick = { if (text.isNotBlank()) { onSubmit(text.trim()); text = "" } },
                 enabled = text.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ComposerAccent, contentColor = Color(0xFF071512))
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF19372F), contentColor = ComposerAccent)
             ) {
                 Text(if (busy) "Add task to queue" else "Start task")
             }
