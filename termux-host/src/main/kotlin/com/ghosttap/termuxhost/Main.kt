@@ -13,8 +13,12 @@ fun main() {
     val stateDirectory = Paths.get(
         System.getenv("GHOSTTAP_VNIC_STATE_DIR") ?: "$home/.ghosttap/vnic"
     )
+    // Directive validation is a startup prerequisite: fail closed before the
+    // HTTP listener, repository sync, or task executor can become available.
+    val masterDirective = MasterOperatingDirective.load(Paths.get(home))
+    println("Ghost Tap master directive loaded and fingerprint verified: ${masterDirective.sha256}")
     val repositoryWorkspace = GhostTapRepositoryWorkspace(Paths.get(home))
-    val host = TermuxVnicHostServer(port, token, stateDirectory, repositoryWorkspace)
+    val host = TermuxVnicHostServer(port, token, stateDirectory, repositoryWorkspace, masterDirective)
     Runtime.getRuntime().addShutdownHook(
         Thread({
             runCatching { host.close() }
