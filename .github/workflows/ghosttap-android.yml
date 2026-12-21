@@ -124,8 +124,9 @@ jobs:
           mkdir -p app/src/main/assets
           tar -czf app/src/main/assets/ghosttap-termux-vnic-host.tar.gz -C termux-host/build/install/termux-host .
           test -s app/src/main/assets/ghosttap-termux-vnic-host.tar.gz
-          tar -tzf app/src/main/assets/ghosttap-termux-vnic-host.tar.gz | grep -Fq "bin/termux-host"
-          tar -tzf app/src/main/assets/ghosttap-termux-vnic-host.tar.gz | grep -Fq "lib/termux-host.jar"
+          tar -tzf app/src/main/assets/ghosttap-termux-vnic-host.tar.gz > /tmp/ghosttap-vnic-host-files.txt
+          grep -Fq "bin/termux-host" /tmp/ghosttap-vnic-host-files.txt
+          grep -Fq "lib/termux-host.jar" /tmp/ghosttap-vnic-host-files.txt
 
       - name: Build Ghost Tap debug APK
         run: |
