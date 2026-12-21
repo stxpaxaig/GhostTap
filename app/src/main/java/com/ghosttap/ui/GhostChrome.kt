@@ -87,17 +87,17 @@ import androidx.compose.ui.unit.dp
  */
 
 /** Neon cyan — secondary accent. Green ([Accent]) stays primary. */
-internal val Cyan = Color(0xFF4DD8FF)
+internal val Cyan = Color(0xFF83C8E8)
 
 /** Card background — same value as the private Panel in GhostTapApp.kt. */
-internal val GhostCard = Color(0xFF101010)
+internal val GhostCard = Color(0xFF101923)
 
-private val GhostCardShape = RoundedCornerShape(8.dp)
+private val GhostCardShape = RoundedCornerShape(12.dp)
 
 private fun Modifier.ghostCardChrome(enabled: Boolean): Modifier = this
     .fillMaxWidth()
     .background(GhostCard, GhostCardShape)
-    .border(1.dp, Accent.copy(alpha = if (enabled) 0.35f else 0.15f), GhostCardShape)
+     .border(1.dp, Color(0xFF2A3B49).copy(alpha = if (enabled) 1f else 0.55f), GhostCardShape)
 
 /**
  * The icon for an action, from its title. Specific phrases win over
