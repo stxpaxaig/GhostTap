@@ -77,6 +77,25 @@ android {
     }
 }
 
+// Generate the VNIC host archive as a declared Gradle output and register its
+// directory as an Android asset source. This makes asset packaging explicit
+// and correctly ordered instead of relying on a workflow-created source file.
+val stageTermuxVnicHostAssets by tasks.registering(Tar::class) {
+    dependsOn(":termux-host:installDist")
+    archiveFileName.set("ghosttap-termux-vnic-host.tar.gz")
+    compression = Compression.GZIP
+    destinationDirectory.set(layout.buildDirectory.dir("generated/ghosttapVnicAssets"))
+    from(project(":termux-host").layout.buildDirectory.dir("install/termux-host"))
+}
+
+android.sourceSets.getByName("main").assets.srcDir(
+    stageTermuxVnicHostAssets.flatMap { it.destinationDirectory }
+)
+
+tasks.named("mergeDebugAssets").configure {
+    dependsOn(stageTermuxVnicHostAssets)
+}
+
 
 dependencies {
     implementation(project(":vnic-core"))
