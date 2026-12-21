@@ -121,9 +121,13 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace :termux-host:installDist
           test -x termux-host/build/install/termux-host/bin/termux-host
-          mkdir -p app/src/main/assets
-          tar -czf app/src/main/assets/ghosttap-termux-vnic-host.tar.gz -C termux-host/build/install/termux-host .
-          test -s app/src/main/assets/ghosttap-termux-vnic-host.tar.gz
+          # Populate the generated Android asset source directory BEFORE Gradle
+          # configures Android source sets. This avoids source-set timing issues
+          # and duplicate source/generated copies of the same archive.
+          HOST_ASSET_DIR=app/build/generated/ghosttapVnicAssets
+          mkdir -p "$HOST_ASSET_DIR"
+          tar -czf "$HOST_ASSET_DIR/ghosttap-termux-vnic-host.tar.gz" -C termux-host/build/install/termux-host .
+          test -s "$HOST_ASSET_DIR/ghosttap-termux-vnic-host.tar.gz"
           tar -tzf app/src/main/assets/ghosttap-termux-vnic-host.tar.gz > /tmp/ghosttap-vnic-host-files.txt
           grep -Fq "bin/termux-host" /tmp/ghosttap-vnic-host-files.txt
           grep -Fq "lib/termux-host.jar" /tmp/ghosttap-vnic-host-files.txt
