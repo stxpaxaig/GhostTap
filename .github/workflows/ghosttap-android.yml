@@ -121,7 +121,11 @@ jobs:
           ./gradlew --no-daemon --stacktrace :termux-host:installDist
           mkdir -p app/src/main/assets
           tar -czf app/src/main/assets/ghosttap-termux-vnic-host.tar.gz -C termux-host/build/install/termux-host .
-          ./gradlew --no-daemon --stacktrace :app:assembleDebug
+          test -s app/src/main/assets/ghosttap-termux-vnic-host.tar.gz
+          # The host archive is generated immediately before the APK build.
+          # Clean the app build outputs so AGP cannot reuse an asset snapshot
+          # from before the archive existed in src/main/assets.
+          ./gradlew --no-daemon --stacktrace :app:clean :app:assembleDebug
 
       - name: Upload Termux VNIC host distribution
         if: success()
