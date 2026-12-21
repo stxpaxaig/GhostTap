@@ -20,12 +20,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val CommandBg = Color(0xFF0B1118)
-private val CommandSurface = Color(0xFF121C27)
-private val CommandLine = Color(0xFF263748)
-private val CommandAccent = Color(0xFF62D6C5)
-private val CommandText = Color(0xFFEAF2F7)
-private val CommandMuted = Color(0xFF9AAAB8)
+private val CommandBg = Color(0xFF0A1118)
+private val CommandSurface = Color(0xFF101923)
+private val CommandLine = Color(0xFF2A3B49)
+private val CommandAccent = Color(0xFF72E6C2)
+private val CommandText = Color(0xFFE5EEF4)
+private val CommandMuted = Color(0xFFA9BAC8)
 
 @Composable
 fun GhostCommandCenterHeader(
@@ -40,7 +40,7 @@ fun GhostCommandCenterHeader(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(CommandBg, RoundedCornerShape(24.dp))
+            .background(CommandBg, RoundedCornerShape(14.dp))
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -146,7 +146,7 @@ private fun FunctionCard(title: String, detail: String, symbol: String, onClick:
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = CommandSurface),
         border = androidx.compose.foundation.BorderStroke(1.dp, CommandLine)
     ) {
