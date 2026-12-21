@@ -56,6 +56,7 @@ class TermuxVnicProviderWorker(
                         while (isActive && !stopping.get()) {
                             delay(5_000L)
                             val healthy = runCatching { client.heartbeat() }.getOrDefault(false)
+                            if (healthy) onState("CONNECTED — authenticated heartbeat accepted at ${System.currentTimeMillis()}")
                             if (!healthy) {
                                 heartbeatLost.set(true)
                                 break
