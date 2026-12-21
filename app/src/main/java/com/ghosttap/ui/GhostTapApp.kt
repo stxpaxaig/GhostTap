@@ -1311,8 +1311,8 @@ private fun GhostControlTile(
     Surface(
         modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF101B18),
-        border = BorderStroke(1.dp, Color(0xFF28513F)),
+        color = Color(0xFF101923),
+        border = BorderStroke(1.dp, Color(0xFF2A3B49)),
         tonalElevation = 2.dp
     ) {
         Column(
@@ -1358,8 +1358,8 @@ private fun SystemFabricPanel(
     }
     Column(
         Modifier.fillMaxWidth()
-            .background(Color(0xFF091510), RoundedCornerShape(16.dp))
-            .border(1.dp, Accent.copy(alpha = 0.42f), RoundedCornerShape(16.dp))
+            .background(Color(0xFF0D151E), RoundedCornerShape(14.dp))
+            .border(1.dp, Color(0xFF365264), RoundedCornerShape(14.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -1376,7 +1376,7 @@ private fun SystemFabricPanel(
                 style = MaterialTheme.typography.labelSmall)
         }
         Column(
-            Modifier.fillMaxWidth().background(Color(0xFF101A15), RoundedCornerShape(11.dp))
+            Modifier.fillMaxWidth().background(Color(0xFF121E28), RoundedCornerShape(10.dp))
                 .clickable(onClick = onOpenTermux).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
