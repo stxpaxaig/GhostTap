@@ -1,0 +1,296 @@
+name: Ghost Tap Android build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "app/**"
+      - "vnic-core/**"
+      - "termux-host/**"
+      - "virtual-esp32/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - "gradlew"
+      - "gradle.properties"
+      - ".github/workflows/ghosttap-android.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - "vnic-core/**"
+      - "termux-host/**"
+      - "virtual-esp32/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - "gradlew"
+      - "gradle.properties"
+      - ".github/workflows/ghosttap-android.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghosttap-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and package Ghost Tap APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-34 platforms;android-35 build-tools;34.0.0 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1
+
+      - name: Check out ESP32sim source
+        uses: actions/checkout@v4
+        with:
+          repository: stxpaxaig/esp32sim
+          ref: ee3617a5f83cc0b4b296782333e864b74137879a
+          path: esp32sim-src
+
+      - name: Set up Rust Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, armv7-linux-androideabi
+
+      - name: Build and stage embedded ESP32-C6 runtime
+        run: |
+          NDK="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
+          TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN/aarch64-linux-android24-clang"
+          export CC_aarch64_linux_android="$TOOLCHAIN/aarch64-linux-android24-clang"
+          export AR_aarch64_linux_android="$TOOLCHAIN/llvm-ar"
+          export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$TOOLCHAIN/armv7a-linux-androideabi24-clang"
+          export CC_armv7_linux_androideabi="$TOOLCHAIN/armv7a-linux-androideabi24-clang"
+          export AR_armv7_linux_androideabi="$TOOLCHAIN/llvm-ar"
+          cd esp32sim-src
+          cargo build --release -p esp32sim-wasm --target aarch64-linux-android
+          cargo build --release -p esp32sim-wasm --target armv7-linux-androideabi
+          tools/fetch-rom-elfs.sh roms
+          cd ..
+          mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/jniLibs/armeabi-v7a app/src/main/assets/c6-sim
+          cp esp32sim-src/target/aarch64-linux-android/release/libesp32sim_wasm.so app/src/main/jniLibs/arm64-v8a/
+          cp esp32sim-src/target/armv7-linux-androideabi/release/libesp32sim_wasm.so app/src/main/jniLibs/armeabi-v7a/
+          cp esp32sim-src/roms/esp32c6_rev0_rom.elf app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-energy-bootloader.bin app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-energy-ptable.bin app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-energy_scan.bin app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-contiki-bootloader.bin app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-contiki-ptable.bin app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-contiki.bin app/src/main/assets/c6-sim/
+          cp -R virtual-esp32/app/src/main/assets/c6-sim/licenses app/src/main/assets/c6-sim/
+          # Stage the same C6 runtime into the companion APK. The companion
+          # remains the classic Xtensa QEMU backend plus the same C6 simulator.
+          mkdir -p virtual-esp32/app/src/main/jniLibs/arm64-v8a virtual-esp32/app/src/main/assets/c6-sim
+          cp esp32sim-src/target/aarch64-linux-android/release/libesp32sim_wasm.so virtual-esp32/app/src/main/jniLibs/arm64-v8a/
+          cp esp32sim-src/roms/esp32c6_rev0_rom.elf virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-energy-bootloader.bin virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-energy-ptable.bin virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-energy_scan.bin virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-contiki-bootloader.bin virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-contiki-ptable.bin virtual-esp32/app/src/main/assets/c6-sim/
+          cp esp32sim-src/web/wasm/fw/public/c6-contiki.bin virtual-esp32/app/src/main/assets/c6-sim/
+
+      - name: Prepare verified Classic ESP32/QEMU runtime for embedding
+        working-directory: virtual-esp32
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :app:prepareVirtualEsp32RuntimeAssets
+          mkdir -p ../app/src/main/jniLibs/arm64-v8a
+          cp app/build/generated/qemuJniLibs/arm64-v8a/libesp32_qemu_android.so ../app/src/main/jniLibs/arm64-v8a/
+          cp app/src/main/assets/esp32-v3-rom.bin ../app/src/main/assets/
+          cp app/src/main/assets/esp32-v3-rom-app.bin ../app/src/main/assets/
+          test -s ../app/src/main/assets/virtualesp32-test-micropython-4mb.bin
+
+      - name: Prepare Termux VNIC host distribution
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :termux-host:installDist
+          test -x termux-host/build/install/termux-host/bin/termux-host
+          # Stage directly into the standard Android assets directory before the APK task.
+          # This guarantees the archive is included by the normal Android asset merger.
+          HOST_ASSET_DIR=app/src/main/assets
+          mkdir -p "$HOST_ASSET_DIR"
+          tar -czf "$HOST_ASSET_DIR/ghosttap-termux-vnic-host.tar.gz" -C termux-host/build/install/termux-host .
+          test -s "$HOST_ASSET_DIR/ghosttap-termux-vnic-host.tar.gz"
+          tar -tzf "$HOST_ASSET_DIR/ghosttap-termux-vnic-host.tar.gz" > /tmp/ghosttap-vnic-host-files.txt
+          grep -Fq "bin/termux-host" /tmp/ghosttap-vnic-host-files.txt
+          grep -Fq "lib/termux-host.jar" /tmp/ghosttap-vnic-host-files.txt
+
+      # Package the staged VNIC host archive from the generated Android asset source set.
+      - name: Build Ghost Tap debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace --rerun-tasks :app:assembleDebug
+
+      - name: Upload single Termux VNIC host archive
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghosttap-termux-vnic-host-archive
+          path: app/src/main/assets/ghosttap-termux-vnic-host.tar.gz
+          if-no-files-found: error
+
+      - name: Verify embedded C6 classes and native linkage
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          HOST_ARCHIVE=/tmp/ghosttap-termux-vnic-host.tar.gz
+          unzip -p "$APK" "assets/ghosttap-termux-vnic-host.tar.gz" > "$HOST_ARCHIVE"
+          test -s "$HOST_ARCHIVE"
+          tar -tzf "$HOST_ARCHIVE" > /tmp/ghosttap-host-archive-files.txt
+          grep -Fq "bin/termux-host" /tmp/ghosttap-host-archive-files.txt
+          grep -Fq "lib/termux-host.jar" /tmp/ghosttap-host-archive-files.txt
+          echo "Verified embedded Termux VNIC host archive"
+          mkdir -p /tmp/ghosttap-dex /tmp/ghosttap-libs
+          unzip -j "$APK" "classes*.dex" -d /tmp/ghosttap-dex >/dev/null
+          # DEX stores class descriptors as UTF-8 strings. Search every raw
+          # multidex shard directly; this avoids dexdump's single-input and
+          # formatting differences while still proving the classes are packaged.
+          for CLASS in \
+            "Ldev/virtualesp32/C6SimulationService;" \
+            "Ldev/virtualesp32/C6SimulationRuntime;" \
+            "Ldev/virtualesp32/BridgeCommandReceiver;" \
+            "Ldev/virtualesp32/FirmwareEmulatorRuntime;" \
+            "Ldev/virtualesp32/ClassicEsp32QemuBackend;" \
+            "Ldev/virtualesp32/ClassicEsp32RuntimeService;"; do
+            if ! grep -aFq "$CLASS" /tmp/ghosttap-dex/classes*.dex; then
+              echo "Required embedded class missing from APK DEX files: $CLASS" >&2
+              exit 1
+            fi
+          done
+          NDK="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
+          LLVM_READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          for ABI in arm64-v8a armeabi-v7a; do
+            unzip -p "$APK" "lib/$ABI/libghosttap_c6_jni.so" > "/tmp/ghosttap-libs/$ABI-libghosttap_c6_jni.so"
+            unzip -p "$APK" "lib/$ABI/libesp32sim_wasm.so" > "/tmp/ghosttap-libs/$ABI-libesp32sim_wasm.so"
+            "$LLVM_READELF" -d "/tmp/ghosttap-libs/$ABI-libghosttap_c6_jni.so" > "/tmp/ghosttap-libs/$ABI-dynamic.txt"
+            grep -Fq "Shared library: [libesp32sim_wasm.so]" "/tmp/ghosttap-libs/$ABI-dynamic.txt"
+            if grep -Eq "Shared library: \[[^]]*/libesp32sim_wasm\.so\]" "/tmp/ghosttap-libs/$ABI-dynamic.txt"; then
+              echo "Absolute ESP32sim dependency found for $ABI" >&2
+              exit 1
+            fi
+          done
+          # The arm64 APK also carries the real Xtensa/QEMU backend and its ROM assets.
+          unzip -p "$APK" "lib/arm64-v8a/libesp32_qemu_android.so" > /tmp/ghosttap-libs/libesp32_qemu_android.so
+          "$LLVM_READELF" -h /tmp/ghosttap-libs/libesp32_qemu_android.so >/dev/null
+          unzip -l "$APK" | grep -Fq "assets/esp32-v3-rom.bin"
+          unzip -l "$APK" | grep -Fq "assets/esp32-v3-rom-app.bin"
+          unzip -l "$APK" | grep -Fq "assets/virtualesp32-test-micropython-4mb.bin"
+          echo "GhostTap APK contains C6 and Classic Xtensa/QEMU engines, both native runtimes, bridge classes and firmware assets"
+
+      - name: Upload Ghost Tap debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghosttap-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Run VirtualESP32 protocol and firmware-image conformance vectors
+        working-directory: virtual-esp32
+        run: |
+          python3 tests/check_project.py
+          python3 tests/proto_vectors.py
+          python3 tests/firmware_image_layout.py
+
+      - name: Build VirtualESP32 companion debug APK
+        working-directory: virtual-esp32
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Verify VirtualESP32 native runtime packaging
+        run: |
+          set -euo pipefail
+          APK=virtual-esp32/app/build/outputs/apk/debug/app-debug.apk
+          mkdir -p /tmp/virtualesp32-dex /tmp/virtualesp32-libs
+          unzip -j "$APK" "classes*.dex" -d /tmp/virtualesp32-dex >/dev/null
+          DEXDUMP="$ANDROID_SDK_ROOT/build-tools/35.0.0/dexdump"
+          "$DEXDUMP" -f /tmp/virtualesp32-dex/classes*.dex > /tmp/virtualesp32-dexdump.txt
+          grep -Fq "Ldev/virtualesp32/ClassicEsp32QemuBackend;" /tmp/virtualesp32-dexdump.txt
+          grep -Fq "Ldev/virtualesp32/BridgeCommandReceiver;" /tmp/virtualesp32-dexdump.txt
+          grep -Fq "Ldev/virtualesp32/VirtualEsp32BridgeService;" /tmp/virtualesp32-dexdump.txt
+          NDK="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
+          LLVM_READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          for LIB in libesp32_qemu_android.so libesp32sim_wasm.so; do
+            unzip -p "$APK" "lib/arm64-v8a/$LIB" > "/tmp/virtualesp32-libs/$LIB"
+            test -s "/tmp/virtualesp32-libs/$LIB"
+            "$LLVM_READELF" -h "/tmp/virtualesp32-libs/$LIB" >/dev/null
+          done
+          unzip -l "$APK" | grep -Fq "assets/esp32-v3-rom.bin"
+          unzip -l "$APK" | grep -Fq "assets/esp32-v3-rom-app.bin"
+          unzip -l "$APK" | grep -Fq "assets/virtualesp32-test-micropython-4mb.bin"
+          echo "VirtualESP32 bridge, classic Xtensa QEMU, C6 runtime and firmware assets are packaged"
+
+      - name: Upload optional legacy standalone VirtualESP32 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: virtualesp32-legacy-reference-debug
+          path: virtual-esp32/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Bundle the single Ghost Tap installer
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/GhostTap-debug.apk
+          (cd dist && zip -9 ../ghosttap-unified-installer.zip GhostTap-debug.apk)
+
+      - name: Upload unified install bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghosttap-unified-installer
+          path: ghosttap-unified-installer.zip
+          if-no-files-found: error
+
+  unit-tests:
+    name: Compile and run JVM unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-34 build-tools;34.0.0
+
+      - name: Compile and run JVM unit tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :vnic-core:test :termux-host:test :app:testDebugUnitTest
+
+      - name: Upload JVM test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghosttap-jvm-test-reports
+          path: app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: warn
+
+# Rebuild trigger after the Termux workspace merge.
+
+# Revalidate the final ARMv7 toolchain correction on main.
+
+# Re-run canonical main validation after the VNIC generated-asset source registration fix.
