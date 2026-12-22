@@ -287,3 +287,5 @@ jobs:
 # Rebuild trigger after the Termux workspace merge.
 
 # Revalidate the final ARMv7 toolchain correction on main.
+
+# Re-run canonical main validation after the VNIC generated-asset source registration fix.
