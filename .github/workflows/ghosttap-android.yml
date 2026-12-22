@@ -122,14 +122,13 @@ jobs:
           ./gradlew --no-daemon --stacktrace :termux-host:installDist
           test -x termux-host/build/install/termux-host/bin/termux-host
           # The Android module explicitly registers this generated asset source set.
-          # Stage there before mergeDebugAssets, and mirror into src/main/assets for
-          # local source visibility and the separate host-archive artifact.
+          # Stage only in the registered generated asset source set to avoid
+          # duplicate APK asset paths from two source directories.
           HOST_ASSET_DIR=app/build/generated/ghosttapVnicAssets
           HOST_ARCHIVE="$HOST_ASSET_DIR/ghosttap-termux-vnic-host.tar.gz"
-          mkdir -p "$HOST_ASSET_DIR" app/src/main/assets
+          mkdir -p "$HOST_ASSET_DIR"
           tar -czf "$HOST_ARCHIVE" -C termux-host/build/install/termux-host .
           test -s "$HOST_ARCHIVE"
-          cp "$HOST_ARCHIVE" app/src/main/assets/ghosttap-termux-vnic-host.tar.gz
           tar -tzf "$HOST_ARCHIVE" > /tmp/ghosttap-vnic-host-files.txt
           grep -Fq "bin/termux-host" /tmp/ghosttap-vnic-host-files.txt
           grep -Fq "lib/termux-host.jar" /tmp/ghosttap-vnic-host-files.txt
@@ -145,7 +144,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ghosttap-termux-vnic-host-archive
-          path: app/src/main/assets/ghosttap-termux-vnic-host.tar.gz
+          path: app/build/generated/ghosttapVnicAssets/ghosttap-termux-vnic-host.tar.gz
           if-no-files-found: error
 
       - name: Verify embedded C6 classes and native linkage
