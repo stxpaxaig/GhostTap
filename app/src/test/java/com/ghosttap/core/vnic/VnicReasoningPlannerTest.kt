@@ -59,8 +59,8 @@ class VnicReasoningPlannerTest {
     }
 
     @Test
-    fun plannerCanReturnMoreThanFiveRelevantOperations() {
-        val capabilities = (1..8).map { index ->
+    fun plannerReturnsEveryRelevantOperationWithoutATwelveItemCeiling() {
+        val capabilities = (1..20).map { index ->
             VnicCapabilityInfo(
                 id = "net.wifi.action$index",
                 title = "Wireless network action $index",
@@ -76,7 +76,7 @@ class VnicReasoningPlannerTest {
             emptyList(),
             emptyList()
         )
-        assertEquals(8, plan.size)
+        assertEquals(20, plan.size)
     }
     @Test
     fun investigationDoesNotSelectWriteOrControlOperations() {

@@ -1,1 +1,0 @@
-# GHOST TAP ProGuard rules

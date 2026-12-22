@@ -93,7 +93,7 @@ class LocalRuleReasoner : VnicReasoningProvider {
             out += "This looks like a printer. Try finding out what kind it is, then a small test print only after you say yes."
         }
         if (knownFacts.isNotEmpty()) {
-            out += "What we already know: ${knownFacts.take(3).joinToString("; ")}"
+            out += "What we already know: ${knownFacts.joinToString("; ")}"
         }
         if (out.isEmpty()) {
             out += "Unknown device. No rule fits — look it up first, before trying to control it."
@@ -108,7 +108,7 @@ class LocalRuleReasoner : VnicReasoningProvider {
         return capabilityIds.filter { id ->
             val idWords = id.lowercase().split(Regex("[._]")).toSet()
             idWords.any { it in expanded } || expanded.any { w -> id.lowercase().contains(w) }
-        }.take(12)
+        }
     }
 
     /**
@@ -175,7 +175,7 @@ class LocalRuleReasoner : VnicReasoningProvider {
         }
         return ranked.sortedWith(
             compareByDescending<Triple<Int, Int, String>> { it.second }.thenBy { it.first }
-        ).take(12).map { it.third }
+        ).map { it.third }
     }
 
     /**

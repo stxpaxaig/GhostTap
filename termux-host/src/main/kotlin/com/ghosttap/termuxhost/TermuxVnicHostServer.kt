@@ -212,15 +212,6 @@ class TermuxVnicHostServer(
                 val available = synchronized(lock) {
                     capabilities.values.filter { requestedIds.isEmpty() || it.id in requestedIds }
                 }
-                if (available.isEmpty()) {
-                    return@handle json(
-                        JSONObject()
-                            .put("accepted", false)
-                            .put("error", "CAPABILITY_REGISTRY_NOT_READY")
-                            .put("capabilityCount", 0),
-                        409
-                    )
-                }
                 val knownFacts = stringSet(request.optJSONArray("knownFacts")).toList()
                 val rawFindings = request.optJSONArray("findings") ?: JSONArray()
                 val findings = buildList {
