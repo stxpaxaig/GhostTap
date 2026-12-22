@@ -1,13 +1,7 @@
 package com.ghosttap.core
 
 import android.app.Application
-import com.ghosttap.core.investigate.AiFailureReason
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * One machine-readable belief the reasoning engine holds about the target.
@@ -56,8 +50,8 @@ interface ReasoningProvider {
     fun noteFindings(findings: List<Finding>) {}
 
     /**
-     * Ask for background on identifiers (default: nothing). Only a configured
-     * remote engine answers; the local reasoner has no outside source.
+     * Ask for background on identifiers (default: nothing). Local providers
+     * return only context they can ground in available evidence.
      */
     suspend fun backgroundOn(topic: String): String = ""
 

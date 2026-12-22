@@ -288,7 +288,7 @@ class IntelViewModel(
     /** One shared local reasoner per session — evidence accumulates across refines. */
     val localReasoner = RuleBasedReasoner()
 
-    /** The provider that produced the current plan (remote wraps the local one). */
+    /** The local/Termux provider that produced the current plan. */
     private var currentProvider: ReasoningProvider = localReasoner
 
     var reasonerName by mutableStateOf(ReasonerPicker.activeName(app, localReasoner))
@@ -299,6 +299,7 @@ class IntelViewModel(
     var activeReasoningMode by mutableStateOf("Local reasoning · Termux VNIC execution")
         private set
 
+    @Suppress("UNUSED_PARAMETER")
     private fun updateReasoningMode(provider: ReasoningProvider) {
         activeReasoningMode = "Local reasoning · Termux VNIC execution"
     }

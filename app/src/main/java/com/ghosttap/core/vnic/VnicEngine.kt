@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -462,9 +463,8 @@ class VnicEngine(
      * develop-procedure callback, so the loop can close end to end.
      */
     suspend fun observe(subject: String, text: String, source: String = "user"): VnicCycleResult {
-        // Defect 1: a key saved after this engine was built takes effect
-        // before this cycle reasons — no restart, no stale local fallback.
-        runCatching { refreshReasonerFromSettings() }
+        // The Termux-hosted reasoner is attached by IntelViewModel at startup.
+        // Its synchronous loopback request must never block the Android UI thread.
         val encounter = WorldEncounterRegistry.get(subject)
         val liveConnectionContext = connectionEngine.all()
             .filter { connectionEngine.isLive(it.id) }
@@ -475,7 +475,8 @@ class VnicEngine(
             else text + "\n\nGhost Tap maintained live connections: " + liveConnectionContext
         val observation = encounter?.toVnicObservation(subject, enrichedText)
             ?: VnicObservation(subject, enrichedText, source)
-        val result = core.process(
+        val result = withContext(Dispatchers.IO) {
+            core.process(
             observation,
             capabilities = bridge.mapCapabilities(),
             executor = execution,
@@ -508,7 +509,8 @@ class VnicEngine(
                 }
                 VnicDevelopedProcedure(developed.def.id, savedSteps, developed.testPassed, developed.notes)
             }
-        )
+            )
+        }
         if (encounter != null) {
             val outcomeGrade = when (result.executionState) {
                 VnicExecutionState.CONNECTED -> WorldEvidenceGrade.CONNECTED
