@@ -66,7 +66,7 @@ class JdbcVnicMemoryStore(databaseBasePath: Path) : VnicMemoryStore, AutoCloseab
                 statement.execute(
                     """CREATE TABLE IF NOT EXISTS working (
                         name VARCHAR(256) PRIMARY KEY,
-                        value CLOB NOT NULL
+                        entry_value CLOB NOT NULL
                     )"""
                 )
             }
@@ -337,18 +337,18 @@ class JdbcVnicMemoryStore(databaseBasePath: Path) : VnicMemoryStore, AutoCloseab
             ps.setString(1, key); ps.executeQuery().use { it.next() }
         }
         if (exists) {
-            connection.prepareStatement("UPDATE working SET value=? WHERE name=?").use { ps ->
+            connection.prepareStatement("UPDATE working SET entry_value=? WHERE name=?").use { ps ->
                 ps.setString(1, value); ps.setString(2, key); ps.executeUpdate()
             }
         } else {
-            connection.prepareStatement("INSERT INTO working(name,value) VALUES(?,?)").use { ps ->
+            connection.prepareStatement("INSERT INTO working(name,entry_value) VALUES(?,?)").use { ps ->
                 ps.setString(1, key); ps.setString(2, value); ps.executeUpdate()
             }
         }
     }
 
     override suspend fun getWorking(key: String): String? = synchronized(lock) {
-        connection.prepareStatement("SELECT value FROM working WHERE name=?").use { ps ->
+        connection.prepareStatement("SELECT entry_value FROM working WHERE name=?").use { ps ->
             ps.setString(1, key)
             ps.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else null }
         }
