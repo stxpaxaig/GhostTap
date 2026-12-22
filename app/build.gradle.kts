@@ -58,25 +58,6 @@ android {
     }
 }
 
-// CI creates the Termux VNIC host archive in this generated asset directory
-// before Gradle starts. Register the already-populated directory directly;
-// do not copy/delete the archive during Gradle configuration or task execution.
-val termuxVnicHostAssets = layout.buildDirectory.dir("generated/ghosttapVnicAssets")
-android.sourceSets.getByName("main").assets.srcDir(termuxVnicHostAssets)
-
-tasks.register("verifyTermuxVnicHostAsset") {
-    doLast {
-        val archive = termuxVnicHostAssets.get().file("ghosttap-termux-vnic-host.tar.gz").asFile
-        check(archive.isFile && archive.length() > 0L) {
-            "Termux VNIC host archive is missing from " + archive.absolutePath
-        }
-    }
-}
-// Only Android asset merging requires the generated host archive. Keeping this
-// check off preBuild allows JVM-only unit tests to run without packaging inputs.
-tasks.matching { it.name == "mergeDebugAssets" }.configureEach {
-    dependsOn("verifyTermuxVnicHostAsset")
-}
 
 dependencies {
     implementation(project(":vnic-core"))
