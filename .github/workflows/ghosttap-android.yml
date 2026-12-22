@@ -121,13 +121,16 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace :termux-host:installDist
           test -x termux-host/build/install/termux-host/bin/termux-host
-          # Stage directly into the standard Android assets directory before the APK task.
-          # This guarantees the archive is included by the normal Android asset merger.
-          HOST_ASSET_DIR=app/src/main/assets
-          mkdir -p "$HOST_ASSET_DIR"
-          tar -czf "$HOST_ASSET_DIR/ghosttap-termux-vnic-host.tar.gz" -C termux-host/build/install/termux-host .
-          test -s "$HOST_ASSET_DIR/ghosttap-termux-vnic-host.tar.gz"
-          tar -tzf "$HOST_ASSET_DIR/ghosttap-termux-vnic-host.tar.gz" > /tmp/ghosttap-vnic-host-files.txt
+          # The Android module explicitly registers this generated asset source set.
+          # Stage there before mergeDebugAssets, and mirror into src/main/assets for
+          # local source visibility and the separate host-archive artifact.
+          HOST_ASSET_DIR=app/build/generated/ghosttapVnicAssets
+          HOST_ARCHIVE="$HOST_ASSET_DIR/ghosttap-termux-vnic-host.tar.gz"
+          mkdir -p "$HOST_ASSET_DIR" app/src/main/assets
+          tar -czf "$HOST_ARCHIVE" -C termux-host/build/install/termux-host .
+          test -s "$HOST_ARCHIVE"
+          cp "$HOST_ARCHIVE" app/src/main/assets/ghosttap-termux-vnic-host.tar.gz
+          tar -tzf "$HOST_ARCHIVE" > /tmp/ghosttap-vnic-host-files.txt
           grep -Fq "bin/termux-host" /tmp/ghosttap-vnic-host-files.txt
           grep -Fq "lib/termux-host.jar" /tmp/ghosttap-vnic-host-files.txt
 
