@@ -28,8 +28,7 @@ data class Finding(
  * 2. Learned controls keyed by MAC (OBSERVED captures — verified).
  * 3. The app's own identifier tables: DeviceClassifier's company table and
  *    SigUuids (verified).
- * 4. The optional remote AI engine, if the user configured one (unverified,
- *    confidence capped at 0.5, source labeled as such).
+ * No remote AI service is used; findings come from local records and identifier tables.
  */
 object Researcher {
 
@@ -146,99 +145,6 @@ object Researcher {
             }
         }
 
-        // 4. Remote AI background — a lead, never a fact.
-        if (remote is RemoteLlmReasoner && remote.configured) {
-            val topic = buildString {
-                append("Target: ${target.title} (${target.kind}). ")
-                val ids = (macs +
-                    uuid128Regex.findAll(hay).map { it.value }.distinct().take(3).toList())
-                    .distinct().take(5)
-                if (ids.isNotEmpty()) append("Identifiers seen: ${ids.joinToString(", ")}. ")
-                append("Known so far: ${out.take(3).joinToString(" | ") { it.text.take(120) }}")
-            }.take(1200)
-            val answer = try {
-                remote.backgroundOn(topic)
-            } catch (_: Exception) {
-                ""
-            }
-            if (answer.isNotBlank()) {
-                out.add(
-                    Finding(
-                        text = answer.take(600),
-                        source = "remote AI (unverified)",
-                        confidence = 0.5,
-                        verified = false
-                    )
-                )
-            }
-        }
-
-        return out.take(20)
-    }
-
-    /**
-     * Full research pass: the on-device sources first, then real web research.
-     * The existing [research] signature and behavior are unchanged — this is
-     * the additive entry the investigation loop calls. Web findings are always
-     * unverified (see WebResearcher); they join the local findings as leads.
-     */
-    suspend fun researchWithWeb(
-        target: IntelTarget,
-        db: IntelDatabase,
-        learned: LearnedStore,
-        remote: ReasoningProvider?,
-        investigationId: String
-    ): List<Finding> {
-        val base = research(target, db, learned, remote)
-        val web = try {
-            val q = webQueryFor(target)
-            if (q.isBlank()) emptyList()
-            else WebResearcher.research(q, db, investigationId)
-        } catch (_: Exception) {
-            emptyList()
-        }
-        val seen = base.map { it.text }.toMutableSet()
-        return (base + web.filter { seen.add(it.text) }).take(25)
-    }
-
-    /** Short search query from the target's own words and identifiers. */
-    private fun webQueryFor(target: IntelTarget): String {
-        val parts = mutableListOf<String>()
-        parts.add(target.title.take(80))
-        parts.add(target.markings.take(2).joinToString(" "))
-        when (target.kind) {
-            "BLE" -> parts.add("bluetooth")
-            "NFC" -> parts.add("nfc tag")
-            "NETWORK" -> parts.add("network device")
-            "USB" -> parts.add("usb serial")
-        }
-        return parts.joinToString(" ").trim().take(140).trim()
-    }
-
-    /**
-     * Plain-English list of what evidence would help the investigation next.
-     * Used by the loop to explain dead ends and pick research directions.
-     */
-    fun missingInfo(target: IntelTarget, findings: List<Finding>): List<String> {
-        val out = mutableListOf<String>()
-        val hay = (target.title + "\n" + target.text).lowercase()
-        val hasMac = macRegex.containsMatchIn(hay)
-        val hasIp = Regex("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b").containsMatchIn(hay)
-        val hasUuid = uuid128Regex.containsMatchIn(hay) || shortUuidRegex.containsMatchIn(hay)
-        if (!hasMac && target.kind != "NETWORK") {
-            out.add("No hardware address seen yet — a Bluetooth scan would provide one.")
-        }
-        if (!hasIp && (target.kind == "NETWORK" || hay.contains("wifi") || hay.contains("network"))) {
-            out.add("No IP address seen yet — SCAN MY NETWORK on the network tools screen would find local devices.")
-        }
-        if (!hasUuid && target.kind == "BLE") {
-            out.add("No service identifiers seen yet — connecting and listing services would provide them.")
-        }
-        if (findings.isEmpty()) {
-            out.add("Almost no evidence yet — add a photo, a scan result, or a few words describing the target.")
-        } else if (findings.none { it.verified }) {
-            out.add("Everything so far is unverified — one successful probe would confirm or deny it.")
-        }
         return out
     }
 

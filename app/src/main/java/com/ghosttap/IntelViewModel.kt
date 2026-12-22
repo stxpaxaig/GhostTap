@@ -43,12 +43,10 @@ import com.ghosttap.core.investigate.InvestigationLedger
 import com.ghosttap.core.investigate.InvestigationSource
 import com.ghosttap.core.investigate.LiveTargetStore
 import com.ghosttap.core.investigate.AiReasoningState
-import com.ghosttap.core.investigate.aiPromptFor
 import com.ghosttap.core.investigate.localReasoningText
 import com.ghosttap.core.investigate.Investigator
 import com.ghosttap.core.ReasonerPicker
 import com.ghosttap.core.ReasoningProvider
-import com.ghosttap.core.RemoteLlmReasoner
 import com.ghosttap.core.Researcher
 import com.ghosttap.core.RuleBasedReasoner
 import com.ghosttap.core.ScanReport
@@ -58,11 +56,7 @@ import com.ghosttap.core.ScriptTestReport
 import com.ghosttap.core.TestReport
 import com.ghosttap.core.buildExtensionDraft
 import com.ghosttap.core.esp32.VirtualEsp32Client
-import com.ghosttap.core.vnic.VnicAiDiagnostic
 import com.ghosttap.core.vnic.VnicCycleResult
-import com.ghosttap.core.vnic.VnicDiagReport
-import com.ghosttap.core.vnic.VnicDiagStage
-import com.ghosttap.core.vnic.VnicDiagStageResult
 import com.ghosttap.core.vnic.VnicEngine
 import com.ghosttap.core.vnic.VnicBringUpKind
 import com.ghosttap.core.vnic.VnicBringUpResult
@@ -275,59 +269,22 @@ class IntelViewModel(
     fun wasManuallyDisconnected(id: String): Boolean = id in manuallyDisconnectedIds
 
     /**
-     * Ask the thinking engine about one live target. Called once per
-     * card (the card's LaunchedEffect); guarded — it only reasons
-     * while the card is still WAITING, so a re-compose never
-     * re-fires the AI call and a re-check with unchanged evidence
-     * keeps its answer (see [LiveTargetStore.publish]).
-     *
-     * Async, never on the UI thread; the card shows the local report
-     * immediately and this answer lands when it arrives. Honest
-     * about which engine produced it:
-     * - key set and the AI answers → [AiReasoningState.AI], the
-     *   AI's own words (built only from what was really observed —
-     *   see [aiPromptFor]).
-     * - no key in the app → [AiReasoningState.LOCAL_NO_KEY], the
-     *   app's own rules, clearly marked as such.
-     * - key set but the AI cannot be reached, errors, or answers
-     *   blank → [AiReasoningState.LOCAL_AI_FAILED], the app's own
-     *   rules, clearly marked as such. An AI answer is NEVER faked.
+     * Analyze one live target from observed evidence using local rules.
+     * No remote reasoning service is involved.
      */
     fun reasonAboutLiveTarget(key: String) {
         val target = LiveTargetStore.get(key) ?: return
         if (target.aiState != AiReasoningState.WAITING) return
         viewModelScope.launch {
-            val provider = ReasonerPicker.pick(appRef, localReasoner)
-            currentProvider = provider
-            updateReasoningMode(provider)
-            reasonerName = provider.name
-            engineStatus = provider.statusLine
-            val localText = localReasoningText(target.report)
-            if (provider is RemoteLlmReasoner && provider.configured) {
-                val aiText = try {
-                    provider.backgroundOn(aiPromptFor(target.report))
-                } catch (_: Exception) {
-                    ""
-                }
-                if (aiText.isNotBlank()) {
-                    LiveTargetStore.setReasoning(key, aiText.trim(), AiReasoningState.AI)
-                } else {
-                    // The reason comes from the real failure the call
-                    // just hit (see RemoteLlmReasoner.lastFailureReason)
-                    // — the card shows it in plain words.
-                    LiveTargetStore.setReasoning(
-                        key,
-                        localText,
-                        AiReasoningState.LOCAL_AI_FAILED,
-                        provider.lastFailureReason
-                    )
-                }
-            } else {
-                LiveTargetStore.setReasoning(key, localText, AiReasoningState.LOCAL_NO_KEY)
-            }
+            LiveTargetStore.setReasoning(
+                key,
+                localReasoningText(target.report),
+                AiReasoningState.LOCAL_NO_KEY
+            )
             findingsVersion++
         }
     }
+
     /** One shared local reasoner per session — evidence accumulates across refines. */
     val localReasoner = RuleBasedReasoner()
 
@@ -338,20 +295,12 @@ class IntelViewModel(
         private set
     var engineStatus by mutableStateOf(ReasonerPicker.activeStatus(app, localReasoner))
         private set
-    /**
-     * Which reasoning path is actually driving plans right now.
-     * "On-phone rules (offline)" = the on-device rule engine (never labeled AI);
-     * "Online model" = the user's own remote model via RemoteLlmReasoner.
-     * Shown in the AUTO INVESTIGATE panel.
-     */
-    var activeReasoningMode by mutableStateOf("On-phone rules (offline)")
+    /** Local reasoning; Termux coordinates VNIC task execution when connected. */
+    var activeReasoningMode by mutableStateOf("Local reasoning · Termux VNIC execution")
         private set
 
-    /** Refresh which reasoning path the UI reports. */
     private fun updateReasoningMode(provider: ReasoningProvider) {
-        activeReasoningMode =
-            if (provider is RemoteLlmReasoner && provider.configured) "Online model"
-            else "On-phone rules (offline)"
+        activeReasoningMode = "Local reasoning · Termux VNIC execution"
     }
     /** The intelligence's standing directive — shown in the UI. */
     val identityLine: String = "${GhostIdentity.NAME} — ${GhostIdentity.directive()}"
@@ -1550,46 +1499,6 @@ class IntelViewModel(
         // VNIC with no app restart. (Forces the lazy engine to build on
         // SAVE/CLEAR, the same as attachVesp32 already does.)
         runCatching { vnicEngine.refreshReasonerFromSettings() }
-    }
-
-    /** Result of the last AI connection check, or null before the first run. */
-    var aiDiagnosticReport by mutableStateOf<VnicDiagReport?>(null)
-        private set
-
-    /** True while the AI connection check is running. */
-    var aiDiagnosticRunning by mutableStateOf(false)
-        private set
-
-    /**
-     * Run the AI connection check (Part 2 diagnostic): one probe request
-     * through the live VNIC remote reasoner plus a real reasoning call
-     * over the answer. Runs off the main thread; the report lands in
-     * [aiDiagnosticReport] for the Thinking Engine panel. Never runs
-     * device steps — the check only talks to the AI service.
-     */
-    fun runAiDiagnostic() {
-        if (aiDiagnosticRunning) return
-        viewModelScope.launch {
-            aiDiagnosticRunning = true
-            try {
-                val report = withContext(Dispatchers.IO) { VnicAiDiagnostic(vnicEngine).run() }
-                aiDiagnosticReport = report
-            } catch (_: Exception) {
-                // The diagnostic runner reports failures as stages; this
-                // only fires if the engine itself could not be reached.
-                aiDiagnosticReport = VnicDiagReport(
-                    stages = listOf(
-                        VnicDiagStageResult(
-                            VnicDiagStage.KEY_PRESENT, false,
-                            "The check couldn't start — try again."
-                        )
-                    ),
-                    durationMs = 0
-                )
-            } finally {
-                aiDiagnosticRunning = false
-            }
-        }
     }
 
     /** Runs the reflection-based capability scan over the real ViewModels. */

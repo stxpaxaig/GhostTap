@@ -9,7 +9,7 @@ import org.junit.Test
 /**
  * Package 7 — the pure-Kotlin VNIC changes: the drive-policy pins and
  * telemetry counters survive a restart (snapshot / restore round-trip),
- * the remote-LLM fallback is labelled and really falls back, and the
+ * the concept graph grows from a real cycle (not just the 9 seeds), and
  * concept graph grows from a real cycle (not just the 9 seeds).
  * All device identifiers here are synthetic — no real device.
  */
@@ -77,28 +77,6 @@ class VnicPackage7Test {
     }
 
     // ---- Remote-LLM fallback is labelled and really falls back (E-13 / F-24) ----
-
-    @Test
-    fun remoteFallbackIsLabelledAndFallsBackToLocal() {
-        // Nothing listens on 127.0.0.1:9 — the call fails fast, so the
-        // fallback path is exercised without a real endpoint or key.
-        val remote = RemoteLlmReasoner(
-            VnicLlmConfig(
-                endpoint = "http://127.0.0.1:9/v1/chat/completions",
-                apiKey = "test-key-only",
-                connectTimeoutMs = 200,
-                readTimeoutMs = 200
-            )
-        )
-        val hypotheses = remote.hypotheses("Found a Bluetooth device advertising as SYNTH-TARGET-01", emptyList())
-        assertTrue(hypotheses.isNotEmpty())
-        // First line labels the state — it is NOT presented as a hypothesis.
-        assertTrue(hypotheses.first().startsWith("The online brain didn't answer"))
-        // The built-in helper's real hypotheses follow.
-        assertTrue(hypotheses.any { it.contains("Bluetooth", ignoreCase = true) })
-    }
-
-    // ---- Concept graph grows from a real cycle (E-07 / F-09) ----
 
     private class EmptyResearcher : VnicResearchPort {
         override suspend fun research(query: String): VnicResearchReport =

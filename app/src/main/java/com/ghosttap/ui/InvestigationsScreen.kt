@@ -30,7 +30,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.ghosttap.IntelViewModel
 import com.ghosttap.core.CapabilityRegistry
-import com.ghosttap.core.IntelSettings
 import com.ghosttap.core.IntelTarget
 import com.ghosttap.core.TvCandidate
 import com.ghosttap.core.investigate.InvestigationInput
@@ -40,7 +39,6 @@ import com.ghosttap.core.investigate.bringUpTargetFor
 import com.ghosttap.core.investigate.liveTargetKey
 // FindingsReportCard lives in this same package (com.ghosttap.ui),
 // supplied with the shared framework — no import needed, never redeclared here.
-import com.ghosttap.core.vnic.VnicDiagStage
 import com.ghosttap.core.vnic.VnicStatusPanel
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
@@ -859,106 +857,22 @@ private fun KnowledgeSearchSection(vm: IntelViewModel) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AiSection(vm: IntelViewModel) {
-    val context = LocalContext.current
-    val app = remember(context) { context.applicationContext as android.app.Application }
-    PanelBox("THINKING ENGINE") {
+    PanelBox("TERMUX VNIC ENGINE") {
         Text(
-            "Right now Ghost Tap thinks with the helper built into the app (it works offline, " +
-                "no internet needed). If you want, you can connect your own AI service below — " +
-                "paste just a key to use OpenAI, or add your own web address. Your key stays on " +
-                "this phone, and if the service ever fails, Ghost Tap goes back to the built-in " +
-                "helper and says so in the plan — it never pretends the online helper answered. " +
-                "The plan always shows which helper made it.",
+            "Ghost Tap uses local reasoning and its existing capability engine. User-facing VNIC tasks are sent to the authenticated Termux host, which plans and coordinates execution against Ghost Tap's existing capability registry. No cloud AI provider, model endpoint, API key, or paid AI credits are required.",
             color = Dim,
             fontFamily = FontFamily.Monospace,
             style = MaterialTheme.typography.bodySmall
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            "Helper in use: ${vm.engineStatus}",
+            "Reasoning mode: ${vm.engineStatus}",
             color = Accent,
             fontFamily = FontFamily.Monospace,
             style = MaterialTheme.typography.bodySmall
         )
-        Spacer(modifier = Modifier.height(6.dp))
-        var endpoint by remember { mutableStateOf(IntelSettings.getEndpoint(app)) }
-        var apiKey by remember { mutableStateOf(IntelSettings.getApiKey(app)) }
-        OutlinedTextField(
-            value = endpoint,
-            onValueChange = { endpoint = it },
-            label = { Text("AI service web address (optional — leave blank for OpenAI)") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        OutlinedTextField(
-            value = apiKey,
-            onValueChange = { apiKey = it },
-            label = { Text("Your key (optional, stored on this phone only)") },
-            // The key is never shown on screen once typed.
-            visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        GhostActionCard(
-            "SAVE",
-            "Saves the web address and key above on this phone.",
-            buttonText = "SAVE",
-            onClick = {
-                IntelSettings.setEndpoint(app, endpoint.trim())
-                IntelSettings.setApiKey(app, apiKey.trim())
-                vm.refreshReasonerName()
-            }
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        GhostActionCard(
-            "CLEAR",
-            "Clears the saved web address and key.",
-            buttonText = "CLEAR",
-            onClick = {
-                IntelSettings.clear(app)
-                endpoint = ""
-                apiKey = ""
-                vm.refreshReasonerName()
-            }
-        )
-        // Part 2 — AI connection check: one short check message to the AI
-        // service through the real VNIC path, reported step by step. It
-        // never runs a device check and never shows the key.
-        Spacer(modifier = Modifier.height(10.dp))
-        GhostActionCard(
-            "CHECK THE AI CONNECTION",
-            "Sends one short check message to your AI service and shows each step. " +
-                "It never runs a device check and never shows your key.",
-            buttonText = if (vm.aiDiagnosticRunning) "CHECKING…" else "CHECK THE AI CONNECTION",
-            onClick = { vm.runAiDiagnostic() },
-            enabled = !vm.aiDiagnosticRunning
-        )
-        vm.aiDiagnosticReport?.let { report ->
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                report.overallLine,
-                color = Accent,
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.bodySmall
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            VnicDiagStage.values().forEach { stage ->
-                val stageResult = report.stages.firstOrNull { it.stage == stage }
-                Text(
-                    when {
-                        stageResult == null -> "— ${stage.plainLabel}: not run"
-                        stageResult.passed -> "✓ ${stage.plainLabel}: ${stageResult.detail}"
-                        else -> "✗ ${stage.plainLabel}: ${stageResult.detail}"
-                    },
-                    color = if (stageResult?.passed == true) Accent else Dim,
-                    fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
     }
 }
 

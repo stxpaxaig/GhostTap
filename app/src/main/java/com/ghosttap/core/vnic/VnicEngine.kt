@@ -1,6 +1,5 @@
 package com.ghosttap.core.vnic
 
-import android.app.Application
 import android.content.Context
 import com.ghosttap.core.CapabilityRegistry
 import com.ghosttap.core.DynAssertion
@@ -10,7 +9,6 @@ import com.ghosttap.core.DynamicCapabilityRuntime
 import com.ghosttap.core.IntelEngine
 import com.ghosttap.core.IntelEvent
 import com.ghosttap.core.IntelEventBus
-import com.ghosttap.core.IntelSettings
 import com.ghosttap.core.TermuxPlanSelection
 import com.ghosttap.core.LoopState
 import com.ghosttap.core.esp32.VirtualEsp32Client
@@ -72,8 +70,7 @@ class VnicEngine(
     context: Context,
     private val engine: IntelEngine,
     researchConfig: VnicResearchConfig = VnicResearchConfig(),
-    llmConfig: VnicLlmConfig = VnicLlmConfig()
-) : VnicAiDiagnosticPort {
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val connectionEngine = ConnectionEngine.shared(context.applicationContext)
     private val bridge = VnicCapabilityBridge(engine)
@@ -109,80 +106,11 @@ class VnicEngine(
         InMemoryVnicMemory()
     }
     private val researcher = VnicResearcher(researchConfig)
-    /**
-     * Defect 1 repair: the saved Thinking Engine settings (IntelSettings)
-     * are the reasoner's config source. The core holds [reasonerSwitch]
-     * for its whole life; the live delegate underneath it is swapped by
-     * [refreshReasonerFromSettings] whenever the settings change, so a
-     * key saved after the engine was built takes effect with no app
-     * restart — the same re-read-per-use pattern as ReasonerPicker on
-     * the older path. An explicitly passed key (constructor
-     * [llmConfig]) wins at construction; refresh always re-reads the
-     * saved settings. No key is ever logged or stored anywhere here.
-     */
-    private val app: Application? = (context.applicationContext as? Application)
-    private val reasonerSwitch = SwitchableReasoner(resolveReasoner(llmConfig))
+    private val reasonerSwitch = SwitchableReasoner(LocalRuleReasoner())
     private val reasoner: VnicReasoningProvider get() = reasonerSwitch
 
-    /**
-     * Build the live reasoner from an explicit config, falling back to
-     * the saved Thinking Engine settings. Remote iff a key is present
-     * (key-only — a blank endpoint defaults to OpenAI inside
-     * [VnicLlmConfig]); otherwise the built-in helper.
-     */
-    private fun resolveReasoner(passed: VnicLlmConfig = VnicLlmConfig()): VnicReasoningProvider {
-        val explicit = if (passed.configured) passed
-            else app?.let { VnicLlmConfig.fromSaved(IntelSettings.getEndpoint(it), IntelSettings.getApiKey(it)) }
-            ?: passed
-        return if (explicit.configured) RemoteLlmReasoner(explicit) else LocalRuleReasoner()
-    }
-
-    /**
-     * Re-read the saved Thinking Engine settings and swap the live
-     * reasoner to match (remote when a key is saved, built-in when it
-     * is cleared). Called before every [observe] cycle and from
-     * [IntelViewModel.refreshReasonerName] when the user SAVEs or
-     * CLEARs the settings. Never throws; returns the active reasoner
-     * name. The core, mesh, memory, learning and telemetry are
-     * untouched — only the reasoner delegate changes.
-     */
-    override fun refreshReasonerFromSettings(): String {
-        return runCatching {
-            reasonerSwitch.delegate = resolveReasoner()
-            reasonerSwitch.name
-        }.getOrElse { reasonerSwitch.name }
-    }
-
-    /** Saved Thinking Engine settings as the VNIC sees them (key presence only — the key value never leaves this object). */
-    override fun savedLlmConfig(): VnicLlmConfig = runCatching {
-        app?.let { VnicLlmConfig.fromSaved(IntelSettings.getEndpoint(it), IntelSettings.getApiKey(it)) } ?: VnicLlmConfig()
-    }.getOrElse { VnicLlmConfig() }
-
-    /** The live reasoner delegate the core is currently using. */
-    override fun currentReasoner(): VnicReasoningProvider = reasonerSwitch.delegate
-
-    /** Endpoint + model + key-presence of the live remote reasoner, or null when the built-in helper is live. */
-    override fun remoteSummary(): VnicRemoteSummary? =
-        (reasonerSwitch.delegate as? RemoteLlmReasoner)?.remoteSummary
-
-    /** Whether the last hypotheses/plan call fell back to the built-in helper. */
-    override fun reasonerFellBackToLocal(): Boolean = reasonerSwitch.lastPlanFellBackToLocal
-
-    /** One probe request through the live remote reasoner, or null when the built-in helper is live. */
-    override fun probeConnection(): VnicProbeOutcome? =
-        (reasonerSwitch.delegate as? RemoteLlmReasoner)?.probeConnection()
-
-    /**
-     * One hypotheses call through the live reasoner delegate — the same
-     * object the VNIC core calls. Used by the AI connection check so the
-     * probe answer flows into real reasoning with no cycle, no research,
-     * no plan execution and no bring-up: tapping the check never scans,
-     * connects, or acts on a device.
-     */
-    override fun reasonerHypotheses(observation: String, knownFacts: List<String>): List<String> {
-        runCatching { refreshReasonerFromSettings() }
-        return reasonerSwitch.hypotheses(observation, knownFacts)
-    }
+    /** Local reasoner is fixed; the Termux host owns task orchestration. */
+    fun refreshReasonerFromSettings(): String = reasonerSwitch.name
 
     private val core = VnicCore(
         mesh = VnicMesh(),
@@ -728,7 +656,6 @@ class VnicEngine(
     fun reasonerName(): String = reasonerSwitch.name
 
     /** Plain-words reason the last online-helper call failed, or null when it worked / the built-in helper is in use. Never contains credentials. */
-    override fun reasonerFailureReason(): String? = reasonerSwitch.lastFailureReason
 
     /**
      * Register a developed procedure as a runnable capability (E-23 /

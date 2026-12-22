@@ -94,9 +94,8 @@ package com.ghosttap.core
  *   hypotheses with confidence, failure-driven reordering, memory-informed
  *   deprioritization. It is labeled "Local reasoning (on-device rules)" —
  *   never as AI.
- * - [RemoteLlmReasoner] is the optional OpenAI-compatible engine (your key,
- *   your endpoint). It can never invent capability ids, can never flip a
- *   non-READ step to auto, and any failure falls back to the local reasoner.
- *   The UI always shows which engine produced the plan.
+ * - Reasoning is local. User-facing VNIC tasks are coordinated by the
+ *   authenticated Termux host against the canonical capability registry.
+ *   No remote model, endpoint, API key, or cloud AI service is required.
  */
 object CapabilityDoc
