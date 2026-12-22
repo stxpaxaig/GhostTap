@@ -465,25 +465,21 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
      * independently by the persistent worker.
      */
     /**
-     * Submit a VNIC objective only after the authenticated Termux core has
-     * received Ghost Tap's canonical capability registry. Returns null while
-     * the host is unavailable so the existing local fallback can remain safe.
+     * Request local reasoning from Termux. Ghost Tap retains all Android
+     * execution, verification, and connection bring-up responsibilities.
      */
-    suspend fun submitVnicTask(subject: String, text: String): org.json.JSONObject? {
+    fun planVnicTaskNow(
+        goal: String,
+        capabilities: List<com.ghosttap.core.vnic.VnicCapabilityInfo>,
+        knownFacts: List<String>,
+        findings: List<com.ghosttap.core.vnic.VnicFinding>
+    ): org.json.JSONObject? {
         val host = activeVnicHostClient ?: return null
-        return withTimeoutOrNull(15_000L) {
-            while (true) {
-                val status = runCatching { host.coreStatus() }.getOrNull()
-                if (status != null && status.optInt("capabilityCount", 0) > 0) {
-                    return@withTimeoutOrNull runCatching {
-                        host.submitTask(subject, text)
-                    }.getOrNull()
-                }
-                kotlinx.coroutines.delay(250L)
-            }
-            @Suppress("UNREACHABLE_CODE")
-            null
-        }
+        val status = runCatching { host.coreStatusNow() }.getOrNull() ?: return null
+        if (status.optInt("capabilityCount", 0) <= 0) return null
+        return runCatching {
+            host.planTaskNow(goal, capabilities.map { it.id }, knownFacts, findings)
+        }.getOrNull()
     }
 
     fun runFullBridgeCheck() {

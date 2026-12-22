@@ -166,6 +166,52 @@ class TermuxVnicHostClient(
 
     suspend fun status(): JSONObject = get("/v1/android/status")
 
+    /** Synchronous core health probe for the VNIC reasoner path. */
+    fun coreStatusNow(): JSONObject = requestNow("/v1/status", null)
+
+    /** Ask the Termux-local reasoner for a plan; device execution stays in Ghost Tap. */
+    fun planTaskNow(
+        goal: String,
+        capabilityIds: List<String>,
+        knownFacts: List<String>,
+        findings: List<com.ghosttap.core.vnic.VnicFinding>
+    ): JSONObject {
+        val payload = JSONObject()
+            .put("text", goal)
+            .put("capabilityIds", JSONArray(capabilityIds))
+            .put("knownFacts", JSONArray(knownFacts))
+            .put("findings", JSONArray().apply {
+                findings.forEach { finding ->
+                    put(
+                        JSONObject()
+                            .put("title", finding.title)
+                            .put("url", finding.url)
+                            .put("snippet", finding.snippet)
+                            .put("source", finding.source)
+                            .put("confidence", finding.confidence)
+                            .put("verified", finding.verified)
+                    )
+                }
+            })
+        return requestNow("/v1/plan", payload.toString())
+    }
+
+    private fun requestNow(path: String, body: String?): JSONObject {
+        require(token.length >= 32) { "VNIC host token must contain at least 32 characters." }
+        val builder = Request.Builder()
+            .url("$baseUrl$path")
+            .header("Authorization", "Bearer $token")
+            .header("Accept", "application/json")
+        if (body == null) builder.get() else builder.post(body.toRequestBody(JSON))
+        http.newCall(builder.build()).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException("Termux VNIC host returned HTTP ${response.code}: ${raw.take(500)}")
+            }
+            return JSONObject(raw)
+        }
+    }
+
     /** Status of the authoritative Termux VNIC core and its synchronized registry. */
     suspend fun coreStatus(): JSONObject = get("/v1/status")
 

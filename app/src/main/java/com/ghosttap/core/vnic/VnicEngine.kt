@@ -46,6 +46,77 @@ import org.json.JSONObject
  * falls back to the in-memory store and keeps working (flagged in
  * [status]). The VNIC must never crash the app or block an investigation.
  */
+/**
+ * The Termux host is the local reasoning authority. It supplies hypotheses
+ * and capability plans; the Android VNIC core still owns dispatch, verification,
+ * persistence, and Android-specific connection bring-up.
+ */
+private class TermuxHostReasoningProvider(
+    private val fallback: VnicReasoningProvider,
+    private val submitter: (String, List<VnicCapabilityInfo>, List<String>, List<VnicFinding>) -> JSONObject?
+) : VnicReasoningProvider {
+    override val name = "Termux-hosted VNIC"
+    @Volatile private var failure: String? = null
+    @Volatile private var fellBack = false
+    override val lastFailureReason: String? get() = failure
+    override val lastPlanFellBackToLocal: Boolean get() = fellBack
+
+    private fun strings(payload: JSONObject, key: String): List<String> {
+        val array = payload.optJSONArray(key) ?: return emptyList()
+        return buildList {
+            for (index in 0 until array.length()) {
+                val value = array.optString(index)
+                if (value.isNotBlank()) add(value)
+            }
+        }
+    }
+
+    private fun request(
+        goal: String,
+        capabilities: List<VnicCapabilityInfo>,
+        knownFacts: List<String>,
+        findings: List<VnicFinding>
+    ): JSONObject? = runCatching {
+        submitter(goal, capabilities, knownFacts, findings)
+    }.getOrNull()?.takeIf { it.optBoolean("accepted", false) }
+
+    override fun hypotheses(observation: String, knownFacts: List<String>): List<String> {
+        val response = request(observation, emptyList(), knownFacts, emptyList())
+        val result = response?.let { strings(it, "hypotheses") }
+        if (response != null) {
+            failure = null
+            fellBack = false
+            return result.orEmpty()
+        }
+        failure = "Termux host reasoning is unavailable; local rules were used."
+        fellBack = true
+        return fallback.hypotheses(observation, knownFacts)
+    }
+
+    override fun planFor(goal: String, capabilityIds: List<String>): List<String> =
+        fallback.planFor(goal, capabilityIds)
+
+    override fun planFor(
+        goal: String,
+        capabilities: List<VnicCapabilityInfo>,
+        knownFacts: List<String>,
+        findings: List<VnicFinding>
+    ): List<String> {
+        val response = request(goal, capabilities, knownFacts, findings)
+        if (response != null) {
+            failure = null
+            fellBack = false
+            return strings(response, "plan")
+        }
+        failure = "Termux host planning is unavailable; local rules were used."
+        fellBack = true
+        return fallback.planFor(goal, capabilities, knownFacts, findings)
+    }
+
+    override fun noteResult(capabilityId: String, outcome: VnicExecutionOutcome): List<String> =
+        fallback.noteResult(capabilityId, outcome)
+}
+
 data class VnicStatusSnapshot(
     val storeBackedByRoom: Boolean,
     val lastSubject: String,
@@ -86,11 +157,11 @@ class VnicEngine(
     /** ESP32 bridge once a VirtualESP32 client is attached (null until then — ESP32 bring-up is unavailable). */
     private var vesp32Bridge: VnicEsp32Bridge? = null
     private var vesp32Client: VirtualEsp32Client? = null
-    @Volatile private var termuxTaskSubmitter: (suspend (String, String) -> JSONObject?)? = null
-
-    /** Attach the authenticated Termux-hosted VNIC task endpoint. */
-    fun attachTermuxHost(submitter: suspend (String, String) -> JSONObject?) {
-        termuxTaskSubmitter = submitter
+    /** Attach the authenticated Termux-local reasoning/plan endpoint. */
+    fun attachTermuxHost(
+        submitter: (String, List<VnicCapabilityInfo>, List<String>, List<VnicFinding>) -> JSONObject?
+    ) {
+        reasonerSwitch.delegate = TermuxHostReasoningProvider(LocalRuleReasoner(), submitter)
     }
     /** Autonomous-drive policy: one drive at a time, 60s cooldown, never re-drive CONTROLLABLE. Restored from last run, not fresh. */
     private val drivePolicy = VnicDrivePolicy().also { policy ->
@@ -404,10 +475,7 @@ class VnicEngine(
             else text + "\n\nGhost Tap maintained live connections: " + liveConnectionContext
         val observation = encounter?.toVnicObservation(subject, enrichedText)
             ?: VnicObservation(subject, enrichedText, source)
-        val hostResult = runCatching {
-            termuxTaskSubmitter?.invoke(subject, enrichedText)
-        }.getOrNull()?.let { parseHostCycle(it, subject) }
-        val result = hostResult ?: core.process(
+        val result = core.process(
             observation,
             capabilities = bridge.mapCapabilities(),
             executor = execution,
@@ -478,63 +546,6 @@ class VnicEngine(
         recordTransportSession(result)
         persistSession()
         return result
-    }
-
-    /**
-     * Convert the host's typed cycle response into the existing UI/state
-     * model. Fields not currently emitted by the host remain explicitly empty;
-     * no Android-side execution is repeated after a host cycle.
-     */
-    private fun parseHostCycle(payload: JSONObject, fallbackSubject: String): VnicCycleResult? {
-        if (payload.has("error")) return null
-        fun strings(key: String): List<String> {
-            val array = payload.optJSONArray(key) ?: return emptyList()
-            return buildList {
-                for (index in 0 until array.length()) {
-                    val value = array.optString(index)
-                    if (value.isNotBlank()) add(value)
-                }
-            }
-        }
-        val findingsJson = payload.optJSONArray("findings") ?: JSONArray()
-        val findings = buildList {
-            for (index in 0 until findingsJson.length()) {
-                val item = findingsJson.optJSONObject(index) ?: continue
-                add(
-                    VnicFinding(
-                        query = fallbackSubject,
-                        title = item.optString("title"),
-                        url = item.optString("url"),
-                        snippet = item.optString("snippet"),
-                        source = item.optString("source"),
-                        confidence = item.optDouble("confidence", 0.0).coerceIn(0.0, 1.0),
-                        verified = item.optBoolean("verified", false)
-                    )
-                )
-            }
-        }
-        val state = runCatching {
-            VnicExecutionState.valueOf(payload.optString("executionState", "FAILED"))
-        }.getOrDefault(VnicExecutionState.FAILED)
-        return VnicCycleResult(
-            subject = payload.optString("subject", fallbackSubject),
-            phases = strings("phases"),
-            action = payload.optString("action", "research_required"),
-            confidence = payload.optDouble("confidence", 0.0).coerceIn(0.0, 1.0),
-            hypotheses = strings("hypotheses"),
-            findings = findings,
-            plan = strings("plan"),
-            executionState = state,
-            executionEvidence = payload.optString("executionEvidence"),
-            neuralActivity = null,
-            interpretation = null,
-            learned = strings("learned"),
-            resultEvaluation = strings("resultEvaluation"),
-            durationMs = payload.optLong("durationMs", 0L),
-            bringUp = null,
-            controlsMapped = strings("controlsMapped"),
-            pathway = null
-        )
     }
 
     /** Develop + test a procedure for a goal, then persist it if it passed. */

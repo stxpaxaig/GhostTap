@@ -203,6 +203,58 @@ class TermuxVnicHostServer(
                 json(cycleToJson(result))
             }
         }
+        server.createContext("/v1/plan") { exchange ->
+            handle(exchange) {
+                requireMethod(exchange, "POST")
+                val request = readJson(exchange)
+                val objective = request.optString("text").trim()
+                if (objective.isBlank()) {
+                    return@handle json(JSONObject().put("error", "text is required"), 400)
+                }
+                val requestedIds = stringSet(request.optJSONArray("capabilityIds"))
+                val available = synchronized(lock) {
+                    capabilities.values.filter { requestedIds.isEmpty() || it.id in requestedIds }
+                }
+                if (available.isEmpty()) {
+                    return@handle json(
+                        JSONObject()
+                            .put("accepted", false)
+                            .put("error", "CAPABILITY_REGISTRY_NOT_READY")
+                            .put("capabilityCount", 0),
+                        409
+                    )
+                }
+                val knownFacts = stringSet(request.optJSONArray("knownFacts")).toList()
+                val rawFindings = request.optJSONArray("findings") ?: JSONArray()
+                val findings = buildList {
+                    for (index in 0 until rawFindings.length()) {
+                        val item = rawFindings.optJSONObject(index) ?: continue
+                        add(
+                            VnicFinding(
+                                query = objective,
+                                title = item.optString("title"),
+                                url = item.optString("url"),
+                                snippet = item.optString("snippet"),
+                                source = item.optString("source"),
+                                confidence = item.optDouble("confidence", 0.0).coerceIn(0.0, 1.0),
+                                verified = item.optBoolean("verified", false)
+                            )
+                        )
+                    }
+                }
+                val reasoner = LocalRuleReasoner()
+                val hypotheses = reasoner.hypotheses(objective, knownFacts)
+                val plan = reasoner.planFor(objective, available, knownFacts, findings)
+                json(
+                    JSONObject()
+                        .put("accepted", true)
+                        .put("reasoner", "termux-local-rule-engine")
+                        .put("capabilityCount", available.size)
+                        .put("hypotheses", JSONArray(hypotheses))
+                        .put("plan", JSONArray(plan))
+                )
+            }
+        }
         server.createContext("/v1/status") { exchange ->
             handle(exchange) {
                 requireMethod(exchange, "GET")

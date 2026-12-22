@@ -136,8 +136,8 @@ class IntelViewModel(
 
     /** Attach the Termux host as the authoritative VNIC task coordinator. */
     fun attachTermuxHost(termux: TermuxViewModel) {
-        vnicEngine.attachTermuxHost { subject, text ->
-            termux.submitVnicTask(subject, text)
+        vnicEngine.attachTermuxHost { goal, capabilities, knownFacts, findings ->
+            termux.planVnicTaskNow(goal, capabilities, knownFacts, findings)
         }
     }
 
