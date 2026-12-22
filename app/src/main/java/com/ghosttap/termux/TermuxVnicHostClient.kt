@@ -26,9 +26,9 @@ class TermuxVnicHostClient(
     private val port: Int = DEFAULT_PORT,
     private val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(2, TimeUnit.SECONDS)
-        .readTimeout(4, TimeUnit.SECONDS)
-        .writeTimeout(4, TimeUnit.SECONDS)
-        .callTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(10, TimeUnit.SECONDS)
+        .callTimeout(75, TimeUnit.SECONDS)
         .build()
 ) {
     companion object {
@@ -177,7 +177,6 @@ class TermuxVnicHostClient(
         findings: List<com.ghosttap.core.vnic.VnicFinding>
     ): JSONObject {
         val payload = JSONObject()
-            .put("subject", "Ghost Tap task")
             .put("text", goal)
             .put("capabilityIds", JSONArray(capabilityIds))
             .put("knownFacts", JSONArray(knownFacts))
