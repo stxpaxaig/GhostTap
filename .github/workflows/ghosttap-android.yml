@@ -124,7 +124,7 @@ jobs:
           # Populate the generated Android asset source directory BEFORE Gradle
           # configures Android source sets. This avoids source-set timing issues
           # and duplicate source/generated copies of the same archive.
-          HOST_ASSET_DIR=app/src/main/assets
+          HOST_ASSET_DIR=app/build/generated/ghosttapVnicAssets
           mkdir -p "$HOST_ASSET_DIR"
           tar -czf "$HOST_ASSET_DIR/ghosttap-termux-vnic-host.tar.gz" -C termux-host/build/install/termux-host .
           test -s "$HOST_ASSET_DIR/ghosttap-termux-vnic-host.tar.gz"
@@ -138,12 +138,12 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace --rerun-tasks :app:assembleDebug
 
-      - name: Upload Termux VNIC host distribution
+      - name: Upload single Termux VNIC host archive
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: ghosttap-termux-vnic-host
-          path: termux-host/build/install/termux-host/
+          name: ghosttap-termux-vnic-host-archive
+          path: app/build/generated/ghosttapVnicAssets/ghosttap-termux-vnic-host.tar.gz
           if-no-files-found: error
 
       - name: Verify embedded C6 classes and native linkage
