@@ -118,9 +118,6 @@ class TermuxVnicHostServer(
                 val request = readJson(exchange)
                 val list = request.optJSONArray("capabilities")
                     ?: return@handle json(JSONObject().put("error", "capabilities array required"), 400)
-                if (list.length() > 4096) {
-                    return@handle json(JSONObject().put("error", "capability limit exceeded"), 413)
-                }
                 val parsed = ArrayList<VnicCapabilityInfo>(list.length())
                 for (i in 0 until list.length()) {
                     val item = list.optJSONObject(i) ?: continue

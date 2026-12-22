@@ -159,7 +159,13 @@ jobs:
           mkdir -p /tmp/ghosttap-dex /tmp/ghosttap-libs
           unzip -j "$APK" "classes*.dex" -d /tmp/ghosttap-dex >/dev/null
           DEXDUMP="$ANDROID_SDK_ROOT/build-tools/34.0.0/dexdump"
-          "$DEXDUMP" -f /tmp/ghosttap-dex/classes*.dex > /tmp/ghosttap-dexdump.txt
+          : > /tmp/ghosttap-dexdump.txt
+          # dexdump accepts one DEX input per invocation. Process every
+          # multidex shard so classes in classes2.dex+ are not missed.
+          for DEX in /tmp/ghosttap-dex/classes*.dex; do
+            test -s "$DEX"
+            "$DEXDUMP" -f "$DEX" >> /tmp/ghosttap-dexdump.txt
+          done
           grep -Fq "Ldev/virtualesp32/C6SimulationService;" /tmp/ghosttap-dexdump.txt
           grep -Fq "Ldev/virtualesp32/C6SimulationRuntime;" /tmp/ghosttap-dexdump.txt
           # Classic Xtensa ESP32/QEMU is part of the same Ghost Tap APK.
