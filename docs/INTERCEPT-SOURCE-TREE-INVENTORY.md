@@ -1,0 +1,785 @@
+# iNTERCEPT upstream source-tree inventory
+
+- Repository: https://github.com/smittix/intercept
+- Branch: `main`
+- Commit: `d1a655e41123ee25d5b2179d7706be90cbd568b7`
+- Git tree: `b29dffb8e25800c0cdfb5903d92f30784f2ef582`
+- Recursive tree result: 730 entries; 676 files (blobs); 54 directories; truncated=false.
+- This is a complete path-and-size inventory at the pinned commit, including text, data, static assets, templates, tests, scripts, and configuration. It is not a claim that every binary/static asset was individually semantically inspected.
+
+## File counts by top-level path
+
+- `.dockerignore`: 1
+- `.env.example`: 1
+- `.gitattributes`: 1
+- `.github`: 7
+- `.gitignore`: 1
+- `.pre-commit-config.yaml`: 1
+- `AGENTS.md`: 1
+- `app.py`: 1
+- `bin`: 2
+- `build-multiarch.sh`: 1
+- `CHANGELOG.md`: 1
+- `CLAUDE.md`: 1
+- `config.py`: 1
+- `data`: 8
+- `docker-compose.yml`: 1
+- `Dockerfile`: 1
+- `docs`: 36
+- `download-weather-sat-samples.sh`: 1
+- `flask_socketio.py`: 1
+- `gunicorn.conf.py`: 1
+- `intercept_agent.cfg`: 1
+- `intercept_agent.py`: 1
+- `intercept.py`: 1
+- `LICENSE`: 1
+- `plans`: 4
+- `pyproject.toml`: 1
+- `README.md`: 1
+- `requirements-dev.txt`: 1
+- `requirements.txt`: 1
+- `routes`: 59
+- `scripts`: 1
+- `semver.py`: 1
+- `setup.sh`: 1
+- `start.sh`: 1
+- `static`: 199
+- `templates`: 56
+- `tests`: 137
+- `utils`: 140
+
+## Directories
+
+- `.github/`
+- `.github/workflows/`
+- `bin/`
+- `data/`
+- `docs/`
+- `docs/images/`
+- `plans/`
+- `routes/`
+- `routes/listening_post/`
+- `routes/tscm/`
+- `scripts/`
+- `static/`
+- `static/css/`
+- `static/css/components/`
+- `static/css/core/`
+- `static/css/modes/`
+- `static/data/`
+- `static/icons/`
+- `static/images/`
+- `static/images/globe/`
+- `static/images/screenshots/`
+- `static/img/`
+- `static/js/`
+- `static/js/components/`
+- `static/js/components/timeline-adapters/`
+- `static/js/core/`
+- `static/js/modes/`
+- `static/js/vendor/`
+- `static/vendor/`
+- `static/vendor/chartjs/`
+- `static/vendor/fonts/`
+- `static/vendor/globe/`
+- `static/vendor/leaflet/`
+- `static/vendor/leaflet-heat/`
+- `static/vendor/leaflet/images/`
+- `templates/`
+- `templates/components/`
+- `templates/partials/`
+- `templates/partials/modes/`
+- `tests/`
+- `tests/golden/`
+- `tests/golden/tscm/`
+- `tests/smoke/`
+- `utils/`
+- `utils/bluetooth/`
+- `utils/drone/`
+- `utils/dsc/`
+- `utils/ground_station/`
+- `utils/ground_station/consumers/`
+- `utils/sdr/`
+- `utils/sstv/`
+- `utils/tscm/`
+- `utils/wifi/`
+- `utils/wifi/parsers/`
+
+## All files
+
+- `.dockerignore` — 585 bytes
+- `.env.example` — 1583 bytes
+- `.gitattributes` — 106 bytes
+- `.github/dependabot.yml` — 404 bytes
+- `.github/FUNDING.yml` — 26 bytes
+- `.github/release-drafter.yml` — 562 bytes
+- `.github/workflows/ci.yml` — 1818 bytes
+- `.github/workflows/docker-image.yml` — 2300 bytes
+- `.github/workflows/release-drafter.yml` — 325 bytes
+- `.github/workflows/security-sbom.yml` — 1501 bytes
+- `.gitignore` — 1299 bytes
+- `.pre-commit-config.yaml` — 153 bytes
+- `AGENTS.md` — 7733 bytes
+- `app.py` — 62466 bytes
+- `bin/dsc-decoder` — 408 bytes
+- `bin/import_artemis.py` — 13731 bytes
+- `build-multiarch.sh` — 4575 bytes
+- `CHANGELOG.md` — 124612 bytes
+- `CLAUDE.md` — 11197 bytes
+- `config.py` — 53473 bytes
+- `data/__init__.py` — 281 bytes
+- `data/oui_database.json` — 8787 bytes
+- `data/oui.py` — 11867 bytes
+- `data/patterns.py` — 1617 bytes
+- `data/satellites.py` — 2071 bytes
+- `data/signals.json` — 793922 bytes
+- `data/tscm_frequencies.py` — 16235 bytes
+- `data/wefax_stations.json` — 28870 bytes
+- `docker-compose.yml` — 5518 bytes
+- `Dockerfile` — 10656 bytes
+- `docs/_config.yml` — 386 bytes
+- `docs/.nojekyll` — 0 bytes
+- `docs/CNAME` — 24 bytes
+- `docs/DISTRIBUTED_AGENTS.md` — 16606 bytes
+- `docs/FEATURES.md` — 3902 bytes
+- `docs/HARDWARE.md` — 11111 bytes
+- `docs/images/ais.png` — 476756 bytes
+- `docs/images/aprs.png` — 3602863 bytes
+- `docs/images/bluetooth.png` — 857167 bytes
+- `docs/images/bt-locate.png` — 1113953 bytes
+- `docs/images/dashboard.png` — 808515 bytes
+- `docs/images/gps.png` — 526113 bytes
+- `docs/images/intercept-main.png` — 710245 bytes
+- `docs/images/iss-sstv.png` — 873845 bytes
+- `docs/images/remote-agents.png` — 215325 bytes
+- `docs/images/satellite-tracker.png` — 1297832 bytes
+- `docs/images/scanner.png` — 951673 bytes
+- `docs/images/screenshot_radar.png` — 5000061 bytes
+- `docs/images/screenshot_sat.png` — 1838954 bytes
+- `docs/images/sensors.png` — 714745 bytes
+- `docs/images/space-weather-1.png` — 583676 bytes
+- `docs/images/space-weather-2.png` — 2533830 bytes
+- `docs/images/spy-stations.png` — 896793 bytes
+- `docs/images/tscm-detail.png` — 708692 bytes
+- `docs/images/tscm.png` — 809972 bytes
+- `docs/images/vdl2.png` — 465931 bytes
+- `docs/images/weather-satellite.png` — 906848 bytes
+- `docs/images/websdr.png` — 1938284 bytes
+- `docs/images/wifi.png` — 830558 bytes
+- `docs/index.html` — 52572 bytes
+- `docs/SECURITY.md` — 5808 bytes
+- `docs/style.css` — 18100 bytes
+- `docs/TROUBLESHOOTING.md` — 11028 bytes
+- `docs/UI_GUIDE.md` — 15953 bytes
+- `docs/USAGE.md` — 25813 bytes
+- `docs/WEBHOOKS.md` — 6511 bytes
+- `download-weather-sat-samples.sh` — 1015 bytes
+- `flask_socketio.py` — 1493 bytes
+- `gunicorn.conf.py` — 2085 bytes
+- `intercept_agent.cfg` — 1389 bytes
+- `intercept_agent.py` — 163691 bytes
+- `intercept.py` — 983 bytes
+- `LICENSE` — 11411 bytes
+- `plans/aircraft-airband-link.md` — 4413 bytes
+- `plans/aprs-meshtastic-dashboard-migration.md` — 5732 bytes
+- `plans/meshtastic-dashboard-migration.md` — 5954 bytes
+- `plans/meshtastic-node-search-history.md` — 4644 bytes
+- `pyproject.toml` — 5104 bytes
+- `README.md` — 11615 bytes
+- `requirements-dev.txt` — 239 bytes
+- `requirements.txt` — 2092 bytes
+- `routes/__init__.py` — 5661 bytes
+- `routes/acars.py` — 16447 bytes
+- `routes/adsb.py` — 81232 bytes
+- `routes/ais.py` — 21108 bytes
+- `routes/alerts.py` — 5719 bytes
+- `routes/aprs.py` — 80555 bytes
+- `routes/audio_websocket.py` — 8384 bytes
+- `routes/bluetooth_v2.py` — 45590 bytes
+- `routes/bluetooth.py` — 23842 bytes
+- `routes/bt_locate.py` — 9938 bytes
+- `routes/controller.py` — 33081 bytes
+- `routes/correlation.py` — 3285 bytes
+- `routes/drone.py` — 10092 bytes
+- `routes/dsc.py` — 20162 bytes
+- `routes/gps.py` — 8159 bytes
+- `routes/ground_station.py` — 19769 bytes
+- `routes/identity_management.py` — 8031 bytes
+- `routes/listening_post/__init__.py` — 19961 bytes
+- `routes/listening_post/audio.py` — 20376 bytes
+- `routes/listening_post/scanner.py` — 32625 bytes
+- `routes/listening_post/tools.py` — 2876 bytes
+- `routes/listening_post/waterfall.py` — 18752 bytes
+- `routes/meshcore.py` — 6934 bytes
+- `routes/meshtastic.py` — 30136 bytes
+- `routes/messages.py` — 4567 bytes
+- `routes/meteor_websocket.py` — 27185 bytes
+- `routes/morse.py` — 40717 bytes
+- `routes/observations.py` — 3796 bytes
+- `routes/offline.py` — 5290 bytes
+- `routes/ook.py` — 12393 bytes
+- `routes/pager.py` — 22411 bytes
+- `routes/radiosonde.py` — 27849 bytes
+- `routes/recordings.py` — 5307 bytes
+- `routes/rtlamr.py` — 12126 bytes
+- `routes/satellite.py` — 45532 bytes
+- `routes/sensor.py` — 11636 bytes
+- `routes/settings.py` — 11750 bytes
+- `routes/signalid.py` — 14451 bytes
+- `routes/space_weather.py` — 15180 bytes
+- `routes/spy_stations.py` — 24635 bytes
+- `routes/sstv_general.py` — 12922 bytes
+- `routes/sstv.py` — 26530 bytes
+- `routes/subghz.py` — 15549 bytes
+- `routes/system.py` — 19631 bytes
+- `routes/tscm/__init__.py` — 84567 bytes
+- `routes/tscm/analysis.py` — 38694 bytes
+- `routes/tscm/baseline.py` — 7610 bytes
+- `routes/tscm/cases.py` — 3927 bytes
+- `routes/tscm/meeting.py` — 5759 bytes
+- `routes/tscm/schedules.py` — 6470 bytes
+- `routes/tscm/sweep.py` — 16633 bytes
+- `routes/updater.py` — 4804 bytes
+- `routes/vdl2.py` — 15310 bytes
+- `routes/waterfall_websocket.py` — 42004 bytes
+- `routes/weather_sat.py` — 24914 bytes
+- `routes/websdr.py` — 17999 bytes
+- `routes/wefax.py` — 14863 bytes
+- `routes/wifi_v2.py` — 17267 bytes
+- `routes/wifi.py` — 64686 bytes
+- `scripts/build_atc_frequencies.py` — 3261 bytes
+- `semver.py` — 5355 bytes
+- `setup.sh` — 99013 bytes
+- `start.sh` — 8248 bytes
+- `static/css/adsb_dashboard.css` — 55732 bytes
+- `static/css/adsb_history.css` — 20595 bytes
+- `static/css/adsb_instruments.css` — 5015 bytes
+- `static/css/agents.css` — 6627 bytes
+- `static/css/ais_dashboard.css` — 31448 bytes
+- `static/css/aprs_dashboard.css` — 3109 bytes
+- `static/css/components/activity-timeline.css` — 17216 bytes
+- `static/css/components/burst-plot.css` — 2143 bytes
+- `static/css/components/device-cards.css` — 19177 bytes
+- `static/css/components/function-strip.css` — 9655 bytes
+- `static/css/components/pager-directory.css` — 4750 bytes
+- `static/css/components/proximity-viz.css` — 6857 bytes
+- `static/css/components/sensor-dashboard.css` — 3821 bytes
+- `static/css/components/sidebar-polish.css` — 4268 bytes
+- `static/css/components/signal-cards.css` — 43566 bytes
+- `static/css/components/signal-timeline.css` — 13389 bytes
+- `static/css/components/signal-waveform.css` — 858 bytes
+- `static/css/components/toast.css` — 12283 bytes
+- `static/css/components/ux-platform.css` — 15120 bytes
+- `static/css/components/welcome-live.css` — 4591 bytes
+- `static/css/core/base.css` — 11815 bytes
+- `static/css/core/components.css` — 28008 bytes
+- `static/css/core/layout.css` — 39400 bytes
+- `static/css/core/map-utils.css` — 6460 bytes
+- `static/css/core/variables.css` — 14163 bytes
+- `static/css/dashboard-shell.css` — 3484 bytes
+- `static/css/fonts-local.css` — 3203 bytes
+- `static/css/help-modal.css` — 4462 bytes
+- `static/css/index.css` — 164750 bytes
+- `static/css/iss_dashboard.css` — 12021 bytes
+- `static/css/login.css` — 2898 bytes
+- `static/css/meshcore_dashboard.css` — 1035 bytes
+- `static/css/meshtastic_dashboard.css` — 6911 bytes
+- `static/css/messages.css` — 1931 bytes
+- `static/css/modes/activity.css` — 7327 bytes
+- `static/css/modes/aprs.css` — 9024 bytes
+- `static/css/modes/bt_locate.css` — 14228 bytes
+- `static/css/modes/drone.css` — 3086 bytes
+- `static/css/modes/gps.css` — 10447 bytes
+- `static/css/modes/identity_management.css` — 5655 bytes
+- `static/css/modes/meshcore.css` — 10441 bytes
+- `static/css/modes/meshtastic.css` — 34447 bytes
+- `static/css/modes/meteor.css` — 12639 bytes
+- `static/css/modes/morse.css` — 4488 bytes
+- `static/css/modes/ook.css` — 3284 bytes
+- `static/css/modes/radiosonde.css` — 7335 bytes
+- `static/css/modes/space-weather.css` — 12786 bytes
+- `static/css/modes/spy-stations.css` — 11199 bytes
+- `static/css/modes/sstv-general.css` — 14162 bytes
+- `static/css/modes/sstv.css` — 23704 bytes
+- `static/css/modes/subghz.css` — 52065 bytes
+- `static/css/modes/system.css` — 13754 bytes
+- `static/css/modes/tscm-survey.css` — 5480 bytes
+- `static/css/modes/tscm.css` — 45302 bytes
+- `static/css/modes/waterfall.css` — 30807 bytes
+- `static/css/modes/weather-satellite.css` — 31099 bytes
+- `static/css/modes/websdr.css` — 3200 bytes
+- `static/css/modes/wefax.css` — 14903 bytes
+- `static/css/modes/wifi_locate.css` — 8357 bytes
+- `static/css/responsive.css` — 17970 bytes
+- `static/css/satellite_dashboard.css` — 43110 bytes
+- `static/css/settings.css` — 14623 bytes
+- `static/data/atc_frequencies.json` — 636332 bytes
+- `static/favicon.svg` — 1207 bytes
+- `static/icons/apple-touch-icon.png` — 5326 bytes
+- `static/icons/favicon-32.png` — 919 bytes
+- `static/icons/icon-192.png` — 5997 bytes
+- `static/icons/icon-512.png` — 16946 bytes
+- `static/icons/icon.svg` — 1207 bytes
+- `static/images/globe/earth-dark.jpg` — 94795 bytes
+- `static/images/globe/satellite-icon.svg` — 2962 bytes
+- `static/images/readme-banner.svg` — 3300 bytes
+- `static/images/screenshots/intercept-main.png` — 710245 bytes
+- `static/images/screenshots/logo-banner.png` — 101140 bytes
+- `static/images/screenshots/screenshot_main.png` — 2299191 bytes
+- `static/images/screenshots/screenshot_radar.png` — 5000061 bytes
+- `static/images/screenshots/screenshot_sat_2.png` — 1082312 bytes
+- `static/images/screenshots/screenshot_sat.png` — 1838954 bytes
+- `static/images/screenshots/screenshot.png` — 992672 bytes
+- `static/images/screenshots/screenshot2.png` — 1225203 bytes
+- `static/images/social-preview.svg` — 3795 bytes
+- `static/img/intercept-logo-dark.svg` — 2440 bytes
+- `static/img/intercept-logo.svg` — 1545 bytes
+- `static/js/adsb_instruments.js` — 13752 bytes
+- `static/js/aprs_dashboard.js` — 38163 bytes
+- `static/js/components/activity-timeline.js` — 41141 bytes
+- `static/js/components/burst-plot.js` — 6628 bytes
+- `static/js/components/channel-chart.js` — 12589 bytes
+- `static/js/components/consumption-sparkline.js` — 8586 bytes
+- `static/js/components/device-card.js` — 32774 bytes
+- `static/js/components/message-card.js` — 11001 bytes
+- `static/js/components/meter-aggregator.js` — 8746 bytes
+- `static/js/components/pager-directory.js` — 7267 bytes
+- `static/js/components/proximity-radar.js` — 25090 bytes
+- `static/js/components/radar-face.js` — 5323 bytes
+- `static/js/components/radio-knob.js` — 7131 bytes
+- `static/js/components/reception-outline.js` — 5226 bytes
+- `static/js/components/rssi-sparkline.js` — 8341 bytes
+- `static/js/components/sensor-dashboard.js` — 8562 bytes
+- `static/js/components/signal-cards.js` — 100895 bytes
+- `static/js/components/signal-guess.js` — 37250 bytes
+- `static/js/components/signal-id-modal.js` — 13803 bytes
+- `static/js/components/signal-timeline.js` — 32649 bytes
+- `static/js/components/signal-waveform.js` — 6803 bytes
+- `static/js/components/strip-spark.js` — 2084 bytes
+- `static/js/components/timeline-adapters/bluetooth-adapter.js` — 9193 bytes
+- `static/js/components/timeline-adapters/rf-adapter.js` — 8539 bytes
+- `static/js/components/timeline-adapters/wifi-adapter.js` — 10105 bytes
+- `static/js/components/timeline-heatmap.js` — 14476 bytes
+- `static/js/components/track-icons.js` — 12713 bytes
+- `static/js/core/agents.js` — 40261 bytes
+- `static/js/core/alerts.js` — 32660 bytes
+- `static/js/core/app.js` — 19594 bytes
+- `static/js/core/audio.js` — 8878 bytes
+- `static/js/core/cheat-sheets.js` — 16329 bytes
+- `static/js/core/command-palette.js` — 16485 bytes
+- `static/js/core/copy-id.js` — 3912 bytes
+- `static/js/core/device-notes.js` — 8601 bytes
+- `static/js/core/first-run-setup.js` — 17063 bytes
+- `static/js/core/global-nav.js` — 1986 bytes
+- `static/js/core/keyboard-shortcuts.js` — 3008 bytes
+- `static/js/core/live-empty-state.js` — 14139 bytes
+- `static/js/core/login.js` — 1213 bytes
+- `static/js/core/observer-location.js` — 3764 bytes
+- `static/js/core/recordings.js` — 5142 bytes
+- `static/js/core/run-state.js` — 13375 bytes
+- `static/js/core/settings-manager.js` — 64762 bytes
+- `static/js/core/sidebar-polish.js` — 16882 bytes
+- `static/js/core/sse-manager.js` — 7642 bytes
+- `static/js/core/tool-readiness.js` — 1824 bytes
+- `static/js/core/ui-feedback.js` — 16322 bytes
+- `static/js/core/updater.js` — 21403 bytes
+- `static/js/core/utils.js` — 36549 bytes
+- `static/js/core/visible-interval.js` — 1907 bytes
+- `static/js/core/voice-alerts.js` — 10186 bytes
+- `static/js/core/welcome-live.js` — 10810 bytes
+- `static/js/iss_dashboard.js` — 17890 bytes
+- `static/js/map-utils.js` — 16124 bytes
+- `static/js/messages.js` — 10135 bytes
+- `static/js/mode-registry.js` — 9561 bytes
+- `static/js/modes/activity.js` — 25554 bytes
+- `static/js/modes/bluetooth.js` — 75576 bytes
+- `static/js/modes/bt_locate.js` — 73535 bytes
+- `static/js/modes/core-mode-switch.js` — 64279 bytes
+- `static/js/modes/device-recon.js` — 16631 bytes
+- `static/js/modes/drone.js` — 11578 bytes
+- `static/js/modes/feeds-sensor-meters.js` — 23288 bytes
+- `static/js/modes/gps.js` — 64179 bytes
+- `static/js/modes/ground_station_waterfall.js` — 7720 bytes
+- `static/js/modes/identity_management.js` — 40782 bytes
+- `static/js/modes/meshcore.js` — 28690 bytes
+- `static/js/modes/meshtastic.js` — 108594 bytes
+- `static/js/modes/meteor.js` — 32564 bytes
+- `static/js/modes/morse.js` — 48727 bytes
+- `static/js/modes/ook.js` — 24645 bytes
+- `static/js/modes/pager.js` — 28862 bytes
+- `static/js/modes/satellite-gps-drone.js` — 38679 bytes
+- `static/js/modes/sdr-device.js` — 13331 bytes
+- `static/js/modes/space-weather.js` — 35597 bytes
+- `static/js/modes/spy-stations.js` — 27180 bytes
+- `static/js/modes/sstv-general.js` — 40445 bytes
+- `static/js/modes/sstv.js` — 66707 bytes
+- `static/js/modes/subghz.js` — 126557 bytes
+- `static/js/modes/system.js` — 41723 bytes
+- `static/js/modes/tscm-survey.js` — 30407 bytes
+- `static/js/modes/tscm.js` — 199461 bytes
+- `static/js/modes/waterfall.js` — 126162 bytes
+- `static/js/modes/weather-satellite.js` — 94947 bytes
+- `static/js/modes/websdr.js` — 45298 bytes
+- `static/js/modes/wefax.js` — 45798 bytes
+- `static/js/modes/wifi_locate.js` — 19433 bytes
+- `static/js/modes/wifi-dashboard.js` — 93834 bytes
+- `static/js/modes/wifi.js` — 79693 bytes
+- `static/js/vendor/leaflet-heat.js` — 11046 bytes
+- `static/manifest.json` — 643 bytes
+- `static/sw.js` — 476 bytes
+- `static/vendor/chartjs/chart.umd.min.js` — 205399 bytes
+- `static/vendor/chartjs/chartjs-adapter-date-fns.bundle.min.js` — 4567 bytes
+- `static/vendor/fonts/Inter-Bold.woff2` — 114840 bytes
+- `static/vendor/fonts/Inter-Medium.woff2` — 114348 bytes
+- `static/vendor/fonts/Inter-Regular.woff2` — 111268 bytes
+- `static/vendor/fonts/Inter-SemiBold.woff2` — 114812 bytes
+- `static/vendor/fonts/JetBrainsMono-Bold.woff2` — 94628 bytes
+- `static/vendor/fonts/JetBrainsMono-Medium.woff2` — 94284 bytes
+- `static/vendor/fonts/JetBrainsMono-Regular.woff2` — 92380 bytes
+- `static/vendor/fonts/JetBrainsMono-SemiBold.woff2` — 94484 bytes
+- `static/vendor/fonts/Orbitron-Latin.woff2` — 11800 bytes
+- `static/vendor/fonts/RobotoCondensed-Latin.woff2` — 51412 bytes
+- `static/vendor/fonts/RobotoCondensed-LatinExt.woff2` — 33964 bytes
+- `static/vendor/globe/globe.gl-2.33.1.min.js` — 1601063 bytes
+- `static/vendor/globe/LICENSE` — 1072 bytes
+- `static/vendor/leaflet-heat/leaflet-heat.js` — 5158 bytes
+- `static/vendor/leaflet/images/layers-2x.png` — 1259 bytes
+- `static/vendor/leaflet/images/layers.png` — 696 bytes
+- `static/vendor/leaflet/images/marker-icon-2x.png` — 2464 bytes
+- `static/vendor/leaflet/images/marker-icon.png` — 1466 bytes
+- `static/vendor/leaflet/images/marker-shadow.png` — 618 bytes
+- `static/vendor/leaflet/leaflet.css` — 14806 bytes
+- `static/vendor/leaflet/leaflet.js` — 147552 bytes
+- `templates/adsb_dashboard.html` — 304267 bytes
+- `templates/adsb_history.html` — 67033 bytes
+- `templates/adsb_instruments.html` — 3595 bytes
+- `templates/agents.html` — 24501 bytes
+- `templates/ais_dashboard.html` — 86702 bytes
+- `templates/aprs_dashboard.html` — 7990 bytes
+- `templates/change_password.html` — 3517 bytes
+- `templates/components/card.html` — 728 bytes
+- `templates/components/empty_state.html` — 1287 bytes
+- `templates/components/loading.html` — 882 bytes
+- `templates/components/stats_strip.html` — 1585 bytes
+- `templates/components/status_badge.html` — 928 bytes
+- `templates/index.html` — 273856 bytes
+- `templates/iss_dashboard.html` — 8916 bytes
+- `templates/login.html` — 5989 bytes
+- `templates/meshcore_dashboard.html` — 2211 bytes
+- `templates/meshtastic_dashboard.html` — 19976 bytes
+- `templates/messages.html` — 8014 bytes
+- `templates/network_monitor.html` — 41644 bytes
+- `templates/partials/dashboard_head.html` — 2858 bytes
+- `templates/partials/help-modal.html` — 37895 bytes
+- `templates/partials/modes/activity.html` — 1156 bytes
+- `templates/partials/modes/bluetooth.html` — 4412 bytes
+- `templates/partials/modes/bt_locate.html` — 4453 bytes
+- `templates/partials/modes/drone.html` — 2414 bytes
+- `templates/partials/modes/gps.html` — 5380 bytes
+- `templates/partials/modes/identity_management.html` — 18267 bytes
+- `templates/partials/modes/meshcore.html` — 9448 bytes
+- `templates/partials/modes/meteor.html` — 7629 bytes
+- `templates/partials/modes/morse.html` — 10203 bytes
+- `templates/partials/modes/ook.html` — 7255 bytes
+- `templates/partials/modes/pager.html` — 8409 bytes
+- `templates/partials/modes/radiosonde.html` — 29141 bytes
+- `templates/partials/modes/rtlamr.html` — 6628 bytes
+- `templates/partials/modes/satellite.html` — 2861 bytes
+- `templates/partials/modes/sensor.html` — 6420 bytes
+- `templates/partials/modes/space-weather.html` — 4202 bytes
+- `templates/partials/modes/spy-stations.html` — 4220 bytes
+- `templates/partials/modes/sstv-general.html` — 5133 bytes
+- `templates/partials/modes/sstv.html` — 8272 bytes
+- `templates/partials/modes/subghz.html` — 9187 bytes
+- `templates/partials/modes/system.html` — 2608 bytes
+- `templates/partials/modes/tscm-survey.html` — 1277 bytes
+- `templates/partials/modes/tscm.html` — 17982 bytes
+- `templates/partials/modes/waterfall.html` — 14154 bytes
+- `templates/partials/modes/weather-satellite.html` — 24550 bytes
+- `templates/partials/modes/websdr.html` — 4796 bytes
+- `templates/partials/modes/wefax.html` — 7081 bytes
+- `templates/partials/modes/wifi_locate.html` — 3677 bytes
+- `templates/partials/modes/wifi.html` — 15428 bytes
+- `templates/partials/nav-utility-modals.html` — 3334 bytes
+- `templates/partials/nav.html` — 71476 bytes
+- `templates/partials/page_header.html` — 1103 bytes
+- `templates/partials/settings-modal.html` — 47016 bytes
+- `templates/satellite_dashboard.html` — 186216 bytes
+- `templates/tscm_report.html` — 6298 bytes
+- `tests/__init__.py` — 0 bytes
+- `tests/conftest.py` — 15058 bytes
+- `tests/fake_process.py` — 5194 bytes
+- `tests/golden/tscm/annex.csv` — 1734 bytes
+- `tests/golden/tscm/annex.json` — 10200 bytes
+- `tests/golden/tscm/report_empty.txt` — 3060 bytes
+- `tests/golden/tscm/report.txt` — 6070 bytes
+- `tests/golden/tscm/summary.txt` — 611 bytes
+- `tests/mock_agent.py` — 10766 bytes
+- `tests/smoke_test_bluetooth.py` — 12324 bytes
+- `tests/smoke/__init__.py` — 0 bytes
+- `tests/smoke/conftest.py` — 1023 bytes
+- `tests/smoke/test_adsb_mixed_sources.py` — 4938 bytes
+- `tests/smoke/test_meshtastic_nodes.py` — 4174 bytes
+- `tests/smoke/test_pages_load.py` — 4649 bytes
+- `tests/smoke/test_sstv_doppler_status.py` — 2093 bytes
+- `tests/test_acars_translator.py` — 8713 bytes
+- `tests/test_adsb_ehs.py` — 1809 bytes
+- `tests/test_adsb_history_traffic.py` — 2380 bytes
+- `tests/test_adsb_history.py` — 10413 bytes
+- `tests/test_adsb_nearest_airband.py` — 1955 bytes
+- `tests/test_adsb_on_ground.py` — 793 bytes
+- `tests/test_agent_integration.py` — 21934 bytes
+- `tests/test_agent_modes.py` — 21032 bytes
+- `tests/test_agent.py` — 22906 bytes
+- `tests/test_ais_dimensions.py` — 1046 bytes
+- `tests/test_ais_hackrf_serial.py` — 2335 bytes
+- `tests/test_app.py` — 1836 bytes
+- `tests/test_aprs_parser.py` — 1768 bytes
+- `tests/test_audio_shared_monitor.py` — 1762 bytes
+- `tests/test_auth_gate.py` — 951 bytes
+- `tests/test_bluetooth_aggregator.py` — 21015 bytes
+- `tests/test_bluetooth_api.py` — 17561 bytes
+- `tests/test_bluetooth_heuristics.py` — 13576 bytes
+- `tests/test_bluetooth_proximity.py` — 17189 bytes
+- `tests/test_bluetooth.py` — 4261 bytes
+- `tests/test_bt_locate.py` — 10738 bytes
+- `tests/test_capabilities.py` — 4397 bytes
+- `tests/test_carto_settings.py` — 1552 bytes
+- `tests/test_config.py` — 1351 bytes
+- `tests/test_conftest_fixtures.py` — 1210 bytes
+- `tests/test_controller.py` — 29131 bytes
+- `tests/test_correlation.py` — 9143 bytes
+- `tests/test_cot.py` — 4442 bytes
+- `tests/test_dashboard_scripts.py` — 1536 bytes
+- `tests/test_database.py` — 9211 bytes
+- `tests/test_deauth_detector.py` — 18640 bytes
+- `tests/test_device_config.py` — 13242 bytes
+- `tests/test_device_notes.py` — 5501 bytes
+- `tests/test_drone_correlator.py` — 3679 bytes
+- `tests/test_drone_models.py` — 1993 bytes
+- `tests/test_drone_remote_id.py` — 2982 bytes
+- `tests/test_drone_rf_detector.py` — 2767 bytes
+- `tests/test_drone_routes.py` — 2353 bytes
+- `tests/test_dsc_database.py` — 13960 bytes
+- `tests/test_dsc.py` — 32984 bytes
+- `tests/test_event_pipeline_ingestion.py` — 6540 bytes
+- `tests/test_flight_correlator.py` — 4036 bytes
+- `tests/test_geofence.py` — 5010 bytes
+- `tests/test_gps_routes.py` — 2371 bytes
+- `tests/test_gps.py` — 1715 bytes
+- `tests/test_gpsd_no_receiver.py` — 3240 bytes
+- `tests/test_ground_station_profiles.py` — 927 bytes
+- `tests/test_hackrf_commands.py` — 15653 bytes
+- `tests/test_install_hints.py` — 3734 bytes
+- `tests/test_iss_telemetry.py` — 1666 bytes
+- `tests/test_kill_all_scope.py` — 997 bytes
+- `tests/test_kiwisdr.py` — 9894 bytes
+- `tests/test_map_utils.py` — 2718 bytes
+- `tests/test_meshcore_client.py` — 5536 bytes
+- `tests/test_meshcore_integration.py` — 5455 bytes
+- `tests/test_meshcore_routes.py` — 10749 bytes
+- `tests/test_meshtastic_pipeline.py` — 3945 bytes
+- `tests/test_meshtastic.py` — 32873 bytes
+- `tests/test_message_store.py` — 7486 bytes
+- `tests/test_meteor_detector.py` — 12701 bytes
+- `tests/test_mode_lifecycle.py` — 23667 bytes
+- `tests/test_mode_registry.py` — 2164 bytes
+- `tests/test_morse.py` — 33045 bytes
+- `tests/test_nav_state.py` — 2737 bytes
+- `tests/test_observations.py` — 11351 bytes
+- `tests/test_offline_assets.py` — 3737 bytes
+- `tests/test_ook.py` — 12892 bytes
+- `tests/test_pager_parser.py` — 4713 bytes
+- `tests/test_pager_scope.py` — 1461 bytes
+- `tests/test_password_change.py` — 9197 bytes
+- `tests/test_process_drain.py` — 711 bytes
+- `tests/test_remote_rtltcp.py` — 4052 bytes
+- `tests/test_requirements.py` — 4158 bytes
+- `tests/test_routes.py` — 15107 bytes
+- `tests/test_rtl_fm_modulation.py` — 1164 bytes
+- `tests/test_rtltcp_demod.py` — 14933 bytes
+- `tests/test_satellite.py` — 7099 bytes
+- `tests/test_sdr_detection.py` — 12152 bytes
+- `tests/test_signal_guess_api.py` — 3296 bytes
+- `tests/test_signal_guess.py` — 22433 bytes
+- `tests/test_signalid_match_route.py` — 3237 bytes
+- `tests/test_signalid_match.py` — 6222 bytes
+- `tests/test_signalid_sigidwiki_api.py` — 3518 bytes
+- `tests/test_signals_json.py` — 4685 bytes
+- `tests/test_soapy_adsb_commands.py` — 2003 bytes
+- `tests/test_space_weather_solar_wind.py` — 3133 bytes
+- `tests/test_sse.py` — 1582 bytes
+- `tests/test_sstv_decoder.py` — 53757 bytes
+- `tests/test_sstv_general_routes.py` — 4859 bytes
+- `tests/test_sstv_routes.py` — 9108 bytes
+- `tests/test_sstv_scope.py` — 716 bytes
+- `tests/test_stadia_settings.py` — 1565 bytes
+- `tests/test_static_versioning.py` — 863 bytes
+- `tests/test_subghz_inspect.py` — 14072 bytes
+- `tests/test_subghz_routes.py` — 18294 bytes
+- `tests/test_subghz.py` — 28091 bytes
+- `tests/test_system.py` — 8597 bytes
+- `tests/test_terminate_together.py` — 2508 bytes
+- `tests/test_theme_setting.py` — 677 bytes
+- `tests/test_tle_fetch_schedule.py` — 2112 bytes
+- `tests/test_tle_store.py` — 3137 bytes
+- `tests/test_tracker_signatures.py` — 19903 bytes
+- `tests/test_tscm_reports.py` — 28589 bytes
+- `tests/test_tscm_survey.py` — 13720 bytes
+- `tests/test_updater.py` — 2851 bytes
+- `tests/test_utils.py` — 4613 bytes
+- `tests/test_validation.py` — 5086 bytes
+- `tests/test_watchlists_alerts.py` — 9942 bytes
+- `tests/test_waterfall_coalesce.py` — 1671 bytes
+- `tests/test_waterfall_fft.py` — 6770 bytes
+- `tests/test_waterfall_websocket.py` — 1590 bytes
+- `tests/test_waterfall.py` — 3143 bytes
+- `tests/test_weather_sat_decoder.py` — 30289 bytes
+- `tests/test_weather_sat_predict.py` — 28100 bytes
+- `tests/test_weather_sat_regressions.py` — 5046 bytes
+- `tests/test_weather_sat_routes.py` — 35088 bytes
+- `tests/test_weather_sat_scheduler.py` — 28016 bytes
+- `tests/test_websdr.py` — 8911 bytes
+- `tests/test_wefax_scheduler.py` — 6228 bytes
+- `tests/test_wefax.py` — 23795 bytes
+- `tests/test_wifi.py` — 8381 bytes
+- `utils/__init__.py` — 1091 bytes
+- `utils/acars_translator.py` — 11519 bytes
+- `utils/adsb_history.py` — 12160 bytes
+- `utils/agent_client.py` — 9746 bytes
+- `utils/aircraft_db.py` — 9416 bytes
+- `utils/airline_codes.py` — 5342 bytes
+- `utils/alert_channels.py` — 9017 bytes
+- `utils/alerts.py` — 21879 bytes
+- `utils/bluetooth/__init__.py` — 3056 bytes
+- `utils/bluetooth/aggregator.py` — 23384 bytes
+- `utils/bluetooth/capability_check.py` — 10270 bytes
+- `utils/bluetooth/constants.py` — 10479 bytes
+- `utils/bluetooth/dbus_scanner.py` — 14711 bytes
+- `utils/bluetooth/device_key.py` — 3863 bytes
+- `utils/bluetooth/distance.py` — 8656 bytes
+- `utils/bluetooth/fallback_scanner.py` — 18989 bytes
+- `utils/bluetooth/heuristics.py` — 6863 bytes
+- `utils/bluetooth/irk_extractor.py` — 6396 bytes
+- `utils/bluetooth/models.py` — 18352 bytes
+- `utils/bluetooth/ring_buffer.py` — 11065 bytes
+- `utils/bluetooth/scanner.py` — 18787 bytes
+- `utils/bluetooth/tracker_signatures.py` — 33117 bytes
+- `utils/bluetooth/ubertooth_scanner.py` — 12390 bytes
+- `utils/bt_locate.py` — 25390 bytes
+- `utils/capabilities.py` — 10144 bytes
+- `utils/cleanup.py` — 9206 bytes
+- `utils/constants.py` — 9391 bytes
+- `utils/correlation.py` — 11052 bytes
+- `utils/cot.py` — 4338 bytes
+- `utils/database.py` — 105768 bytes
+- `utils/dependencies.py` — 23164 bytes
+- `utils/doppler.py` — 6429 bytes
+- `utils/drone/__init__.py` — 227 bytes
+- `utils/drone/correlator.py` — 3343 bytes
+- `utils/drone/models.py` — 2487 bytes
+- `utils/drone/remote_id.py` — 3941 bytes
+- `utils/drone/rf_detector.py` — 6421 bytes
+- `utils/drone/signatures.py` — 853 bytes
+- `utils/dsc/__init__.py` — 768 bytes
+- `utils/dsc/constants.py` — 12705 bytes
+- `utils/dsc/decoder.py` — 35404 bytes
+- `utils/dsc/parser.py` — 10470 bytes
+- `utils/event_pipeline.py` — 5686 bytes
+- `utils/flight_correlator.py` — 3941 bytes
+- `utils/geofence.py` — 4821 bytes
+- `utils/gps.py` — 25975 bytes
+- `utils/ground_station/__init__.py` — 435 bytes
+- `utils/ground_station/consumers/__init__.py` — 39 bytes
+- `utils/ground_station/consumers/fm_demod.py` — 7590 bytes
+- `utils/ground_station/consumers/gr_satellites.py` — 5194 bytes
+- `utils/ground_station/consumers/sigmf_writer.py` — 2441 bytes
+- `utils/ground_station/consumers/waterfall.py` — 3698 bytes
+- `utils/ground_station/iq_bus.py` — 10457 bytes
+- `utils/ground_station/meteor_backend.py` — 15336 bytes
+- `utils/ground_station/observation_profile.py` — 7299 bytes
+- `utils/ground_station/scheduler.py` — 34396 bytes
+- `utils/iss_telemetry.py` — 7659 bytes
+- `utils/kiwisdr.py` — 8676 bytes
+- `utils/logging.py` — 960 bytes
+- `utils/meshcore_client.py` — 12246 bytes
+- `utils/meshcore.py` — 14663 bytes
+- `utils/meshtastic.py` — 67653 bytes
+- `utils/message_normalize.py` — 11814 bytes
+- `utils/message_store.py` — 13675 bytes
+- `utils/meteor_detector.py` — 13936 bytes
+- `utils/morse.py` — 44177 bytes
+- `utils/mqtt.py` — 3097 bytes
+- `utils/observations.py` — 13365 bytes
+- `utils/ook.py` — 7163 bytes
+- `utils/process_monitor.py` — 7384 bytes
+- `utils/process.py` — 13753 bytes
+- `utils/recording.py` — 8010 bytes
+- `utils/responses.py` — 1933 bytes
+- `utils/rotator.py` — 6364 bytes
+- `utils/satellite_predict.py` — 7319 bytes
+- `utils/satellite_telemetry.py` — 14439 bytes
+- `utils/satnogs.py` — 8124 bytes
+- `utils/sdr/__init__.py` — 7114 bytes
+- `utils/sdr/airspy.py` — 7039 bytes
+- `utils/sdr/base.py` — 8050 bytes
+- `utils/sdr/bladerf.py` — 5071 bytes
+- `utils/sdr/csdr_pipeline.py` — 5574 bytes
+- `utils/sdr/detection.py` — 29346 bytes
+- `utils/sdr/device_config.py` — 8264 bytes
+- `utils/sdr/hackrf.py` — 13947 bytes
+- `utils/sdr/hydrasdr.py` — 5188 bytes
+- `utils/sdr/limesdr.py` — 6669 bytes
+- `utils/sdr/rtlsdr.py` — 18585 bytes
+- `utils/sdr/rtltcp_iq.py` — 4708 bytes
+- `utils/sdr/sdrplay.py` — 6292 bytes
+- `utils/sdr/usrp.py` — 5014 bytes
+- `utils/sdr/validation.py` — 6508 bytes
+- `utils/sigmf.py` — 6707 bytes
+- `utils/signal_db.py` — 4938 bytes
+- `utils/signal_guess.py` — 28006 bytes
+- `utils/sse.py` — 8386 bytes
+- `utils/sstv/__init__.py` — 780 bytes
+- `utils/sstv/constants.py` — 3140 bytes
+- `utils/sstv/dsp.py` — 9159 bytes
+- `utils/sstv/image_decoder.py` — 24798 bytes
+- `utils/sstv/modes.py` — 9315 bytes
+- `utils/sstv/sstv_decoder.py` — 39575 bytes
+- `utils/sstv/vis.py` — 19090 bytes
+- `utils/subghz_inspect.py` — 10135 bytes
+- `utils/subghz.py` — 130331 bytes
+- `utils/temporal_patterns.py` — 3083 bytes
+- `utils/tle_store.py` — 3781 bytes
+- `utils/trilateration.py` — 20554 bytes
+- `utils/tscm/__init__.py` — 379 bytes
+- `utils/tscm/advanced.py` — 88211 bytes
+- `utils/tscm/baseline.py` — 15868 bytes
+- `utils/tscm/ble_scanner.py` — 18440 bytes
+- `utils/tscm/correlation.py` — 47022 bytes
+- `utils/tscm/detector.py` — 25614 bytes
+- `utils/tscm/device_identity.py` — 46728 bytes
+- `utils/tscm/reports.py` — 43368 bytes
+- `utils/tscm/signal_classification.py` — 18566 bytes
+- `utils/updater.py` — 22070 bytes
+- `utils/validation.py` — 9402 bytes
+- `utils/watchlists.py` — 9475 bytes
+- `utils/waterfall_fft.py` — 4417 bytes
+- `utils/weather_sat_predict.py` — 7508 bytes
+- `utils/weather_sat_scheduler.py` — 15366 bytes
+- `utils/weather_sat.py` — 49509 bytes
+- `utils/wefax_scheduler.py` — 19331 bytes
+- `utils/wefax_stations.py` — 5493 bytes
+- `utils/wefax.py` — 32626 bytes
+- `utils/wifi/__init__.py` — 3901 bytes
+- `utils/wifi/channel_analyzer.py` — 9746 bytes
+- `utils/wifi/constants.py` — 14696 bytes
+- `utils/wifi/deauth_detector.py` — 21074 bytes
+- `utils/wifi/hidden_ssid.py` — 10436 bytes
+- `utils/wifi/models.py` — 20771 bytes
+- `utils/wifi/parsers/__init__.py` — 449 bytes
+- `utils/wifi/parsers/airodump.py` — 12329 bytes
+- `utils/wifi/parsers/airport.py` — 6067 bytes
+- `utils/wifi/parsers/iw.py` — 7223 bytes
+- `utils/wifi/parsers/iwlist.py` — 6508 bytes
+- `utils/wifi/parsers/nmcli.py` — 5996 bytes
+- `utils/wifi/scanner.py` — 58261 bytes
