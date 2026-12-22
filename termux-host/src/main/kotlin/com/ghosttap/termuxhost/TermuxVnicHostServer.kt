@@ -212,6 +212,15 @@ class TermuxVnicHostServer(
                 val available = synchronized(lock) {
                     capabilities.values.filter { requestedIds.isEmpty() || it.id in requestedIds }
                 }
+                if (available.isEmpty()) {
+                    return@handle json(
+                        JSONObject()
+                            .put("accepted", false)
+                            .put("error", "CAPABILITY_REGISTRY_NOT_READY")
+                            .put("capabilityCount", 0),
+                        409
+                    )
+                }
                 val knownFacts = stringSet(request.optJSONArray("knownFacts")).toList()
                 val rawFindings = request.optJSONArray("findings") ?: JSONArray()
                 val findings = buildList {
@@ -230,16 +239,52 @@ class TermuxVnicHostServer(
                         )
                     }
                 }
-                val reasoner = LocalRuleReasoner()
-                val hypotheses = reasoner.hypotheses(objective, knownFacts)
-                val plan = reasoner.planFor(objective, available, knownFacts, findings)
+                // Use the persistent Termux VNIC cognition core for every
+                // planning request. This retains semantic/episodic memory,
+                // concept graph, research, learning and result history.
+                // No executor is supplied: this endpoint plans and learns only;
+                // Android remains the owner of device/provider execution.
+                knownFacts.forEach { fact ->
+                    memory.remember(
+                        VnicMemoryRecord(
+                            type = VnicMemoryClass.SEMANTIC,
+                            content = "Android-known context: $fact",
+                            context = "source=authenticated-android-client",
+                            confidence = 0.7
+                        )
+                    )
+                }
+                findings.forEach { finding ->
+                    memory.remember(
+                        VnicMemoryRecord(
+                            type = VnicMemoryClass.SEMANTIC,
+                            content = "Android research " + (if (finding.verified) "finding" else "lead") + ": ${finding.title}. ${finding.snippet}",
+                            context = "source=${finding.source}; url=${finding.url}; verified=${finding.verified}",
+                            confidence = if (finding.verified) finding.confidence else finding.confidence.coerceAtMost(0.5)
+                        )
+                    )
+                }
+                val result = runBlocking {
+                    core.process(
+                        observation = VnicObservation(
+                            subject = request.optString("subject").ifBlank { "Ghost Tap task" },
+                            text = objective,
+                            source = "authenticated-android-client"
+                        ),
+                        capabilities = available,
+                        executor = null
+                    )
+                }
                 json(
                     JSONObject()
                         .put("accepted", true)
-                        .put("reasoner", "termux-local-rule-engine")
+                        .put("reasoner", "termux-persistent-vnic-core")
                         .put("capabilityCount", available.size)
-                        .put("hypotheses", JSONArray(hypotheses))
-                        .put("plan", JSONArray(plan))
+                        .put("hypotheses", JSONArray(result.hypotheses))
+                        .put("plan", JSONArray(result.plan))
+                        .put("findings", JSONArray(result.findings.map { it.title }))
+                        .put("phases", JSONArray(result.phases))
+                        .put("executionState", result.executionState.name)
                 )
             }
         }
