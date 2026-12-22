@@ -166,6 +166,19 @@ class TermuxVnicHostClient(
 
     suspend fun status(): JSONObject = get("/v1/android/status")
 
+    /** Status of the authoritative Termux VNIC core and its synchronized registry. */
+    suspend fun coreStatus(): JSONObject = get("/v1/status")
+
+    /** Submit a user objective to the Termux-hosted VNIC for local planning and provider execution. */
+    suspend fun submitTask(subject: String, text: String): JSONObject {
+        require(subject.isNotBlank()) { "Task subject is required." }
+        require(text.isNotBlank()) { "Task text is required." }
+        return post(
+            "/v1/tasks",
+            JSONObject().put("subject", subject).put("text", text)
+        )
+    }
+
     private suspend fun post(path: String, payload: JSONObject): JSONObject =
         request(path, payload.toString())
 

@@ -140,6 +140,13 @@ class IntelViewModel(
         runCatching { vnicEngine.attachVesp32(client) }
     }
 
+    /** Attach the Termux host as the authoritative VNIC task coordinator. */
+    fun attachTermuxHost(termux: TermuxViewModel) {
+        vnicEngine.attachTermuxHost { subject, text ->
+            termux.submitVnicTask(subject, text)
+        }
+    }
+
     /** Run one full VNIC cognition cycle on a subject, on demand. */
     suspend fun vnicObserve(subject: String, text: String): VnicCycleResult =
         vnicEngine.observe(subject, text)

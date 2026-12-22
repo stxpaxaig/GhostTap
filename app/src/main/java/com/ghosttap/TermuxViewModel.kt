@@ -464,6 +464,28 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
      * and directive validation. Provider attachment/heartbeat is reported
      * independently by the persistent worker.
      */
+    /**
+     * Submit a VNIC objective only after the authenticated Termux core has
+     * received Ghost Tap's canonical capability registry. Returns null while
+     * the host is unavailable so the existing local fallback can remain safe.
+     */
+    suspend fun submitVnicTask(subject: String, text: String): org.json.JSONObject? {
+        val host = activeVnicHostClient ?: return null
+        return withTimeoutOrNull(15_000L) {
+            while (true) {
+                val status = runCatching { host.coreStatus() }.getOrNull()
+                if (status != null && status.optInt("capabilityCount", 0) > 0) {
+                    return@withTimeoutOrNull runCatching {
+                        host.submitTask(subject, text)
+                    }.getOrNull()
+                }
+                kotlinx.coroutines.delay(250L)
+            }
+            @Suppress("UNREACHABLE_CODE")
+            null
+        }
+    }
+
     fun runFullBridgeCheck() {
         viewModelScope.launch(Dispatchers.IO) {
             val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)

@@ -156,6 +156,10 @@ class MainActivity : ComponentActivity() {
             shizuku = shizukuVm
         )
 
+        // Bind user-facing VNIC task submission to the authenticated Termux host.
+        // The VNIC engine keeps its existing local fallback if Termux is unavailable.
+        intelVm.attachTermuxHost(termuxVm)
+
         // Attach and probe the peer providers as part of the same startup
         // sequence, before the first screen is composed. Each provider keeps
         // its own real permission/service checks and reports unavailable
