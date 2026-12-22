@@ -47,6 +47,7 @@ import com.ghosttap.core.investigate.localReasoningText
 import com.ghosttap.core.investigate.Investigator
 import com.ghosttap.core.ReasonerPicker
 import com.ghosttap.core.ReasoningProvider
+import com.ghosttap.core.TermuxReasoningProvider
 import com.ghosttap.core.Researcher
 import com.ghosttap.core.RuleBasedReasoner
 import com.ghosttap.core.ScanReport
@@ -139,6 +140,21 @@ class IntelViewModel(
         vnicEngine.attachTermuxHost { goal, capabilities, knownFacts, findings ->
             termux.planVnicTaskNow(goal, capabilities, knownFacts, findings)
         }
+        termuxReasoningProvider = TermuxReasoningProvider(localReasoner) { goal, knownFacts, findings ->
+            val hostFindings = findings.map { finding ->
+                com.ghosttap.core.vnic.VnicFinding(
+                    query = goal,
+                    title = finding.text,
+                    url = "",
+                    snippet = finding.text,
+                    source = finding.source,
+                    confidence = finding.confidence,
+                    verified = finding.verified
+                )
+            }
+            termux.planVnicTaskNow(goal, emptyList(), knownFacts, hostFindings)
+        }
+        refreshReasonerName()
     }
 
     /** Run one full VNIC cognition cycle on a subject, on demand. */
@@ -290,6 +306,10 @@ class IntelViewModel(
 
     /** The local/Termux provider that produced the current plan. */
     private var currentProvider: ReasoningProvider = localReasoner
+    private var termuxReasoningProvider: ReasoningProvider? = null
+
+    private fun activeReasonerProvider(): ReasoningProvider =
+        termuxReasoningProvider ?: ReasonerPicker.pick(appRef, localReasoner)
 
     var reasonerName by mutableStateOf(ReasonerPicker.activeName(app, localReasoner))
         private set
@@ -814,7 +834,7 @@ class IntelViewModel(
             statusLine = "Auto-investigate is already running."
             return
         }
-        val provider = ReasonerPicker.pick(appRef, localReasoner)
+        val provider = activeReasonerProvider()
         currentProvider = provider
         updateReasoningMode(provider)
         val initial = LoopState(
@@ -1450,7 +1470,7 @@ class IntelViewModel(
     init {
         refreshLists()
         restoreTaskWorkspace()
-        updateReasoningMode(ReasonerPicker.pick(appRef, localReasoner))
+        updateReasoningMode(activeReasonerProvider())
         restoreExtensions()
         // Event bus: real things the app observed become investigations.
         viewModelScope.launch {
@@ -1491,7 +1511,7 @@ class IntelViewModel(
     }
 
     fun refreshReasonerName() {
-        val provider = ReasonerPicker.pick(appRef, localReasoner)
+        val provider = activeReasonerProvider()
         reasonerName = provider.name
         engineStatus = provider.statusLine
         updateReasoningMode(provider)
@@ -1746,7 +1766,7 @@ class IntelViewModel(
                     )
                 }
                 val rawPlan = Planner.planFor(target, CapabilityRegistry)
-                val provider = ReasonerPicker.pick(appRef, localReasoner)
+                val provider = activeReasonerProvider()
                 currentProvider = provider
                 withContext(Dispatchers.Main) {
                     activeInvestigation = inv
@@ -1874,7 +1894,7 @@ class IntelViewModel(
             .groupingBy { it }.eachCount()
         val failedIds = failCounts.keys
         val rawPlan = Planner.planFor(target, CapabilityRegistry, failedIds)
-        val provider = ReasonerPicker.pick(appRef, localReasoner)
+        val provider = activeReasonerProvider()
         currentProvider = provider
         val knowledge = knowledgeString()
         val refined = try {
