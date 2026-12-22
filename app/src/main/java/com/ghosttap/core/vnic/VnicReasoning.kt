@@ -12,7 +12,7 @@ import java.net.URL
  * plans and records. A reasoning provider only ever returns text
  * (hypotheses, plan suggestions); it never owns memory or control, and the
  * core may ignore it. The default is the local rule reasoner — no network,
- * no key, no dependency. The remote adapter is optional and explicit.
+ * no key, no external model dependency.
  */
 interface VnicReasoningProvider {
     val name: String
@@ -34,15 +34,13 @@ interface VnicReasoningProvider {
     ): List<String> = planFor(goal, capabilities.map { it.id })
 
     /**
-     * Plain-words reason the last remote call failed, or null when the last
-     * call worked, the provider is local, or no remote call has run. Never
-     * contains a key, an endpoint, or a response body.
+     * Optional local diagnostic detail. No credentials or remote endpoint exist.
      */
     val lastFailureReason: String? get() = null
 
     /**
      * True when the last hypotheses or planFor call fell back to the
-     * built-in helper after the online helper failed.
+     * local helper was used instead of a remote provider.
      */
     val lastPlanFellBackToLocal: Boolean get() = false
 
@@ -206,7 +204,7 @@ class LocalRuleReasoner : VnicReasoningProvider {
 /**
  * Reasoner indirection (Defect 1 repair): the core holds this one object
  * for its whole life, while the engine swaps the live delegate underneath
- * it (local <-> remote) whenever the saved settings change. Swapping the
+ * it whenever the host/runtime configuration changes. Swapping the
  * delegate never rebuilds the core, so mesh, memory, learning and
  * telemetry survive a reconfigure. Delegates every call and every
  * diagnostic label to the current delegate.

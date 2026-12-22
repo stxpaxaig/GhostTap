@@ -397,15 +397,6 @@ class RuleBasedReasoner : ReasoningProvider {
     }
 }
 
-/**
- * First-class OpenAI-compatible reasoning engine. Your key, your endpoint
- * (defaults to OpenAI chat completions when you paste only a key).
- *
- * The model ONLY chooses from the registry JSON it is given. The validation
- * layer then enforces: unknown capability ids dropped; auto forced false for
- * any non-READ capability; confidence clamped to 0..1. ANY error — network,
- * bad status, unparseable body — returns the local reasoner's output.
- */
 /** Local-only reasoning selector. No remote model, endpoint, key, or API transport exists. */
 object ReasonerPicker {
     @Suppress("UNUSED_PARAMETER")

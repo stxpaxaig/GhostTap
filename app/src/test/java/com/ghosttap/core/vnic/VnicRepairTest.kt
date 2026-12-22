@@ -20,7 +20,6 @@ import org.junit.Test
 /**
  * Tests for local VNIC planning and execution repairs. No remote AI transport exists.
  */
-class VnicRepairTest */
 class VnicRepairTest {
 
     private class StubResearcher(private val findings: List<VnicFinding>) : VnicResearchPort {
