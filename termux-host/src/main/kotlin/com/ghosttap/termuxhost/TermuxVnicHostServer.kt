@@ -244,27 +244,27 @@ class TermuxVnicHostServer(
                 // concept graph, research, learning and result history.
                 // No executor is supplied: this endpoint plans and learns only;
                 // Android remains the owner of device/provider execution.
-                knownFacts.forEach { fact ->
-                    memory.remember(
-                        VnicMemoryRecord(
-                            type = VnicMemoryClass.SEMANTIC,
-                            content = "Android-known context: $fact",
-                            context = "source=authenticated-android-client",
-                            confidence = 0.7
-                        )
-                    )
-                }
-                findings.forEach { finding ->
-                    memory.remember(
-                        VnicMemoryRecord(
-                            type = VnicMemoryClass.SEMANTIC,
-                            content = "Android research " + (if (finding.verified) "finding" else "lead") + ": ${finding.title}. ${finding.snippet}",
-                            context = "source=${finding.source}; url=${finding.url}; verified=${finding.verified}",
-                            confidence = if (finding.verified) finding.confidence else finding.confidence.coerceAtMost(0.5)
-                        )
-                    )
-                }
                 val result = runBlocking {
+                    knownFacts.forEach { fact ->
+                        memory.remember(
+                            VnicMemoryRecord(
+                                type = VnicMemoryClass.SEMANTIC,
+                                content = "Android-known context: $fact",
+                                context = "source=authenticated-android-client",
+                                confidence = 0.7
+                            )
+                        )
+                    }
+                    findings.forEach { finding ->
+                        memory.remember(
+                            VnicMemoryRecord(
+                                type = VnicMemoryClass.SEMANTIC,
+                                content = "Android research " + (if (finding.verified) "finding" else "lead") + ": ${finding.title}. ${finding.snippet}",
+                                context = "source=${finding.source}; url=${finding.url}; verified=${finding.verified}",
+                                confidence = if (finding.verified) finding.confidence else finding.confidence.coerceAtMost(0.5)
+                            )
+                        )
+                    }
                     core.process(
                         observation = VnicObservation(
                             subject = request.optString("subject").ifBlank { "Ghost Tap task" },
