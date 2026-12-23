@@ -86,7 +86,7 @@ class GhostTapRepositoryWorkspace(
                 require(!Files.exists(checkout)) {
                     "Workspace path exists without Git metadata; refusing to overwrite it: $checkout"
                 }
-                runGit(listOf("--git-dir=$mirror", "worktree", "add", "-b", "main", checkout.toString(), "refs/remotes/origin/main"))
+                runGit(listOf("--git-dir=$mirror", "worktree", "add", "-B", "main", checkout.toString(), "refs/remotes/origin/main"))
             } else {
                 val top = runGit(listOf("-C", checkout.toString(), "rev-parse", "--show-toplevel"))
                 require(Path.of(top).toAbsolutePath().normalize() == checkout.toAbsolutePath().normalize()) {
