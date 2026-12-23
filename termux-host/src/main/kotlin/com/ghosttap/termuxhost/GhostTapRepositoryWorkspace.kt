@@ -146,7 +146,7 @@ class GhostTapRepositoryWorkspace(
         val stagedBefore = runGit(listOf("-C", checkout.toString(), "diff", "--cached", "--name-only"))
         require(stagedBefore.isBlank()) { "The Git index already contains staged changes; refusing to mix commits." }
 
-        runGit(listOf("--git-dir=$mirror", "fetch", "origin", "main"))
+        runGit(listOf("--git-dir=$mirror", "fetch", "origin", "+refs/heads/main:refs/remotes/origin/main"))
         val remoteBefore = runGit(listOf("--git-dir=$mirror", "rev-parse", "refs/remotes/origin/main"))
         val localBefore = runGit(listOf("-C", checkout.toString(), "rev-parse", "HEAD"))
         require(localBefore == remoteBefore) {
@@ -163,7 +163,7 @@ class GhostTapRepositoryWorkspace(
             "-C", checkout.toString(), "commit", "-m", message
         ))
         val commit = runGit(listOf("-C", checkout.toString(), "rev-parse", "HEAD"))
-        runGit(listOf("-C", checkout.toString(), "push", "origin", "HEAD:refs/heads/main"))
+        runGit(listOf("-c", "remote.origin.mirror=false", "-C", checkout.toString(), "push", "origin", "HEAD:refs/heads/main"))
         val remoteAfter = runGit(listOf("--git-dir=$mirror", "ls-remote", "origin", "refs/heads/main"))
             .substringBefore('\t')
         require(remoteAfter == commit) {
