@@ -9,10 +9,6 @@ android {
     namespace = "com.ghosttap"
     compileSdk = 34
 
-    // Termux VNIC host distribution is generated during CI and explicitly
-    // registered as an Android asset source so AGP packages the archive.
-    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/ghosttapVnicAssets"))
-
     defaultConfig {
         applicationId = "com.ghosttap"
         minSdk = 26
