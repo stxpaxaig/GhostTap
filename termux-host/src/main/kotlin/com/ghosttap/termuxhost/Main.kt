@@ -26,6 +26,6 @@ fun main() {
     )
     host.start()
     repositoryWorkspace.startBackgroundSync()
-    println("Ghost Tap VNIC core READY on 127.0.0.1:$port (API v1). Repository mirror synchronization started; local checkout is writable and remote commits/pushes are disabled. Authentication enabled; token is not logged.")
+    println("Ghost Tap VNIC core READY on 127.0.0.1:$port (API v1). Repository mirror synchronization started; authenticated explicit publishing is enabled for origin/main. Authentication enabled; token is not logged.")
     CountDownLatch(1).await()
 }
