@@ -121,9 +121,8 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace :termux-host:installDist
           test -x termux-host/build/install/termux-host/bin/termux-host
-          # Stage directly into the canonical Android main assets directory.
-          # This directory is guaranteed to be merged by AGP in the same build.
-          HOST_ASSET_DIR=app/src/main/assets
+          # Stage into the generated asset directory explicitly registered in app/build.gradle.kts.
+          HOST_ASSET_DIR=app/build/generated/ghosttapVnicAssets
           HOST_ARCHIVE="$HOST_ASSET_DIR/ghosttap-termux-vnic-host.tar.gz"
           mkdir -p "$HOST_ASSET_DIR"
           tar -czf "$HOST_ARCHIVE" -C termux-host/build/install/termux-host .
@@ -143,7 +142,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ghosttap-termux-vnic-host-archive
-          path: app/src/main/assets/ghosttap-termux-vnic-host.tar.gz
+          path: app/build/generated/ghosttapVnicAssets/ghosttap-termux-vnic-host.tar.gz
           if-no-files-found: error
 
       - name: Verify embedded C6 classes and native linkage
