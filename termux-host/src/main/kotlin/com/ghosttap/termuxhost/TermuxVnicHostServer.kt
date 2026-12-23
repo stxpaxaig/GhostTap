@@ -341,6 +341,17 @@ class TermuxVnicHostServer(
                 json(repositoryWorkspace.sync())
             }
         }
+        server.createContext("/v1/repository/publish") { exchange ->
+            handle(exchange) {
+                requireMethod(exchange, "POST")
+                val request = readJson(exchange)
+                val message = request.optString("message").trim()
+                val requested = request.optJSONArray("paths")
+                    ?: return@handle json(JSONObject().put("error", "Explicit paths array is required."), 400)
+                val paths = (0 until requested.length()).map { requested.optString(it).trim() }
+                json(repositoryWorkspace.publishChanges(message, paths))
+            }
+        }
         installAndroidProviderBridgeRoutes(server, token, androidProviderBridge)
     }
 
