@@ -54,7 +54,7 @@ android {
     }
     sourceSets {
         getByName("main") {
-            assets.srcDirs("src/main/assets", layout.buildDirectory.dir("generated/ghosttap-vnic-assets"))
+            assets.srcDirs(file("src/main/assets"), layout.buildDirectory.dir("generated/ghosttap-vnic-assets"))
         }
     }
 }
@@ -105,19 +105,4 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
-}
-
-// The VNIC host archive is produced during CI, after source checkout. Copy it
-// into AGP's merged debug asset output before compressDebugAssets packages it.
-tasks.named("mergeDebugAssets") {
-    doLast {
-        val hostArchive = file("src/main/assets/ghosttap-termux-vnic-host.tar.gz")
-        if (hostArchive.isFile) {
-            val mergedAssets = layout.buildDirectory
-                .dir("intermediates/merged_assets/debug/mergeDebugAssets/out")
-                .get().asFile
-            mergedAssets.mkdirs()
-            hostArchive.copyTo(File(mergedAssets, hostArchive.name), overwrite = true)
-        }
-    }
 }
