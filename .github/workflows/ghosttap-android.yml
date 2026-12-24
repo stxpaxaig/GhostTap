@@ -136,6 +136,10 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./gradlew
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          fi
           ./gradlew --no-daemon --stacktrace --rerun-tasks :app:assembleDebug
           APK=app/build/outputs/apk/debug/app-debug.apk
           STAGING=/tmp/ghosttap-apk-assets
