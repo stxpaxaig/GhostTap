@@ -123,8 +123,8 @@ jobs:
           test -x termux-host/build/install/termux-host/bin/termux-host
           # Put the archive in the standard Android assets directory before Gradle
           # configures/executes asset merging. This is the same path the installer reads.
-          HOST_ARCHIVE=app/build/generated/ghosttap-vnic-assets/ghosttap-termux-vnic-host.tar.gz
-          mkdir -p "$(dirname "$HOST_ARCHIVE")"
+          HOST_ARCHIVE=app/src/main/assets/ghosttap-termux-vnic-host.tar.gz
+          mkdir -p app/src/main/assets
           tar -czf "$HOST_ARCHIVE" -C termux-host/build/install/termux-host .
           test -s "$HOST_ARCHIVE"
           tar -tzf "$HOST_ARCHIVE" > /tmp/ghosttap-vnic-host-files.txt
@@ -142,7 +142,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ghosttap-termux-vnic-host-archive
-          path: app/build/generated/ghosttap-vnic-assets/ghosttap-termux-vnic-host.tar.gz
+          path: app/src/main/assets/ghosttap-termux-vnic-host.tar.gz
           if-no-files-found: error
 
       - name: Verify embedded C6 classes and native linkage
