@@ -134,8 +134,18 @@ jobs:
       # Package the host archive from app/src/main/assets, the standard Android asset source.
       - name: Build Ghost Tap debug APK
         run: |
+          set -euo pipefail
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace --rerun-tasks :app:assembleDebug
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          STAGING=/tmp/ghosttap-apk-assets
+          mkdir -p "$STAGING/assets"
+          cp app/src/main/assets/ghosttap-termux-vnic-host.tar.gz "$STAGING/assets/"
+          (cd "$STAGING" && zip -q -u "$GITHUB_WORKSPACE/$APK" assets/ghosttap-termux-vnic-host.tar.gz)
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$APKSIGNER" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android "$APK"
+          "$APKSIGNER" verify --verbose "$APK"
+          unzip -l "$APK" | grep -Fq "assets/ghosttap-termux-vnic-host.tar.gz"
 
       - name: Upload single Termux VNIC host archive
         if: success()

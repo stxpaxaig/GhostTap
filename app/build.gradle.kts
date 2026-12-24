@@ -54,7 +54,7 @@ android {
     }
     sourceSets {
         getByName("main") {
-            assets.srcDirs(file("src/main/assets"), layout.buildDirectory.dir("generated/ghosttap-vnic-assets"))
+            assets.srcDir(layout.buildDirectory.dir("generated/ghosttap-vnic-assets"))
         }
     }
 }
@@ -105,21 +105,4 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
-}
-
-// Stage the CI-generated Termux VNIC distribution after Android creates its
-// debug asset merge task and before the APK asset compression/package tasks.
-tasks.configureEach {
-    if (name == "mergeDebugAssets") {
-        doLast {
-            val hostArchive = file("src/main/assets/ghosttap-termux-vnic-host.tar.gz")
-            if (hostArchive.isFile) {
-                val mergedAssets = layout.buildDirectory
-                    .dir("intermediates/merged_assets/debug/mergeDebugAssets/out")
-                    .get().asFile
-                mergedAssets.mkdirs()
-                hostArchive.copyTo(File(mergedAssets, hostArchive.name), overwrite = true)
-            }
-        }
-    }
 }
