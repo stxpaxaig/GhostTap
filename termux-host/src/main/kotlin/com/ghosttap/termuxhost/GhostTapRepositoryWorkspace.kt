@@ -74,6 +74,11 @@ class GhostTapRepositoryWorkspace(
 
             runGit(listOf("--git-dir=$mirror", "remote", "set-url", "origin", repositoryUrl))
             runGit(listOf("--git-dir=$mirror", "config", "remote.origin.pushurl", repositoryUrl))
+            // A --mirror clone defaults to fetching refs/heads/* into refs/heads/*.
+            // That conflicts with the checked-out main worktree on every later sync.
+            // Keep the bare object mirror, but fetch branches into remote-tracking refs.
+            runGit(listOf("--git-dir=$mirror", "config", "remote.origin.mirror", "false"))
+            runGit(listOf("--git-dir=$mirror", "config", "--replace-all", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"))
             runGit(listOf(
                 "--git-dir=$mirror", "fetch", "--prune", "origin",
                 "+refs/heads/*:refs/remotes/origin/*",
