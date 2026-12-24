@@ -124,7 +124,7 @@ jobs:
           # Put the archive in the standard Android assets directory before Gradle
           # configures/executes asset merging. This is the same path the installer reads.
           HOST_ARCHIVE=app/build/generated/ghosttap-vnic-assets/ghosttap-termux-vnic-host.tar.gz
-          mkdir -p app/src/main/assets
+          mkdir -p "$(dirname "$HOST_ARCHIVE")"
           tar -czf "$HOST_ARCHIVE" -C termux-host/build/install/termux-host .
           test -s "$HOST_ARCHIVE"
           tar -tzf "$HOST_ARCHIVE" > /tmp/ghosttap-vnic-host-files.txt
