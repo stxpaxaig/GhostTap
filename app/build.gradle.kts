@@ -54,7 +54,7 @@ android {
     }
     sourceSets {
         getByName("main") {
-            assets.srcDir(layout.buildDirectory.dir("generated/ghosttap-vnic-assets"))
+            assets.srcDirs("src/main/assets", layout.buildDirectory.dir("generated/ghosttap-vnic-assets"))
         }
     }
 }
