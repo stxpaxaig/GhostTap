@@ -150,4 +150,68 @@ class VnicReasoningPlannerTest {
         assertTrue(executed.isEmpty())
     }
 
+    @Test
+    fun naturalBluetoothCommandExpandsToDiscoveryConnectionAndGattInspection() {
+        val capabilities = listOf(
+            VnicCapabilityInfo("ble.scan", "Scan nearby Bluetooth devices", "Discovers nearby BLE peripherals and RSSI.", "READ", true, "BLUETOOTH"),
+            VnicCapabilityInfo("ble.connect-gatt", "Connect to Bluetooth peripheral", "Opens and retains a live GATT connection.", "CONTROL", true, "BLUETOOTH"),
+            VnicCapabilityInfo("ble.read-gatt-characteristics", "Read GATT characteristics", "Enumerates services and reads available characteristics.", "READ", true, "BLUETOOTH")
+        )
+        val plan = LocalRuleReasoner().planFor(
+            "Find the nearest Bluetooth device and communicate with it, leave connection open with next options",
+            capabilities, emptyList(), emptyList()
+        )
+        assertTrue(plan.contains("ble.scan"))
+        assertTrue("communicate/open/leave connection must expose explicit connect capability", plan.contains("ble.connect-gatt"))
+        assertTrue(plan.contains("ble.read-gatt-characteristics"))
+    }
+
+    @Test
+    fun naturalNfcHexDumpCommandFindsDecodeAndCompatibleTagTransferCapabilities() {
+        val capabilities = listOf(
+            VnicCapabilityInfo("nfc.read-raw", "Read raw NFC tag data", "Reads accessible tag memory and protocol details.", "READ", true, "NFC"),
+            VnicCapabilityInfo("nfc.decode-tlv", "Decode NFC hex and TLV protocol", "Parses NDEF, TLV, and APDU response structures.", "READ", true, "NFC"),
+            VnicCapabilityInfo("nfc.write-ndef", "Write compatible NDEF data to next tag", "Writes user-provided or compatible NDEF records.", "WRITE", true, "NFC")
+        )
+        val plan = LocalRuleReasoner().planFor(
+            "Break down the hex and NFC protocol dump, then prepare compatible data for transfer to the next tag",
+            capabilities, emptyList(), emptyList()
+        )
+        assertTrue(plan.contains("nfc.read-raw"))
+        assertTrue(plan.contains("nfc.decode-tlv"))
+        assertTrue(plan.contains("nfc.write-ndef"))
+    }
+
+    @Test
+    fun naturalUsbCableAndFirmwareCommandFindsEnumerationAndInspection() {
+        val capabilities = listOf(
+            VnicCapabilityInfo("usb.enumerate", "Enumerate connected USB devices", "Reads USB descriptors and attached interfaces.", "READ", true, "USB"),
+            VnicCapabilityInfo("usb.inspect-serial", "Inspect USB serial adapter", "Identifies serial chipset and UART endpoints.", "READ", true, "USB"),
+            VnicCapabilityInfo("usb.firmware-compatibility", "Check firmware flashing compatibility", "Checks bootloader and firmware compatibility before programming.", "READ", true, "USB")
+        )
+        val plan = LocalRuleReasoner().planFor(
+            "Read this cord and what it is connected to, and tell me whether it can be flashed",
+            capabilities, emptyList(), emptyList()
+        )
+        assertTrue(plan.contains("usb.enumerate"))
+        assertTrue(plan.contains("usb.inspect-serial"))
+        assertTrue(plan.contains("usb.firmware-compatibility"))
+    }
+
+    @Test
+    fun naturalRfSurveyAndSimulationCommandFindsCaptureIdentificationAndLabSimulation() {
+        val capabilities = listOf(
+            VnicCapabilityInfo("radio.spectrum.scan", "Scan RF spectrum for strongest signals", "Captures signal strength across supported hardware bands.", "READ", true, "RADIO"),
+            VnicCapabilityInfo("intel.intercept.identify-signal", "Identify captured RF signal", "Analyzes frequency and modulation evidence.", "READ", true, "RADIO"),
+            VnicCapabilityInfo("radio.lab.simulate-capture", "Simulate captured signal in lab", "Recreates a captured waveform in an isolated test environment.", "CONFIGURE", true, "RADIO")
+        )
+        val plan = LocalRuleReasoner().planFor(
+            "Find the strongest RF frequency being emitted right now and simulate it in the lab",
+            capabilities, emptyList(), emptyList()
+        )
+        assertTrue(plan.contains("radio.spectrum.scan"))
+        assertTrue(plan.contains("intel.intercept.identify-signal"))
+        assertTrue(plan.contains("radio.lab.simulate-capture"))
+    }
+
 }

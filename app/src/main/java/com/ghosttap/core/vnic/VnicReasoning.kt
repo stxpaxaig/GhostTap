@@ -133,7 +133,32 @@ class LocalRuleReasoner : VnicReasoningProvider {
         val goalTokens = tokens(goal)
         if (goalTokens.isEmpty()) return emptyList()
         val expanded = goalTokens.toMutableSet()
+        val intentAliases = mapOf(
+            "nearest" to setOf("nearby", "discover", "scan", "rssi", "ble"),
+            "closest" to setOf("nearby", "discover", "scan", "rssi", "ble"),
+            "strongest" to setOf("signal", "spectrum", "rssi", "scan", "identify"),
+            "communicate" to setOf("connect", "gatt", "read", "notify", "services", "characteristics"),
+            "talk" to setOf("connect", "gatt", "read", "notify"),
+            "connection" to setOf("connect", "session", "persistent"),
+            "connected" to setOf("connect", "session"),
+            "leave" to setOf("hold", "persistent", "session"),
+            "open" to setOf("connect", "session"),
+            "dump" to setOf("read", "decode", "parse", "export", "nfc", "emv"),
+            "hex" to setOf("decode", "parse", "tlv", "apdu"),
+            "breakdown" to setOf("decode", "parse", "inspect", "analyze"),
+            "protocol" to setOf("decode", "parse", "identify", "analyze"),
+            "transfer" to setOf("copy", "write", "ndef", "nfc"),
+            "cable" to setOf("usb", "serial", "uart", "inspect"),
+            "cord" to setOf("usb", "serial", "uart", "inspect"),
+            "plugged" to setOf("usb", "enumerate", "device"),
+            "flash" to setOf("firmware", "bootloader", "program"),
+            "flashed" to setOf("firmware", "bootloader", "program", "flash"),
+            "emitted" to setOf("rf", "radio", "spectrum", "capture"),
+            "frequency" to setOf("rf", "radio", "spectrum", "identify"),
+            "simulate" to setOf("simulation", "virtual", "lab", "test")
+        )
         for (word in goalTokens) {
+            expanded.addAll(intentAliases[word].orEmpty())
             SYNONYMS[word]?.let { expanded += it }
             when (word) {
                 "wifi", "wireless", "network", "lan", "tcp", "ip" -> expanded.addAll(listOf("wifi", "wireless", "network", "lan", "tcp", "ip"))
@@ -165,7 +190,7 @@ class LocalRuleReasoner : VnicReasoningProvider {
                 }
             }
             val sideEffectRequested = Regex(
-                """(?i)\b(turn|switch|set|toggle|send|write|display|show|print|restart|reboot|flash|erase|start|stop|activate|deactivate|unlock|lock|open|close)\b"""
+                """(?i)\b(turn|switch|set|toggle|send|write|display|show|print|restart|reboot|flash|erase|start|stop|activate|deactivate|unlock|lock|open|close|connect|disconnect|communicate|subscribe|notify|transfer|copy)\b"""
             ).containsMatchIn(goal)
             val requiresExplicitAction = cap.riskLevel.equals("WRITE", ignoreCase = true) ||
                 cap.riskLevel.equals("CONTROL", ignoreCase = true)
