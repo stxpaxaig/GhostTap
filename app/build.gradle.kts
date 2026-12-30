@@ -13,13 +13,22 @@ android {
         applicationId = "com.ghosttap"
         minSdk = 26
         targetSdk = 34
-        versionCode = 29
-        versionName = "1.26"
+        versionCode = 30
+        versionName = "1.27"
+        manifestPlaceholders["appLabel"] = "GHOST TAP"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
 
     buildTypes {
+        debug {
+            // The previous public debug builds were signed with a fresh
+            // ephemeral key on each run. Install this track alongside the
+            // old package once; subsequent builds use the stable cached key.
+            applicationIdSuffix = ".next"
+            versionNameSuffix = "-next"
+            manifestPlaceholders["appLabel"] = "GHOST TAP NEXT"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

@@ -203,7 +203,17 @@ class LocalRuleReasoner : VnicReasoningProvider {
             ).containsMatchIn(goal) && Regex(
                 """(?i)\b(copy|clone|duplicate|transfer|write|replay)\b"""
             ).containsMatchIn(goal)
-            if (score > 0 && (!requiresExplicitAction || (sideEffectRequested && !paymentCredentialTransfer))) {
+            // KiwiSDR operations are explicitly remote-receiver workflows.
+            // A generic RF/frequency request must not silently become a
+            // public remote receiver search or tune operation.
+            val kiwiSdrCapability = cap.id.contains("kiwisdr", ignoreCase = true)
+            val remoteReceiverRequested = Regex(
+                """(?i)\b(remote|kiwisdr|receiver|kiwi\s*sdr)\b"""
+            ).containsMatchIn(goal)
+            if (score > 0 &&
+                (!requiresExplicitAction || (sideEffectRequested && !paymentCredentialTransfer)) &&
+                (!kiwiSdrCapability || remoteReceiverRequested)
+            ) {
                 ranked += Triple(index, score, cap.id)
             }
         }

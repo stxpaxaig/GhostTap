@@ -235,4 +235,27 @@ class VnicReasoningPlannerTest {
         assertFalse("Payment-card protocol data must not be routed to a tag-write/clone operation.", plan.contains("nfc.copy-to-second-card"))
     }
 
+    @Test
+    fun remoteKiwiSdrOperationsRequireExplicitRemoteReceiverIntent() {
+        val capability = VnicCapabilityInfo(
+            "intel.intercept.find-remote-kiwisdr",
+            "Find remote KiwiSDR receivers",
+            "Queries the public receiver directory.",
+            "READ",
+            true,
+            "RADIO"
+        )
+        val reasoner = LocalRuleReasoner()
+        val localRfPlan = reasoner.planFor(
+            "Snag the strongest RF frequency being emitted right now",
+            listOf(capability), emptyList(), emptyList()
+        )
+        val remotePlan = reasoner.planFor(
+            "Find remote KiwiSDR receivers near 433 MHz",
+            listOf(capability), emptyList(), emptyList()
+        )
+        assertFalse(localRfPlan.contains(capability.id))
+        assertTrue(remotePlan.contains(capability.id))
+    }
+
 }

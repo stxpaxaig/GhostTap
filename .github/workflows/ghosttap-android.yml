@@ -14,18 +14,6 @@ on:
       - "gradlew"
       - "gradle.properties"
       - ".github/workflows/ghosttap-android.yml"
-  pull_request:
-    paths:
-      - "app/**"
-      - "vnic-core/**"
-      - "termux-host/**"
-      - "virtual-esp32/**"
-      - "build.gradle.kts"
-      - "settings.gradle.kts"
-      - "gradle/**"
-      - "gradlew"
-      - "gradle.properties"
-      - ".github/workflows/ghosttap-android.yml"
 
 permissions:
   contents: read
@@ -53,6 +41,29 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-34 platforms;android-35 build-tools;34.0.0 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1
+
+      - name: Restore stable Ghost Tap debug signing key
+        id: debug-signing-cache
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ghosttap-debug-signing-v1
+
+      - name: Create stable debug signing key if absent
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          fi
+          test -s "$HOME/.android/debug.keystore"
+
+      - name: Save stable Ghost Tap debug signing key
+        if: github.ref == 'refs/heads/main' && steps.debug-signing-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ghosttap-debug-signing-v1
 
       - name: Check out ESP32sim source
         uses: actions/checkout@v4
@@ -136,10 +147,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          mkdir -p "$HOME/.android"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
-          fi
+          test -s "$HOME/.android/debug.keystore"
           ./gradlew --no-daemon --stacktrace --rerun-tasks :app:assembleDebug
           APK=app/build/outputs/apk/debug/app-debug.apk
           STAGING=/tmp/ghosttap-apk-assets
