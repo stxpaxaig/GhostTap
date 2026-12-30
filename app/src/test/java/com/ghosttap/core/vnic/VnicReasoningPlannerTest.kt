@@ -202,19 +202,23 @@ class VnicReasoningPlannerTest {
     }
 
     @Test
-    fun naturalRfSurveyAndSimulationCommandFindsCaptureIdentificationAndLabSimulation() {
+    fun naturalRfIntentSelectsExistingSignalAnalysisWithoutMisroutingToBluetoothOrVirtualEsp32() {
         val capabilities = listOf(
-            VnicCapabilityInfo("radio.spectrum.scan", "Scan RF spectrum for strongest signals", "Captures signal strength across supported hardware bands.", "READ", true, "RADIO"),
-            VnicCapabilityInfo("intel.intercept.identify-signal", "Identify captured RF signal", "Analyzes frequency and modulation evidence.", "READ", true, "RADIO"),
-            VnicCapabilityInfo("radio.lab.simulate-capture", "Simulate captured signal in lab", "Recreates a captured waveform in an isolated test environment.", "CONFIGURE", true, "RADIO")
+            VnicCapabilityInfo("intel.intercept.analyze-signal-capture", "Analyze a captured signal", "Imports and analyzes a signal capture.", "READ", true, "RADIO"),
+            VnicCapabilityInfo("intel.intercept.identify-signal", "Identify a radio signal", "Uses measured frequency and modulation evidence.", "READ", true, "RADIO"),
+            VnicCapabilityInfo("intel.intercept.find-remote-kiwisdr", "Find remote KiwiSDR receivers", "Searches a public receiver directory.", "READ", true, "RADIO"),
+            VnicCapabilityInfo("ble.start_scan", "Find Bluetooth devices", "Scans nearby Bluetooth devices.", "READ", true, "BLUETOOTH"),
+            VnicCapabilityInfo("vesp32.check-installed", "Check VirtualESP32 installation", "Checks the virtual ESP32 runtime.", "READ", true, "ESP32")
         )
         val plan = LocalRuleReasoner().planFor(
-            "Find the strongest RF frequency being emitted right now and simulate it in the lab",
+            "Snag the strongest RF frequency being emitted right now and simulate it in the lab",
             capabilities, emptyList(), emptyList()
         )
-        assertTrue(plan.contains("radio.spectrum.scan"))
         assertTrue(plan.contains("intel.intercept.identify-signal"))
-        assertTrue(plan.contains("radio.lab.simulate-capture"))
+        assertTrue(plan.contains("intel.intercept.analyze-signal-capture"))
+        assertFalse("A local RF request must not silently become a remote receiver search.", plan.contains("intel.intercept.find-remote-kiwisdr"))
+        assertFalse("An RF request must not be misrouted to Bluetooth scanning.", plan.contains("ble.start_scan"))
+        assertFalse("An RF request must not be misrouted to the unrelated ESP32 simulator.", plan.contains("vesp32.check-installed"))
     }
 
     @Test

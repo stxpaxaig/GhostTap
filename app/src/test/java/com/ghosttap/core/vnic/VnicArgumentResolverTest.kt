@@ -157,4 +157,25 @@ class VnicArgumentResolverTest {
         assertTrue(result.args["text"].isNullOrBlank())
         assertEquals(listOf("text"), result.unresolvedInputs)
     }
+    @Test
+    fun extractsExplicitRadioFrequencyInRequestedUnits() {
+        val capability = VnicCapabilityInfo(
+            id = "intel.intercept.identify-signal",
+            title = "Identify a radio signal",
+            description = "Uses measured center frequency to rank signal hypotheses.",
+            riskLevel = "READ",
+            verified = false,
+            inputs = listOf("frequency_hz", "frequency_khz", "frequency_mhz")
+        )
+        val result = VnicArgumentResolver.resolve(
+            capability,
+            VnicObservation("Unknown radio signal", "Identify the signal measured at 433.92 MHz"),
+            emptyList()
+        )
+        assertEquals("433920000", result.args["frequency_hz"])
+        assertEquals("433920", result.args["frequency_khz"])
+        assertEquals("433.92", result.args["frequency_mhz"])
+        assertTrue(result.unresolvedInputs.isEmpty())
+    }
+
 }

@@ -123,7 +123,7 @@ class LocalRuleReasoner : VnicReasoningProvider {
         knownFacts: List<String>,
         findings: List<VnicFinding>
     ): List<String> {
-        val stopWords = setOf("the", "and", "for", "with", "this", "that", "from", "into", "onto", "then", "please", "want", "need", "help", "about", "device", "thing", "something")
+        val stopWords = setOf("the", "and", "for", "with", "this", "that", "from", "into", "onto", "then", "please", "want", "need", "help", "about", "device", "thing", "something", "find", "get", "look", "show", "tell")
         fun tokens(value: String): Set<String> {
             val normalized = value.lowercase()
                 .replace(Regex("\\bwi[- ]?fi\\b"), "wifi")
@@ -136,7 +136,8 @@ class LocalRuleReasoner : VnicReasoningProvider {
         val intentAliases = mapOf(
             "nearest" to setOf("nearby", "discover", "scan", "rssi", "ble"),
             "closest" to setOf("nearby", "discover", "scan", "rssi", "ble"),
-            "strongest" to setOf("signal", "spectrum", "rssi", "scan", "identify"),
+            "strongest" to setOf("signal", "spectrum", "rssi", "identify"),
+            "snag" to setOf("signal", "spectrum", "capture"),
             "communicate" to setOf("connect", "gatt", "read", "notify", "listen", "subscribe", "services", "characteristics"),
             "talk" to setOf("connect", "gatt", "read", "notify", "listen", "subscribe"),
             "connection" to setOf("connect", "session", "persistent"),
@@ -155,7 +156,6 @@ class LocalRuleReasoner : VnicReasoningProvider {
             "flashed" to setOf("firmware", "bootloader", "program", "flash"),
             "emitted" to setOf("rf", "radio", "spectrum", "capture"),
             "frequency" to setOf("rf", "radio", "spectrum", "identify"),
-            "simulate" to setOf("simulation", "virtual", "lab", "test")
         )
         for (word in goalTokens) {
             expanded.addAll(intentAliases[word].orEmpty())

@@ -1,6 +1,8 @@
 package com.ghosttap.core.vnic
 
 import java.net.URI
+import java.math.BigDecimal
+import kotlin.math.roundToLong
 
 /**
  * Converts the user's objective and corroborating research into only the
@@ -23,6 +25,7 @@ object VnicArgumentResolver {
     private val url = Regex("""(?i)https?://[^\s"'<>]+""")
     private val host = Regex("""(?i)\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:local|lan|com|net|org|io|dev)\b""")
     private val explicitPort = Regex("""(?i)\bport\s*[:=]?\s*(\d{1,5})\b""")
+    private val explicitFrequency = Regex("""(?i)\b(\d+(?:\.\d+)?)\s*(ghz|mhz|khz|hz)\b""")
     private val hostPort = Regex("""(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}:(\d{1,5})\b""")
     private val gpio = Regex("""(?i)\bGPIO\s*([0-9]{1,2})\b""")
     private val explicitId = Regex("""(?i)\b(?:device\s+)?id\s*[:=]?\s*([a-z0-9][a-z0-9._:-]{2,80})""")
@@ -48,6 +51,21 @@ object VnicArgumentResolver {
         val hostValue = ipv4.find(evidence)?.value?.takeIf { isValidIpv4(it) }
             ?: urlValue?.let { runCatching { URI(it).host }.getOrNull() }
             ?: host.find(evidence)?.value
+        val frequencyHz = explicitFrequency.find(evidence)?.let { match ->
+            val amount = match.groupValues[1].toDoubleOrNull()
+            val multiplier = when (match.groupValues[2].lowercase()) {
+                "ghz" -> 1_000_000_000.0
+                "mhz" -> 1_000_000.0
+                "khz" -> 1_000.0
+                else -> 1.0
+            }
+            val scaled = (amount ?: Double.NaN) * multiplier
+            scaled.takeIf { it.isFinite() && it > 0.0 && it <= Long.MAX_VALUE.toDouble() }?.roundToLong()
+        }
+        fun frequencyIn(divisor: Long): String? = frequencyHz?.let {
+            BigDecimal.valueOf(it).divide(BigDecimal.valueOf(divisor))
+                .stripTrailingZeros().toPlainString()
+        }
         val macValue = mac.find(evidence)?.value
         val portValue = explicitPort.find(evidence)?.groupValues?.getOrNull(1)
             ?: hostPort.find(evidence)?.groupValues?.getOrNull(1)
@@ -69,6 +87,9 @@ object VnicArgumentResolver {
                 "host", "ip", "hostname" -> hostValue
                 "url", "uri" -> urlValue
                 "port" -> portValue
+                "frequency_hz" -> frequencyHz?.toString()
+                "frequency_khz" -> frequencyIn(1_000L)
+                "frequency_mhz" -> frequencyIn(1_000_000L)
                 "targetid", "deviceid", "address", "mac", "macaddress" ->
                     when (input.lowercase()) {
                         "mac", "macaddress" -> macValue

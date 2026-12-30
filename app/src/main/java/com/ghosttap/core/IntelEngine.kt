@@ -513,19 +513,18 @@ class IntelEngine(
             preconditions = listOf("Bluetooth on", "location permission granted"),
             run = { _ ->
                 try {
-                    val before = ble.allTargets.size
+                    val scanStartedAtMs = System.currentTimeMillis()
                     ble.startScan()
                     delay(8000)
                     ble.stopScan()
-                    val after = ble.allTargets
-                    val fresh = after.drop(before)
-                    // RSSI closer to zero is stronger. Put the nearest
-                    // newly observed peripherals first so discovery-driven
-                    // bring-up selects the strongest real candidate.
-                    val nearestFirst = fresh.sortedByDescending { it.rssi ?: Int.MIN_VALUE }
+                    // allTargets is sorted by lastSeenMs, so drop(before) is
+                    // not a valid way to find new scan results. Select only
+                    // Bluetooth targets actually observed during this scan,
+                    // then rank RSSI (closer to zero is stronger).
+                    val nearestFirst = BluetoothTargetRanking.recent(ble.allTargets, scanStartedAtMs)
                     OpResult(
                         true,
-                        "Done looking: ${after.size} device(s) total (${fresh.size} new; strongest signal first).",
+                        "Done looking: ${nearestFirst.size} Bluetooth device(s) seen during this scan (strongest signal first).",
                         nearestFirst.take(10).joinToString("\n") {
                             "${it.name} (${it.id.take(17)}) rssi=${it.rssi ?: "?"}"
                         }
