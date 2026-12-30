@@ -156,6 +156,7 @@ class VnicReasoningPlannerTest {
             VnicCapabilityInfo("ble.scan", "Scan nearby Bluetooth devices", "Discovers nearby BLE peripherals and RSSI.", "READ", true, "BLUETOOTH"),
             VnicCapabilityInfo("ble.connect", "Connect to a Bluetooth device", "Opens and retains a live GATT connection.", "CONFIGURE", true, "BLUETOOTH"),
             VnicCapabilityInfo("ble.read-everything", "Read everything from this device", "Enumerates services and reads available characteristics.", "READ", true, "BLUETOOTH"),
+            VnicCapabilityInfo("ble.listen-everything", "Listen to everything on this device", "Subscribes to available notifications.", "CONFIGURE", true, "BLUETOOTH"),
             VnicCapabilityInfo("ble.listen-everything", "Listen to all notifications", "Subscribes to available notification characteristics.", "CONFIGURE", true, "BLUETOOTH")
         )
         val plan = LocalRuleReasoner().planFor(
@@ -165,22 +166,23 @@ class VnicReasoningPlannerTest {
         assertTrue(plan.contains("ble.scan"))
         assertTrue("communicate/open/leave connection must expose explicit connect capability", plan.contains("ble.connect"))
         assertTrue(plan.contains("ble.read-everything"))
+        assertTrue(plan.contains("ble.listen-everything"))
     }
 
     @Test
     fun naturalNfcHexDumpCommandFindsDecodeAndCompatibleTagTransferCapabilities() {
         val capabilities = listOf(
-            VnicCapabilityInfo("nfc.read-raw", "Read raw NFC tag data", "Reads accessible tag memory and protocol details.", "READ", true, "NFC"),
-            VnicCapabilityInfo("nfc.decode-tlv", "Decode NFC hex and TLV protocol", "Parses NDEF, TLV, and APDU response structures.", "READ", true, "NFC"),
-            VnicCapabilityInfo("nfc.write-ndef", "Write compatible NDEF data to next tag", "Writes user-provided or compatible NDEF records.", "WRITE", true, "NFC")
+            VnicCapabilityInfo("nfc.read-card", "Read this card", "Reads the card against the phone and selects the right deep read.", "READ", true, "NFC"),
+            VnicCapabilityInfo("nfc.read-facts", "What kind of card is this?", "Identifies the chip, technology and capacity.", "READ", true, "NFC"),
+            VnicCapabilityInfo("nfc.copy-to-second-card", "Copy this card onto that card", "Copies compatible tag data, then waits for a different second card.", "WRITE", true, "NFC")
         )
         val plan = LocalRuleReasoner().planFor(
             "Break down the hex and NFC protocol dump, then prepare compatible data for transfer to the next tag",
             capabilities, emptyList(), emptyList()
         )
-        assertTrue(plan.contains("nfc.read-raw"))
-        assertTrue(plan.contains("nfc.decode-tlv"))
-        assertTrue(plan.contains("nfc.write-ndef"))
+        assertTrue(plan.contains("nfc.read-card"))
+        assertTrue(plan.contains("nfc.read-facts"))
+        assertTrue(plan.contains("nfc.copy-to-second-card"))
     }
 
     @Test
@@ -213,6 +215,20 @@ class VnicReasoningPlannerTest {
         assertTrue(plan.contains("radio.spectrum.scan"))
         assertTrue(plan.contains("intel.intercept.identify-signal"))
         assertTrue(plan.contains("radio.lab.simulate-capture"))
+    }
+
+    @Test
+    fun emvPaymentCardAnalysisNeverRoutesToCredentialTransfer() {
+        val capabilities = listOf(
+            VnicCapabilityInfo("nfc.read-payment-card", "Read a payment card", "Reads EMV application and payment-card protocol data.", "READ", true, "NFC"),
+            VnicCapabilityInfo("nfc.copy-to-second-card", "Copy this card onto that card", "Copies compatible NDEF data to a different tag.", "WRITE", true, "NFC")
+        )
+        val plan = LocalRuleReasoner().planFor(
+            "Read the EMV payment card protocol and prepare the full dump for transfer to another card",
+            capabilities, emptyList(), emptyList()
+        )
+        assertTrue(plan.contains("nfc.read-payment-card"))
+        assertFalse("Payment-card protocol data must not be routed to a tag-write/clone operation.", plan.contains("nfc.copy-to-second-card"))
     }
 
 }

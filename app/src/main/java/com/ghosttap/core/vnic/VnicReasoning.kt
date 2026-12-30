@@ -137,8 +137,8 @@ class LocalRuleReasoner : VnicReasoningProvider {
             "nearest" to setOf("nearby", "discover", "scan", "rssi", "ble"),
             "closest" to setOf("nearby", "discover", "scan", "rssi", "ble"),
             "strongest" to setOf("signal", "spectrum", "rssi", "scan", "identify"),
-            "communicate" to setOf("connect", "gatt", "read", "notify", "services", "characteristics"),
-            "talk" to setOf("connect", "gatt", "read", "notify"),
+            "communicate" to setOf("connect", "gatt", "read", "notify", "listen", "subscribe", "services", "characteristics"),
+            "talk" to setOf("connect", "gatt", "read", "notify", "listen", "subscribe"),
             "connection" to setOf("connect", "session", "persistent"),
             "connected" to setOf("connect", "session"),
             "leave" to setOf("hold", "persistent", "session"),
@@ -194,7 +194,16 @@ class LocalRuleReasoner : VnicReasoningProvider {
             ).containsMatchIn(goal)
             val requiresExplicitAction = cap.riskLevel.equals("WRITE", ignoreCase = true) ||
                 cap.riskLevel.equals("CONTROL", ignoreCase = true)
-            if (score > 0 && (!requiresExplicitAction || sideEffectRequested)) {
+            // EMV payment-card reads and protocol analysis remain available.
+            // Never turn a payment-card transfer/clone phrase into a write or
+            // replay capability; the NDEF two-tag workflow is for compatible
+            // user data, not payment credentials or transaction secrets.
+            val paymentCredentialTransfer = Regex(
+                """(?i)\b(emv|payment(?:\s+card)?|credit\s+card|debit\s+card|bank\s+card)\b"""
+            ).containsMatchIn(goal) && Regex(
+                """(?i)\b(copy|clone|duplicate|transfer|write|replay)\b"""
+            ).containsMatchIn(goal)
+            if (score > 0 && (!requiresExplicitAction || (sideEffectRequested && !paymentCredentialTransfer))) {
                 ranked += Triple(index, score, cap.id)
             }
         }

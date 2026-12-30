@@ -519,10 +519,14 @@ class IntelEngine(
                     ble.stopScan()
                     val after = ble.allTargets
                     val fresh = after.drop(before)
+                    // RSSI closer to zero is stronger. Put the nearest
+                    // newly observed peripherals first so discovery-driven
+                    // bring-up selects the strongest real candidate.
+                    val nearestFirst = fresh.sortedByDescending { it.rssi ?: Int.MIN_VALUE }
                     OpResult(
                         true,
-                        "Done looking: ${after.size} device(s) total (${fresh.size} new).",
-                        fresh.take(10).joinToString("\n") {
+                        "Done looking: ${after.size} device(s) total (${fresh.size} new; strongest signal first).",
+                        nearestFirst.take(10).joinToString("\n") {
                             "${it.name} (${it.id.take(17)}) rssi=${it.rssi ?: "?"}"
                         }
                     )
