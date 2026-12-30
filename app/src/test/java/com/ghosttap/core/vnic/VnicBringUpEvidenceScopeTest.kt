@@ -36,4 +36,16 @@ class VnicBringUpEvidenceScopeTest {
         )
         assertEquals("192.0.2.10", observed.single().id)
     }
+    @Test
+    fun genericBluetoothSessionLanguageDoesNotPreventDiscoveryBringUp() {
+        val objective = "Find the nearest Bluetooth device and communicate with it, leave connection open with next options"
+        assertTrue(
+            "Generic task language must not be mistaken for a device identity constraint.",
+            vnicDiscoveryMatchesTarget(
+                "Bluetooth device",
+                objective,
+                "Bluetooth scan found Unknown Peripheral AA:BB:CC:DD:EE:FF RSSI=-42"
+            )
+        )
+    }
 }

@@ -141,6 +141,9 @@ fun vnicDiscoveryMatchesTarget(subject: String, objective: String, evidence: Str
         "find", "locate", "discover", "identify", "investigate", "connect", "scan", "control",
         "device", "devices", "controller", "target", "thing", "board", "nearby", "strongest",
         "bluetooth", "wireless", "wifi", "network", "usb", "serial", "uart", "nfc",
+        "communicate", "communication", "talk", "leave", "connection", "connected",
+        "open", "keep", "holding", "persistent", "session", "next", "options",
+        "frequency", "emitted", "signal", "spectrum", "strongest", "nearest", "closest",
         "the", "and", "for", "with", "from", "onto", "into", "this", "that", "my", "near"
     )
     fun words(value: String): Set<String> =
