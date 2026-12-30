@@ -102,8 +102,8 @@ class FlipperEmulatorActivity : Activity() {
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                    progress.progress = newProgress
-                    progress.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+                    this@FlipperEmulatorActivity.progress.progress = newProgress
+                    this@FlipperEmulatorActivity.progress.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
                     if (newProgress == 100) status.text = "FLIPPER EMULATOR · PAGE LOADED"
                 }
             }
