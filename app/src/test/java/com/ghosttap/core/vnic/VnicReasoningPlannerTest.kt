@@ -154,16 +154,17 @@ class VnicReasoningPlannerTest {
     fun naturalBluetoothCommandExpandsToDiscoveryConnectionAndGattInspection() {
         val capabilities = listOf(
             VnicCapabilityInfo("ble.scan", "Scan nearby Bluetooth devices", "Discovers nearby BLE peripherals and RSSI.", "READ", true, "BLUETOOTH"),
-            VnicCapabilityInfo("ble.connect-gatt", "Connect to Bluetooth peripheral", "Opens and retains a live GATT connection.", "CONTROL", true, "BLUETOOTH"),
-            VnicCapabilityInfo("ble.read-gatt-characteristics", "Read GATT characteristics", "Enumerates services and reads available characteristics.", "READ", true, "BLUETOOTH")
+            VnicCapabilityInfo("ble.connect", "Connect to a Bluetooth device", "Opens and retains a live GATT connection.", "CONFIGURE", true, "BLUETOOTH"),
+            VnicCapabilityInfo("ble.read-everything", "Read everything from this device", "Enumerates services and reads available characteristics.", "READ", true, "BLUETOOTH"),
+            VnicCapabilityInfo("ble.listen-everything", "Listen to all notifications", "Subscribes to available notification characteristics.", "CONFIGURE", true, "BLUETOOTH")
         )
         val plan = LocalRuleReasoner().planFor(
             "Find the nearest Bluetooth device and communicate with it, leave connection open with next options",
             capabilities, emptyList(), emptyList()
         )
         assertTrue(plan.contains("ble.scan"))
-        assertTrue("communicate/open/leave connection must expose explicit connect capability", plan.contains("ble.connect-gatt"))
-        assertTrue(plan.contains("ble.read-gatt-characteristics"))
+        assertTrue("communicate/open/leave connection must expose explicit connect capability", plan.contains("ble.connect"))
+        assertTrue(plan.contains("ble.read-everything"))
     }
 
     @Test
