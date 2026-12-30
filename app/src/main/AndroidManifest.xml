@@ -66,6 +66,17 @@
         android:theme="@style/Theme.GhostTap"
         android:usesCleartextTraffic="true">
 
+        <!-- Dedicated launcher entry for the hosted Flipper Zero emulator portal. -->
+        <activity
+            android:name=".FlipperEmulatorActivity"
+            android:exported="true"
+            android:label="Flipper Emulator">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
