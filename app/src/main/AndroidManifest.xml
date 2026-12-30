@@ -66,16 +66,13 @@
         android:theme="@style/Theme.GhostTap"
         android:usesCleartextTraffic="true">
 
-        <!-- Dedicated launcher entry for the hosted Flipper Zero emulator portal. -->
+        <!-- FlipperEmulatorActivity is intentionally not a launcher.
+             Ghost Tap's sole launcher remains MainActivity; the hosted
+             Blink preview is private and must not replace app startup. -->
         <activity
             android:name=".FlipperEmulatorActivity"
-            android:exported="true"
-            android:label="Flipper Emulator">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:exported="false"
+            android:label="Flipper Emulator" />
 
         <activity
             android:name=".MainActivity"
