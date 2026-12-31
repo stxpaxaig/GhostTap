@@ -85,14 +85,12 @@ class CommandPlanTest {
     }
 
     @Test
-    fun `plain words with no pattern still propose a non-empty plan`() {
+    fun `ambiguous ambient request does not assume Bluetooth discovery`() {
         val plan = planForCommand("what is around me")
-        assertTrue("expected at least the list step", plan.isNotEmpty())
-        assertTrue(plan.any { it.capabilityId == "ble.list_targets" })
-        // v3.2 — the command box never shows a do-it-yourself step:
-        // the old end-of-plan "review the timeline" step is gone here
-        // (it stays in the Investigations planner, where the timeline
-        // it points at really is on the screen).
+        // A vague request must not silently select a radio technology.
+        // Ask for clarification in the UI rather than treating BLE as universal discovery.
+        assertFalse(plan.any { it.capabilityId == "ble.list_targets" })
+        assertFalse(plan.any { it.capabilityId == "ble.start_scan" })
         assertFalse(plan.any { it.capabilityId == "sys.manual_step" })
     }
 
