@@ -596,7 +596,6 @@ class IntelEngine(
                             delay(250L)
                             status = ble.gattStatusText(id)
                         }
-                        val status = ble.gattStatusText(id)
                         val connected = status.startsWith("CONNECTED", ignoreCase = true)
                         OpResult(
                             connected,
