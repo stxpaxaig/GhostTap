@@ -159,6 +159,9 @@ fun workspaceRouteForCategories(categories: List<String>): String? {
         "NETWORK" to "network_tools",
         "NFC" to "nfc_tools",
         "VISUAL" to "visual_intel",
+        "RADIO" to "investigations",
+        "RF" to "investigations",
+        "SDR" to "investigations",
         "BLE" to "investigations"
     )
     return categories.asSequence()

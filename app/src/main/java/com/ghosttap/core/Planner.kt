@@ -86,17 +86,23 @@ object Planner {
             }
         }
 
-        // 0. Always start with context: what do we already know?
-        add(
-            PlanStep(
-                "ble.list_targets",
-                why = "See what Bluetooth targets Ghost Tap already knows about before doing anything new.",
-                auto = true
+        // Bluetooth discovery is domain-specific. Never inject BLE work into
+        // an unrelated RF, NFC, USB, visual or network request.
+        val mac = macRegex.find(text)?.value
+        val bluetoothIntent = bleWords.containsMatchIn(text) ||
+            t.kind.equals("BLE", ignoreCase = true) ||
+            t.kind.equals("BLUETOOTH", ignoreCase = true)
+        if (bluetoothIntent) {
+            add(
+                PlanStep(
+                    "ble.list_targets",
+                    why = "See what Bluetooth targets Ghost Tap already knows about before doing anything new.",
+                    auto = true
+                )
             )
-        )
+        }
 
         // 1. MAC address spotted -> the device may be advertising right now.
-        val mac = macRegex.find(text)?.value
         if (mac != null) {
             add(
                 PlanStep(
@@ -105,7 +111,7 @@ object Planner {
                     auto = true
                 )
             )
-        } else if (bleWords.containsMatchIn(text)) {
+        } else if (bluetoothIntent) {
             add(
                 PlanStep(
                     "ble.start_scan",

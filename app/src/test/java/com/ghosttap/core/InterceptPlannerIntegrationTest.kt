@@ -18,6 +18,20 @@ class InterceptPlannerIntegrationTest {
         )
     }
 
+
+    @Test fun rfDiscoveryIntentDoesNotFallThroughToBluetoothDiscovery() {
+        val plan = Planner.planFor(
+            IntelTarget(
+                kind = "MANUAL",
+                title = "Find strongest broadcasting frequency being emitted right now",
+                text = "Trace the radio source and establish a communication"
+            ),
+            CapabilityRegistry
+        )
+        assertFalse(plan.any { it.capabilityId.startsWith("ble.") })
+        assertFalse(plan.any { it.capabilityId == "scan.connect-strongest" })
+    }
+
     @Test fun remoteReceiverIntentSelectsKiwiProviderAndParsesFrequency() {
         val id = "intel.intercept.find-remote-kiwisdr"
         register(id)
