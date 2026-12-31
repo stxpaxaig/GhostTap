@@ -27,7 +27,13 @@ fun TaskQueuePanel(tasks: List<CommandQueueItem>, activeTaskId: String?, onCance
             tasks.takeLast(8).forEach { task ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(task.status, color = if (task.status == "RUNNING") Color(0xFF7AFFC4) else Color(0xFFB6C8BF), style = MaterialTheme.typography.labelSmall)
+                        val statusColor = when (task.status) {
+                            "RUNNING" -> Color(0xFF7AFFC4)
+                            "PARTIAL" -> Color(0xFFFFC078)
+                            "FAILED", "CANCELLED" -> Color(0xFFFF8A80)
+                            else -> Color(0xFFB6C8BF)
+                        }
+                        Text(task.status, color = statusColor, style = MaterialTheme.typography.labelSmall)
                         Text(task.request.take(100), color = Color.White, style = MaterialTheme.typography.bodySmall)
                     }
                     when {

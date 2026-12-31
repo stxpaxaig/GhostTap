@@ -68,6 +68,7 @@ import com.ghosttap.data.LogEntry
 import com.ghosttap.data.ScanTarget
 import com.ghosttap.data.TargetType
 import com.ghosttap.core.matchesDestination
+import com.ghosttap.core.CommandTaskOutcome
 import com.ghosttap.core.continuationPrompt
 import com.ghosttap.core.workspaceConnectionLabel
 import com.ghosttap.core.IntelEvent
@@ -527,13 +528,16 @@ fun GhostTapApp(
             }
             activeCommandJob = job
             job.join()
+            if (finalStatus == "COMPLETED") {
+                finalStatus = CommandTaskOutcome.classify(homeDoItLinesState.value)
+            }
             val currentIndex = commandTasks.indexOfFirst { it.id == taskId }
             if (currentIndex >= 0) commandTasks[currentIndex] = commandTasks[currentIndex].copy(status = finalStatus)
             activeCommandJob = null
             activeCommandTaskId = null
             homeDoItBusyState.value = false
-            while (commandTasks.count { it.status in setOf("COMPLETED", "FAILED", "CANCELLED") } > 12) {
-                val oldIndex = commandTasks.indexOfFirst { it.status in setOf("COMPLETED", "FAILED", "CANCELLED") }
+            while (commandTasks.count { it.status in setOf("COMPLETED", "PARTIAL", "FAILED", "CANCELLED") } > 12) {
+                val oldIndex = commandTasks.indexOfFirst { it.status in setOf("COMPLETED", "PARTIAL", "FAILED", "CANCELLED") }
                 if (oldIndex < 0) break
                 commandTasks.removeAt(oldIndex)
             }

@@ -588,7 +588,14 @@ class IntelEngine(
                         OpResult(false, "No device was picked.")
                     } else {
                         ble.connectBle(id)
-                        delay(6000)
+                        // Match connectBle's 15-second watchdog; six seconds can
+                        // report failure while Android is still negotiating GATT.
+                        val deadline = System.currentTimeMillis() + 16_000L
+                        var status = ble.gattStatusText(id)
+                        while (System.currentTimeMillis() < deadline && status.startsWith("CONNECTING", ignoreCase = true)) {
+                            delay(250L)
+                            status = ble.gattStatusText(id)
+                        }
                         val status = ble.gattStatusText(id)
                         val connected = status.startsWith("CONNECTED", ignoreCase = true)
                         OpResult(
