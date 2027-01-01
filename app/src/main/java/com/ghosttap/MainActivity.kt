@@ -157,7 +157,7 @@ class MainActivity : ComponentActivity() {
         )
 
         // Bind user-facing VNIC task submission to the authenticated Termux host.
-        // The VNIC engine keeps its existing local fallback if Termux is unavailable.
+        // If Termux is unavailable, the task is blocked rather than run through Android fallback.
         intelVm.attachTermuxHost(termuxVm)
 
         // Attach and probe the peer providers as part of the same startup
