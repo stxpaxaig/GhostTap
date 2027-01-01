@@ -522,6 +522,7 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
             hostDiagnostic = "NOT READY — $lastFailure"
             providerDiagnostic = "TASK BLOCKED — $lastFailure"
         }
+        // Explicit nullable failure result: no host/session means no task dispatch.
         return null
     }
 
