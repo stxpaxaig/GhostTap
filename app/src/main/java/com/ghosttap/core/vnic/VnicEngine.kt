@@ -48,9 +48,10 @@ import org.json.JSONObject
  * [status]). The VNIC must never crash the app or block an investigation.
  */
 /**
- * The Termux host is the local reasoning authority. It supplies hypotheses
- * and capability plans; the Android VNIC core still owns dispatch, verification,
- * persistence, and Android-specific connection bring-up.
+ * When the authenticated Termux host is attached, it receives and executes
+ * complete VNIC objectives through its persistent core and typed Android
+ * provider bridge. This Android engine is the explicit fallback when the host
+ * has not initialized; it must not run a second cognition cycle alongside it.
  */
 private class TermuxHostReasoningProvider(
     private val fallback: VnicReasoningProvider,
@@ -158,7 +159,7 @@ class VnicEngine(
     /** ESP32 bridge once a VirtualESP32 client is attached (null until then — ESP32 bring-up is unavailable). */
     private var vesp32Bridge: VnicEsp32Bridge? = null
     private var vesp32Client: VirtualEsp32Client? = null
-    /** Attach the authenticated Termux-local reasoning/plan endpoint. */
+    /** Attach the Termux planning endpoint and primary full-task submission route. */
     @Volatile
     private var termuxTaskSubmitter: (suspend (String, String) -> JSONObject?)? = null
 
@@ -468,8 +469,8 @@ class VnicEngine(
      * develop-procedure callback, so the loop can close end to end.
      */
     suspend fun observe(subject: String, text: String, source: String = "user"): VnicCycleResult {
-        // The Termux-hosted reasoner is attached by IntelViewModel at startup.
-        // Its synchronous loopback request must never block the Android UI thread.
+        // The authenticated Termux host receives the complete objective first.
+        // The Android cognition core runs only as an explicit unavailable-host fallback.
         val encounter = WorldEncounterRegistry.get(subject)
         val liveConnectionContext = connectionEngine.all()
             .filter { connectionEngine.isLive(it.id) }
@@ -480,7 +481,7 @@ class VnicEngine(
             else text + "\n\nGhost Tap maintained live connections: " + liveConnectionContext
         val observation = encounter?.toVnicObservation(subject, enrichedText)
             ?: VnicObservation(subject, enrichedText, source)
-        val hostedTask = termuxTaskSubmitter?.invoke(subject, enrichedText)
+        val hostedTask = termuxTaskSubmitter?.invoke(subject, observation.text)
         val result = if (hostedTask != null) {
             hostedTask.toTermuxHostedVnicCycleResult(subject)
         } else {
