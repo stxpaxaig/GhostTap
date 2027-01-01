@@ -488,12 +488,41 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
      * A failure after submission propagates; it is never disguised as success.
      */
     suspend fun submitVnicTaskNow(subject: String, text: String): org.json.JSONObject? {
-        val host = activeVnicHostClient ?: return null
-        val status = runCatching { host.coreStatus() }.getOrNull() ?: return null
-        if (status.optString("state") != "READY" || status.optInt("capabilityCount", 0) <= 0) {
-            return null
+        // Host process launch and Android-provider attachment are asynchronous.
+        // Do not interpret the short gap between those stages as "host absent":
+        // wait for the authenticated core, synchronized registry and live
+        // provider session before deciding whether this task can be hosted.
+        val deadline = System.currentTimeMillis() + 30_000L
+        var host: com.ghosttap.termux.TermuxVnicHostClient? = null
+        var lastFailure = "Termux host startup has not completed."
+        while (System.currentTimeMillis() < deadline) {
+            host = activeVnicHostClient
+            if (host != null) {
+                val coreStatus = runCatching { host.coreStatus() }.getOrNull()
+                val providerStatus = runCatching { host.status() }.getOrNull()
+                val coreReady = coreStatus?.optString("state") == "READY" &&
+                    (coreStatus?.optInt("capabilityCount", 0) ?: 0) > 0
+                val providersReady = providerStatus?.optString("state") == "CONNECTED"
+                if (coreReady && providersReady) {
+                    withContext(Dispatchers.Main) {
+                        hostDiagnostic = "READY — authenticated Termux VNIC core and Android provider session are connected"
+                    }
+                    return host.submitTask(subject, text)
+                }
+                lastFailure = when {
+                    coreStatus == null -> "Authenticated Termux core status is not responding."
+                    !coreReady -> "Termux core is responding but the canonical capability registry is not synchronized."
+                    providerStatus == null -> "Android provider bridge status is not responding."
+                    else -> "Android provider session is not connected."
+                }
+            }
+            kotlinx.coroutines.delay(500L)
         }
-        return host.submitTask(subject, text)
+        withContext(Dispatchers.Main) {
+            hostDiagnostic = "NOT READY — $lastFailure"
+            providerDiagnostic = "TASK BLOCKED — $lastFailure"
+        }
+        null
     }
 
     fun runFullBridgeCheck() {

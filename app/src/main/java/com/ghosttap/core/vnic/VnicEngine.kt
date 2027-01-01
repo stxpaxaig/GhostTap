@@ -484,6 +484,26 @@ class VnicEngine(
         val hostedTask = termuxTaskSubmitter?.invoke(subject, observation.text)
         val result = if (hostedTask != null) {
             hostedTask.toTermuxHostedVnicCycleResult(subject)
+        } else if (termuxTaskSubmitter != null) {
+            // The Termux integration is configured, so an unavailable host is
+            // a failed task, not permission to silently execute a second
+            // cognition/execution path on Android. Keep the failure visible in
+            // Task Manager and require the host session to recover.
+            VnicCycleResult(
+                subject = subject,
+                phases = listOf("TERMUX HOST REQUIRED", "TASK NOT EXECUTED"),
+                action = "host_unavailable",
+                confidence = 0.0,
+                hypotheses = emptyList(),
+                findings = emptyList(),
+                plan = emptyList(),
+                executionState = VnicExecutionState.FAILED,
+                executionEvidence = "Termux VNIC host did not become ready; Android fallback was blocked. No task execution was claimed.",
+                neuralActivity = null,
+                interpretation = null,
+                learned = emptyList(),
+                durationMs = 0L
+            )
         } else {
             val localResult = withContext(Dispatchers.IO) {
             core.process(
