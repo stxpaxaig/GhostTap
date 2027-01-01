@@ -522,7 +522,7 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
             hostDiagnostic = "NOT READY — $lastFailure"
             providerDiagnostic = "TASK BLOCKED — $lastFailure"
         }
-        null
+        return null
     }
 
     fun runFullBridgeCheck() {
