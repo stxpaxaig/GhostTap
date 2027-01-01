@@ -137,9 +137,14 @@ class IntelViewModel(
 
     /** Attach the Termux host as the authoritative VNIC task coordinator. */
     fun attachTermuxHost(termux: TermuxViewModel) {
-        vnicEngine.attachTermuxHost { goal, capabilities, knownFacts, findings ->
-            termux.planVnicTaskNow(goal, capabilities, knownFacts, findings)
-        }
+        vnicEngine.attachTermuxHost(
+            submitter = { goal, capabilities, knownFacts, findings ->
+                termux.planVnicTaskNow(goal, capabilities, knownFacts, findings)
+            },
+            taskSubmitter = { subject, text ->
+                termux.submitVnicTaskNow(subject, text)
+            }
+        )
         termuxReasoningProvider = TermuxReasoningProvider(localReasoner) { goal, knownFacts, findings ->
             val hostFindings = findings.map { finding ->
                 com.ghosttap.core.vnic.VnicFinding(

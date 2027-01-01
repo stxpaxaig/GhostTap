@@ -159,10 +159,15 @@ class VnicEngine(
     private var vesp32Bridge: VnicEsp32Bridge? = null
     private var vesp32Client: VirtualEsp32Client? = null
     /** Attach the authenticated Termux-local reasoning/plan endpoint. */
+    @Volatile
+    private var termuxTaskSubmitter: (suspend (String, String) -> JSONObject?)? = null
+
     fun attachTermuxHost(
-        submitter: (String, List<VnicCapabilityInfo>, List<String>, List<VnicFinding>) -> JSONObject?
+        submitter: (String, List<VnicCapabilityInfo>, List<String>, List<VnicFinding>) -> JSONObject?,
+        taskSubmitter: (suspend (String, String) -> JSONObject?)? = null
     ) {
         reasonerSwitch.delegate = TermuxHostReasoningProvider(LocalRuleReasoner(), submitter)
+        termuxTaskSubmitter = taskSubmitter
     }
     /** Autonomous-drive policy: one drive at a time, 60s cooldown, never re-drive CONTROLLABLE. Restored from last run, not fresh. */
     private val drivePolicy = VnicDrivePolicy().also { policy ->
@@ -475,7 +480,11 @@ class VnicEngine(
             else text + "\n\nGhost Tap maintained live connections: " + liveConnectionContext
         val observation = encounter?.toVnicObservation(subject, enrichedText)
             ?: VnicObservation(subject, enrichedText, source)
-        val result = withContext(Dispatchers.IO) {
+        val hostedTask = termuxTaskSubmitter?.invoke(subject, enrichedText)
+        val result = if (hostedTask != null) {
+            hostedTask.toTermuxHostedVnicCycleResult(subject)
+        } else {
+            val localResult = withContext(Dispatchers.IO) {
             core.process(
             observation,
             capabilities = bridge.mapCapabilities(),
@@ -510,6 +519,16 @@ class VnicEngine(
                 VnicDevelopedProcedure(developed.def.id, savedSteps, developed.testPassed, developed.notes)
             }
             )
+            }
+            if (termuxTaskSubmitter != null) {
+                localResult.copy(
+                    phases = localResult.phases + "TERMUX HOST UNAVAILABLE — ANDROID VNIC FALLBACK",
+                    executionEvidence = listOf(
+                        localResult.executionEvidence,
+                        "The Termux task endpoint was not ready; this cycle used the explicit Android VNIC fallback."
+                    ).filter { it.isNotBlank() }.joinToString(" ")
+                )
+            } else localResult
         }
         if (encounter != null) {
             val outcomeGrade = when (result.executionState) {

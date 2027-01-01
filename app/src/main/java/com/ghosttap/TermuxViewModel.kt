@@ -482,6 +482,20 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
         }.getOrNull()
     }
 
+    /**
+     * Submit a complete user objective to the Termux-hosted VNIC. Null means
+     * the host is not initialized or has not received the canonical registry.
+     * A failure after submission propagates; it is never disguised as success.
+     */
+    suspend fun submitVnicTaskNow(subject: String, text: String): org.json.JSONObject? {
+        val host = activeVnicHostClient ?: return null
+        val status = runCatching { host.coreStatus() }.getOrNull() ?: return null
+        if (status.optString("state") != "READY" || status.optInt("capabilityCount", 0) <= 0) {
+            return null
+        }
+        return host.submitTask(subject, text)
+    }
+
     fun runFullBridgeCheck() {
         viewModelScope.launch(Dispatchers.IO) {
             val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
